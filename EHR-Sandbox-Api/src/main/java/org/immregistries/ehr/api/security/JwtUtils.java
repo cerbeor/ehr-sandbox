@@ -153,7 +153,7 @@ public class JwtUtils {
     private void init() {
         if (key == null) {
             if (StringUtils.isBlank(jwtSecret)) {
-                byte[] randomBytes = new byte[64];
+                byte[] randomBytes = new byte[512];
                 new SecureRandom().nextBytes(randomBytes);
                 this.key = new SecretKeySpec(randomBytes, SIGNATURE_ALGORITHM_NAME);
             } else {

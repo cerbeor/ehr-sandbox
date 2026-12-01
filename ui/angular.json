@@ -46,7 +46,7 @@
             "scripts": [],
             "stylePreprocessorOptions": {
               "includePaths": [
-                "src/styles"
+                "node_modules/@cerbeor/sandbox-ui/theme/styles"
               ]
             }
           },
@@ -123,7 +123,7 @@
             "karmaConfig": "karma.conf.js",
             "stylePreprocessorOptions": {
               "includePaths": [
-                "src/styles"
+                "node_modules/@cerbeor/sandbox-ui/theme/styles"
               ]
             }
           }

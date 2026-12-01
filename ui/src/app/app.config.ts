@@ -7,7 +7,6 @@ import {provideRouterStore} from '@ngrx/router-store';
 import {provideStore} from '@ngrx/store';
 import {provideStoreDevtools} from '@ngrx/store-devtools';
 import {MessageService} from 'primeng/api';
-import {providePrimeNG} from 'primeng/config';
 import {DialogService} from 'primeng/dynamicdialog';
 
 import {routes} from './app.routes';
@@ -15,7 +14,7 @@ import {authInterceptor, errorInterceptor, provideSandboxCore} from '@cerbeor/sa
 import {EhrAuthAdapter, isSilentError} from './core/auth';
 import {metaReducers, reducers} from './core/store';
 import {appEffects} from './core/store/effects';
-import {EhrPreset} from './styles/theme-preset';
+import {provideSandboxTheme} from '@cerbeor/sandbox-ui/theme';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,14 +34,7 @@ export const appConfig: ApplicationConfig = {
     provideStoreDevtools({maxAge: 25, logOnly: !isDevMode(), connectInZone: true}),
     MessageService,
     DialogService,
-    providePrimeNG({
-      theme: {
-        preset: EhrPreset,
-        options: {
-          darkModeSelector: '.app-dark',
-          cssLayer: {name: 'primeng', order: 'theme, base, primeng, app'},
-        },
-      },
-    }),
+    // cssLayer: must match the @layer order declared in styles.scss.
+    provideSandboxTheme({primary: 'indigo', storageKey: 'ehr-color-scheme', cssLayer: true}),
   ],
 };

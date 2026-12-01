@@ -22,10 +22,9 @@ import {provideNoopAnimations} from '@angular/platform-browser/animations';
 import {ActivatedRoute, provideRouter} from '@angular/router';
 import {MockStore} from '@ngrx/store/testing';
 import {MessageService} from 'primeng/api';
-import {providePrimeNG} from 'primeng/config';
 import {DialogService} from 'primeng/dynamicdialog';
 import {BehaviorSubject} from 'rxjs';
-import {EhrPreset} from '../app/styles/theme-preset';
+import {provideSandboxTheme} from '@cerbeor/sandbox-ui/theme';
 import {AppStateOverrides, provideTestStore, RouteContext} from './store.harness';
 
 export interface RenderConfig {
@@ -88,7 +87,7 @@ export async function renderComponent<T>(
       provideHttpClientTesting(),
       provideRouter([]),
       ...provideTestStore(config.state ?? {}),
-      providePrimeNG({theme: {preset: EhrPreset, options: {darkModeSelector: '.app-dark'}}}),
+      provideSandboxTheme({primary: 'indigo'}),
       MessageService,
       DialogService,
       {provide: ActivatedRoute, useValue: activatedRouteStub(config.route)},

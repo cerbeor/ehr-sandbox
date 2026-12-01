@@ -20,4 +20,3 @@ export * from './fhir/fhir-v2.service';
 export * from './fhir/messaging.service';
 export * from './fhir/subscription.service';
 export * from './fhir/smart-health-link.service';
-export * from './theme.service';

@@ -7,7 +7,7 @@ import {CardModule} from 'primeng/card';
 import {InputTextModule} from 'primeng/inputtext';
 import {MessageModule} from 'primeng/message';
 import {PasswordModule} from 'primeng/password';
-import {ThemeService} from '../../../core/services';
+import {ThemeService} from '@cerbeor/sandbox-ui/theme';
 import {AuthActions} from '../../../core/store/auth/auth.actions';
 import {selectAuthError, selectAuthLoading} from '../../../core/store/auth/auth.selectors';
 

@@ -1,6 +1,7 @@
-@use 'styles/variables' as v;
-@use 'styles/theme';
-@use 'styles/mixins';
+// Shared tokens from @cerbeor/sandbox-ui/theme/styles (on the include path, see angular.json).
+@use 'variables' as v;
+@use 'theme';
+@use 'mixins';
 @use 'primeicons/primeicons.css';
 
 // Layer order must match the `cssLayer` configuration in app.config.ts so app

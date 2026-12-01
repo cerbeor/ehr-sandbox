@@ -4,7 +4,7 @@ import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
-import {ThemeService} from '../../../core/services';
+import {ThemeService} from '@cerbeor/sandbox-ui/theme';
 import {AuthActions} from '../../../core/store/auth/auth.actions';
 import {selectUsername} from '../../../core/store/auth/auth.selectors';
 import {selectCurrentFacility} from '../../../core/store/facility/facility.selectors';

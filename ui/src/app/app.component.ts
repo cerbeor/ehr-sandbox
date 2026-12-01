@@ -2,7 +2,7 @@ import {ChangeDetectionStrategy, Component, inject, OnInit} from '@angular/core'
 import {RouterOutlet} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {ToastModule} from 'primeng/toast';
-import {ThemeService} from './core/services';
+import {ThemeService} from '@cerbeor/sandbox-ui/theme';
 import {AuthActions} from './core/store/auth/auth.actions';
 
 @Component({

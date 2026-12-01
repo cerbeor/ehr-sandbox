@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import {HttpParams} from '@angular/common/http';
 import {FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
@@ -62,6 +63,8 @@ import {PATIENT_FORM_CONFIG} from './patient-form.config';
 
       <app-form-footer
         [allowRandom]="isCreating()"
+        [populateLabel]="isCreating() ? 'Populate with random vaccinations' : undefined"
+        [(populate)]="populate"
         [(liftRequired)]="liftRequired"
         (fillRandom)="fillRandom()"
       >
@@ -114,6 +117,8 @@ export class PatientFormComponent {
   );
   readonly saving = signal(false);
   readonly liftRequired = signal(false);
+  /** On creation, ask the API to add random vaccinations to the new patient. */
+  readonly populate = signal(false);
   readonly saveError = signal<string | null>(null);
 
   private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
@@ -201,7 +206,12 @@ export class PatientFormComponent {
     }
 
     this.patientService
-      .postPatient(this.effectiveTenantId(), this.effectiveFacilityId(), value as EhrPatient)
+      .postPatient(
+        this.effectiveTenantId(),
+        this.effectiveFacilityId(),
+        value as EhrPatient,
+        this.populate() ? new HttpParams().set('populate', true) : undefined,
+      )
       .subscribe({
         next: (response) => {
           this.saving.set(false);

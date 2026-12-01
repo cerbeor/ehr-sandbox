@@ -1,6 +1,7 @@
 import {ChangeDetectionStrategy, Component, input, model, output} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
+import {CheckboxModule} from 'primeng/checkbox';
 import {ToggleSwitchModule} from 'primeng/toggleswitch';
 import {TooltipModule} from 'primeng/tooltip';
 
@@ -13,7 +14,7 @@ import {TooltipModule} from 'primeng/tooltip';
 @Component({
   selector: 'app-form-footer',
   standalone: true,
-  imports: [FormsModule, ButtonModule, ToggleSwitchModule, TooltipModule],
+  imports: [FormsModule, ButtonModule, CheckboxModule, ToggleSwitchModule, TooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <footer class="form-footer">
@@ -47,6 +48,19 @@ import {TooltipModule} from 'primeng/tooltip';
 
       <span class="footer-spacer"></span>
 
+      @if (populateLabel(); as label) {
+        <div class="option">
+          <p-checkbox
+            inputId="populate"
+            [binary]="true"
+            [ngModel]="populate()"
+            (ngModelChange)="populate.set($event)"
+            [ngModelOptions]="{standalone: true}"
+          />
+          <label for="populate" class="option-label">{{ label }}</label>
+        </div>
+      }
+
       <ng-content select="[actions]" />
     </footer>
   `,
@@ -55,7 +69,14 @@ import {TooltipModule} from 'primeng/tooltip';
 export class FormFooterComponent {
   readonly allowLift = input(true);
   readonly allowRandom = input(true);
+  /**
+   * Label of the "populate" option shown beside the save actions, for
+   * entities the API can seed with random children on creation (a facility
+   * with patients, a patient with vaccinations). No label, no option.
+   */
+  readonly populateLabel = input<string | undefined>(undefined);
 
   readonly liftRequired = model(false);
+  readonly populate = model(false);
   readonly fillRandom = output<void>();
 }

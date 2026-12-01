@@ -68,3 +68,48 @@ describe('FormFooterComponent stickiness', () => {
     expect(getComputedStyle(footer!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 });
+
+/** Host that offers the populate option, as the facility and patient forms do. */
+@Component({
+  standalone: true,
+  imports: [FormFooterComponent],
+  template: `
+    <app-form-footer [populateLabel]="label" [(populate)]="populate">
+      <ng-container actions>
+        <button type="submit">Create</button>
+      </ng-container>
+    </app-form-footer>
+  `,
+})
+class PopulateHostComponent {
+  label: string | undefined = 'Populate with random patients';
+  populate = false;
+}
+
+describe('FormFooterComponent populate option', () => {
+  it('shows the labelled checkbox right before the save actions', async () => {
+    const h = await renderComponent(PopulateHostComponent);
+
+    const option = h.query<HTMLElement>('p-checkbox')?.closest('.option');
+    expect(option?.textContent).toContain('Populate with random patients');
+    const create = h.queryAll<HTMLElement>('button').find((b) => b.textContent?.includes('Create'));
+    expect(option!.compareDocumentPosition(create!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('binds the checkbox two-way to the host', async () => {
+    const h = await renderComponent(PopulateHostComponent);
+
+    h.query<HTMLInputElement>('p-checkbox input')!.click();
+    h.detectChanges();
+
+    expect(h.component.populate).toBeTrue();
+  });
+
+  it('offers no populate option without a label', async () => {
+    const h = await renderComponent(PopulateHostComponent);
+    h.component.label = undefined;
+    h.detectChanges();
+
+    expect(h.query('p-checkbox')).toBeNull();
+  });
+});

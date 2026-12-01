@@ -1,3 +1,4 @@
+import {HttpResponse} from '@angular/common/http';
 import {FormArray} from '@angular/forms';
 import {of} from 'rxjs';
 import {EhrPatient} from '../../../core/models';
@@ -401,5 +402,62 @@ describe('PatientFormComponent JSON tab', () => {
     h.detectChanges();
 
     expect(h.query<HTMLTextAreaElement>('.json-editor')?.value).toContain('SecondDraw');
+  });
+});
+
+describe('PatientFormComponent populate option', () => {
+  function populateOption(h: ComponentHarness<PatientFormComponent>): HTMLElement | null {
+    return h.query<HTMLElement>('.form-footer p-checkbox');
+  }
+
+  async function renderCreating() {
+    resetFixtureIds();
+    const h = await renderComponent(PatientFormComponent, {
+      state: {route: {tenantId: 1, facilityId: 2}},
+    });
+    const service = h.fixture.debugElement.injector.get(PatientService);
+    const post = spyOn(service, 'postPatient').and.returnValue(of(new HttpResponse({body: '55'})));
+    // Satisfy required rules so submit goes through.
+    h.component.liftRequired.set(true);
+    h.detectChanges();
+    return {h, post};
+  }
+
+  it('offers populating with random vaccinations beside Create when creating', async () => {
+    const {h} = await renderCreating();
+
+    expect(populateOption(h)?.closest('.option')?.textContent).toContain(
+      'Populate with random vaccinations',
+    );
+  });
+
+  it('hides the populate option when editing', async () => {
+    resetFixtureIds();
+    const h = await renderComponent(PatientFormComponent, {
+      state: {route: {tenantId: 1, facilityId: 2}},
+      inputs: {patient: aPatient({id: 7})},
+    });
+
+    expect(populateOption(h)).toBeNull();
+  });
+
+  it('sends populate=true with the new patient when checked', async () => {
+    const {h, post} = await renderCreating();
+
+    h.component.populate.set(true);
+    h.component.submit();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    const params = post.calls.mostRecent().args[3];
+    expect(params?.get('populate')).toBe('true');
+  });
+
+  it('sends no populate parameter when unchecked', async () => {
+    const {h, post} = await renderCreating();
+
+    h.component.submit();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.calls.mostRecent().args[3]).toBeUndefined();
   });
 });

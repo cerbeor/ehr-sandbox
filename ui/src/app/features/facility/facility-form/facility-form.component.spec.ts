@@ -1,3 +1,6 @@
+import {HttpResponse} from '@angular/common/http';
+import {of} from 'rxjs';
+import {FacilityService} from '../../../core/services';
 import {FormArray} from '@angular/forms';
 import {Facility} from '../../../core/models';
 import {aFacility, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
@@ -84,5 +87,41 @@ describe('FacilityFormComponent when editing', () => {
       inputs: {facility},
     });
     expect(h.component.form().get('parentFacility')?.value).toBe('3');
+  });
+});
+
+describe('FacilityFormComponent populate option', () => {
+  function populateOption(h: ComponentHarness<FacilityFormComponent>): HTMLElement | null {
+    return h.query<HTMLElement>('.form-footer p-checkbox');
+  }
+
+  it('offers populating with random patients beside Create when creating', async () => {
+    resetFixtureIds();
+    const h = await renderComponent(FacilityFormComponent, {state: {route: {tenantId: 1}}});
+
+    expect(populateOption(h)?.closest('.option')?.textContent).toContain('Populate with random patients');
+  });
+
+  it('hides the populate option when editing', async () => {
+    resetFixtureIds();
+    const h = await renderComponent(FacilityFormComponent, {
+      state: {route: {tenantId: 1}},
+      inputs: {facility: aFacility({id: 9})},
+    });
+
+    expect(populateOption(h)).toBeNull();
+  });
+
+  it('asks the API to populate the new facility when checked', async () => {
+    resetFixtureIds();
+    const h = await renderComponent(FacilityFormComponent, {state: {route: {tenantId: 1}}});
+    const service = h.fixture.debugElement.injector.get(FacilityService);
+    const post = spyOn(service, 'postFacility').and.returnValue(of(new HttpResponse({body: aFacility({id: 4})})));
+    h.component.form().get('nameDisplay')?.setValue('New Clinic');
+
+    h.component.populate.set(true);
+    h.component.submit();
+
+    expect(post).toHaveBeenCalledWith(1, jasmine.objectContaining({nameDisplay: 'New Clinic'}), true);
   });
 });

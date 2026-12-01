@@ -9,10 +9,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import {FormGroup, FormsModule, ReactiveFormsModule} from '@angular/forms';
+import {FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
-import {CheckboxModule} from 'primeng/checkbox';
 import {MessageModule} from 'primeng/message';
 import {Facility} from '../../../core/models';
 import {FacilityService} from '../../../core/services';
@@ -35,9 +34,7 @@ import {FACILITY_FORM_CONFIG} from './facility-form.config';
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    FormsModule,
     ButtonModule,
-    CheckboxModule,
     MessageModule,
     EntityFormComponent,
     FormFooterComponent,
@@ -53,18 +50,6 @@ import {FACILITY_FORM_CONFIG} from './facility-form.config';
           (jsonChange)="applyJson($event)"
         />
 
-        @if (isCreating()) {
-          <div class="populate-option">
-            <p-checkbox
-              inputId="populate"
-              [binary]="true"
-              [(ngModel)]="populate"
-              [ngModelOptions]="{standalone: true}"
-            />
-            <label for="populate">Populate with random patients</label>
-          </div>
-        }
-
         @if (saveError(); as error) {
           <p-message severity="error" [text]="error" styleClass="full-width" />
         }
@@ -72,6 +57,8 @@ import {FACILITY_FORM_CONFIG} from './facility-form.config';
 
       <app-form-footer
         [allowRandom]="isCreating()"
+        [populateLabel]="isCreating() ? 'Populate with random patients' : undefined"
+        [(populate)]="populate"
         [(liftRequired)]="liftRequired"
         (fillRandom)="fillRandom()"
       >

@@ -1,5 +1,5 @@
-import {DOCUMENT} from '@angular/common';
-import {computed, inject, Injectable, signal} from '@angular/core';
+
+import {computed, inject, Injectable, signal, DOCUMENT} from '@angular/core';
 
 const STORAGE_KEY = 'ehr-color-scheme';
 const DARK_CLASS = 'app-dark';

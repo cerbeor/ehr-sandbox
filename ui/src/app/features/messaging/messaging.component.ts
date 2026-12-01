@@ -80,7 +80,9 @@ export class MessagingComponent {
   readonly vxuKind = vxuKind(this.hl7);
   readonly qbpKind = qbpKind(this.hl7);
 
-  onTabChange(value: string | number): void {
-    this.activeTab.set(String(value));
+  onTabChange(value: string | number | undefined): void {
+    if (value !== undefined) {
+      this.activeTab.set(String(value));
+    }
   }
 }

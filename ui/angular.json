@@ -82,6 +82,10 @@
             },
             "development": {
               "buildTarget": "ui:build:development"
+            },
+            "dev": {
+              "buildTarget": "ui:build:development",
+              "proxyConfig": "dev-proxy.conf.json"
             }
           },
           "defaultConfiguration": "development",

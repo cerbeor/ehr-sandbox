@@ -5,7 +5,8 @@ import {firstValueFrom, isObservable, Observable} from 'rxjs';
 import {appStateFactory, provideTestStore} from '../../../testing';
 import {AuthActions} from '../store/auth/auth.actions';
 import {initialState as authInitial} from '../store/auth/auth.reducer';
-import {authGuard} from './auth.guard';
+import {authGuard, provideSandboxCore} from '@cerbeor/sandbox-ui/core';
+import {EhrAuthAdapter} from './ehr-auth.adapter';
 
 function runGuard(url = '/t/1/f/5/dashboard'): Promise<GuardResult> {
   const result = TestBed.runInInjectionContext(() =>
@@ -21,6 +22,7 @@ describe('authGuard', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({
           auth: {...authInitial, authenticated: true, username: 'tester', callState: 'loaded'},
         }),
@@ -34,6 +36,7 @@ describe('authGuard', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({auth: {...authInitial, callState: 'loaded'}}),
       ],
     });
@@ -53,6 +56,7 @@ describe('authGuard', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({auth: {...authInitial, callState: 'init'}}),
       ],
     });
@@ -81,6 +85,7 @@ describe('authGuard', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({auth: {...authInitial, callState: 'init'}}),
       ],
     });
@@ -103,6 +108,7 @@ describe('authGuard after a fresh login', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({
           auth: {...authInitial, authenticated: true, username: 'tester', callState: 'loaded'},
         }),
@@ -124,6 +130,7 @@ describe('authGuard after a fresh login', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({auth: {...authInitial, callState: 'init'}}),
       ],
     });
@@ -145,6 +152,7 @@ describe('authGuard after a fresh login', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({auth: {...authInitial, callState: 'loading'}}),
       ],
     });

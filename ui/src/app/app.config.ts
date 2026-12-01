@@ -11,9 +11,8 @@ import {providePrimeNG} from 'primeng/config';
 import {DialogService} from 'primeng/dynamicdialog';
 
 import {routes} from './app.routes';
-import {authInterceptor} from './core/interceptors/auth.interceptor';
-import {baseUrlInterceptor} from './core/interceptors/base-url.interceptor';
-import {errorInterceptor} from './core/interceptors/error.interceptor';
+import {authInterceptor, errorInterceptor, provideSandboxCore} from '@cerbeor/sandbox-ui/core';
+import {EhrAuthAdapter, isSilentError} from './core/auth';
 import {metaReducers, reducers} from './core/store';
 import {appEffects} from './core/store/effects';
 import {EhrPreset} from './styles/theme-preset';
@@ -27,7 +26,8 @@ export const appConfig: ApplicationConfig = {
       // Nested :tenantId / :facilityId params must be visible to child routes.
       withRouterConfig({paramsInheritanceStrategy: 'always'}),
     ),
-    provideHttpClient(withInterceptors([baseUrlInterceptor, authInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+    provideSandboxCore({auth: EhrAuthAdapter, errorToast: {silent: isSilentError}}),
     provideAnimationsAsync(),
     provideStore(reducers, {metaReducers}),
     provideEffects(appEffects),

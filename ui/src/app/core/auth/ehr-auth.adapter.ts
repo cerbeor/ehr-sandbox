@@ -1,0 +1,86 @@
+import {HttpRequest} from '@angular/common/http';
+import {inject, Injectable} from '@angular/core';
+import {AuthAdapter} from '@cerbeor/sandbox-ui/core';
+import {Store} from '@ngrx/store';
+import {filter, map, Observable, take, tap} from 'rxjs';
+import {TokenStorageService} from '../services';
+import {AuthActions} from '../store/auth/auth.actions';
+import {selectSessionStatus} from '../store/auth/auth.selectors';
+
+/**
+ * Endpoints that proxy a *remote* IIS. A 401 from these means the registry
+ * rejected its configured credentials — not that this app's session ended —
+ * so it must not sign the user out. Connection checks on the settings page
+ * are expected to fail this way.
+ */
+export const REMOTE_REGISTRY_PATTERNS = [
+  /\/registry\/\d+\/\$auth$/,
+  /\/registry\/\d+\/\$connectivity$/,
+  /\/registry\/\d+\/metadata$/,
+  /\/fhir-client(\/|$|\?)/,
+];
+
+/**
+ * Connection checks against a remote registry are expected to fail; the
+ * settings page reports the outcome inline, so a global toast would be noise.
+ */
+export const SILENT_ERROR_PATTERNS = [
+  /\/registry\/\d+\/\$auth$/,
+  /\/registry\/\d+\/\$connectivity$/,
+  /\/registry\/\d+\/metadata$/,
+];
+
+function path(req: HttpRequest<unknown>): string {
+  return req.url.split('?')[0];
+}
+
+/** True when the error interceptor should leave reporting to the caller. */
+export function isSilentError(req: HttpRequest<unknown>): boolean {
+  return SILENT_ERROR_PATTERNS.some((pattern) => pattern.test(path(req)));
+}
+
+/** EHR's auth for the shared library: a JWT bearer token, session state in NgRx. */
+@Injectable()
+export class EhrAuthAdapter implements AuthAdapter {
+  private readonly store = inject(Store);
+  private readonly tokens = inject(TokenStorageService);
+
+  /**
+   * On a reload the store starts empty while the session probe is in flight,
+   * so this waits for the probe to settle rather than reading `authenticated`
+   * immediately — otherwise a signed-in user is redirected to the login page.
+   *
+   * The probe is only started when the session is still unknown. Re-probing an
+   * already-established session would undo a fresh login on backends whose
+   * `/auth/user` does not confirm it.
+   */
+  ensureSession(): Observable<boolean> {
+    return this.store.select(selectSessionStatus).pipe(
+      tap((status) => {
+        if (status.unknown) {
+          this.store.dispatch(AuthActions.restoreSession());
+        }
+      }),
+      filter((status) => status.resolved),
+      take(1),
+      map((status) => status.authenticated),
+    );
+  }
+
+  decorateRequest(req: HttpRequest<unknown>): HttpRequest<unknown> {
+    const token = this.tokens.getToken();
+    return token ? req.clone({headers: req.headers.set('Authorization', `Bearer ${token}`)}) : req;
+  }
+
+  sessionExpired(): void {
+    this.store.dispatch(AuthActions.sessionExpired());
+  }
+
+  /**
+   * The session probe must not trigger a redirect loop, and a remote
+   * registry's rejection is not this app's session expiring.
+   */
+  isForeignAuthFailure(req: HttpRequest<unknown>): boolean {
+    return req.url.endsWith('/auth/user') || REMOTE_REGISTRY_PATTERNS.some((pattern) => pattern.test(path(req)));
+  }
+}

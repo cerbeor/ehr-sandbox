@@ -1,0 +1,17 @@
+import {HttpRequest} from '@angular/common/http';
+import {isSilentError} from './ehr-auth.adapter';
+
+describe('isSilentError', () => {
+  const get = (url: string) => new HttpRequest('GET', url);
+
+  for (const url of ['/ehr/registry/1/$auth', '/ehr/registry/12/$connectivity', '/ehr/registry/3/metadata?x=1']) {
+    it(`leaves ${url} to the settings page`, () => {
+      expect(isSilentError(get(url))).toBeTrue();
+    });
+  }
+
+  it('reports every other failure', () => {
+    expect(isSilentError(get('/ehr/tenants/1/facilities'))).toBeFalse();
+    expect(isSilentError(get('/ehr/tenants/1/fhir-client'))).toBeFalse();
+  });
+});

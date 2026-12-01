@@ -5,7 +5,8 @@ import {MockStore} from '@ngrx/store/testing';
 import {provideTestStore} from '../../../testing';
 import {TokenStorageService} from '../services';
 import {AuthActions} from '../store/auth/auth.actions';
-import {authInterceptor} from './auth.interceptor';
+import {authInterceptor, provideSandboxCore} from '@cerbeor/sandbox-ui/core';
+import {EhrAuthAdapter} from './ehr-auth.adapter';
 
 describe('authInterceptor', () => {
   let http: HttpClient;
@@ -18,6 +19,7 @@ describe('authInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({}),
         {provide: TokenStorageService, useValue: {getToken: () => token}},
       ],
@@ -82,6 +84,7 @@ describe('authInterceptor remote registry failures', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        provideSandboxCore({auth: EhrAuthAdapter}),
         ...provideTestStore({}),
         {provide: TokenStorageService, useValue: {getToken: () => 'jwt-abc'}},
       ],

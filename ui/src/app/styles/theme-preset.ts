@@ -1,5 +1,5 @@
 import Aura from '@primeuix/themes/aura';
-import {definePreset} from '@primeuix/styled';
+import {definePreset} from '@primeuix/themes';
 
 /**
  * Single source of truth for the PrimeNG palette. Component-level overrides

@@ -15,7 +15,7 @@
  */
 import {provideHttpClient} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
-import {Provider, Type} from '@angular/core';
+import {EnvironmentProviders, Provider, Type} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {provideNoopAnimations} from '@angular/platform-browser/animations';
@@ -29,7 +29,7 @@ import {AppStateOverrides, provideTestStore, RouteContext} from './store.harness
 
 export interface RenderConfig {
   state?: AppStateOverrides;
-  providers?: Provider[];
+  providers?: (Provider | EnvironmentProviders)[];
   /** Route params exposed through ActivatedRoute (for withComponentInputBinding). */
   route?: RouteContext;
   /** Set component inputs before the first change detection. */

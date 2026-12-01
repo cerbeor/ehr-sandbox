@@ -1,8 +1,8 @@
 /**
- * Navigation model for the sidebar. Links are built from the tenant/facility
+ * Navigation model for the sidebar, resolved into links by EhrShellContext. Links are built from the tenant/facility
  * ids in the url, so every destination stays directly linkable.
  */
-export interface NavItem {
+export interface EhrNavItem {
   label: string;
   icon: string;
   /** Route segments appended to the current context prefix. */
@@ -19,13 +19,13 @@ export interface NavItem {
   tenantScopable?: boolean;
 }
 
-export interface NavSection {
+export interface EhrNavSection {
   title: string;
   scope: 'global' | 'tenant' | 'facility';
-  items: NavItem[];
+  items: EhrNavItem[];
 }
 
-export const NAV_SECTIONS: NavSection[] = [
+export const NAV_SECTIONS: EhrNavSection[] = [
   {
     title: 'Overview',
     scope: 'global',

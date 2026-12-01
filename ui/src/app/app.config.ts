@@ -15,6 +15,8 @@ import {EhrAuthAdapter, isSilentError} from './core/auth';
 import {metaReducers, reducers} from './core/store';
 import {appEffects} from './core/store/effects';
 import {provideSandboxTheme} from '@cerbeor/sandbox-ui/theme';
+import {provideSandboxLayout} from '@cerbeor/sandbox-ui/layout';
+import {EhrShellContext} from './shared/layout/ehr-shell-context';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -27,6 +29,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
     provideSandboxCore({auth: EhrAuthAdapter, errorToast: {silent: isSilentError}}),
+    provideSandboxLayout({context: EhrShellContext}),
     provideAnimationsAsync(),
     provideStore(reducers, {metaReducers}),
     provideEffects(appEffects),

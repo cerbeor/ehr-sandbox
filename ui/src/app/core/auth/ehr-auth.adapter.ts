@@ -5,7 +5,7 @@ import {Store} from '@ngrx/store';
 import {filter, map, Observable, take, tap} from 'rxjs';
 import {TokenStorageService} from '../services';
 import {AuthActions} from '../store/auth/auth.actions';
-import {selectSessionStatus} from '../store/auth/auth.selectors';
+import {selectSessionStatus, selectUsername} from '../store/auth/auth.selectors';
 
 /**
  * Endpoints that proxy a *remote* IIS. A 401 from these means the registry
@@ -45,6 +45,8 @@ export class EhrAuthAdapter implements AuthAdapter {
   private readonly store = inject(Store);
   private readonly tokens = inject(TokenStorageService);
 
+  readonly username = this.store.selectSignal(selectUsername);
+
   /**
    * On a reload the store starts empty while the session probe is in flight,
    * so this waits for the probe to settle rather than reading `authenticated`
@@ -70,6 +72,10 @@ export class EhrAuthAdapter implements AuthAdapter {
   decorateRequest(req: HttpRequest<unknown>): HttpRequest<unknown> {
     const token = this.tokens.getToken();
     return token ? req.clone({headers: req.headers.set('Authorization', `Bearer ${token}`)}) : req;
+  }
+
+  logout(): void {
+    this.store.dispatch(AuthActions.logout());
   }
 
   sessionExpired(): void {

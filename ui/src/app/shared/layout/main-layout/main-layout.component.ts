@@ -1,52 +1,42 @@
-import {ChangeDetectionStrategy, Component, signal} from '@angular/core';
-import {RouterOutlet} from '@angular/router';
-import {SidebarComponent} from '../sidebar/sidebar.component';
-import {TopbarComponent} from '../topbar/topbar.component';
+import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
+import {ShellComponent} from '@cerbeor/sandbox-ui/layout';
+import {Store} from '@ngrx/store';
+import {ButtonModule} from 'primeng/button';
+import {TagModule} from 'primeng/tag';
+import {TooltipModule} from 'primeng/tooltip';
+import {PatientActions} from '../../../core/store/patient/patient.actions';
+import {selectPatientsLoading} from '../../../core/store/patient/patient.selectors';
 
+/** EHR's frame: the shared shell, plus the test-data warning and a refresh button. */
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TopbarComponent],
+  imports: [ShellComponent, ButtonModule, TagModule, TooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="layout" [class.layout--collapsed]="collapsed()">
-      <app-sidebar [collapsed]="collapsed()" />
-      <div class="layout-main">
-        <app-topbar (menuToggle)="toggleSidebar()" />
-        <main class="layout-content">
-          <router-outlet />
-        </main>
-      </div>
-    </div>
-  `,
-  styles: `
-    @use 'variables' as v;
-
-    .layout {
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
-    }
-
-    .layout-main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .layout-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: v.$spacing-md;
-      background: var(--app-bg);
-    }
+    <sui-shell title="EHR Sandbox" icon="pi pi-shield">
+      <p-tag topbarEnd value="Test data only" severity="warn" [rounded]="true" />
+      <p-button
+        topbarEnd
+        icon="pi pi-refresh"
+        [text]="true"
+        severity="secondary"
+        size="small"
+        [loading]="refreshing()"
+        pTooltip="Refresh current data"
+        tooltipPosition="bottom"
+        ariaLabel="Refresh"
+        (onClick)="refresh()"
+      />
+    </sui-shell>
   `,
 })
 export class MainLayoutComponent {
-  readonly collapsed = signal(false);
+  private readonly store = inject(Store);
 
-  toggleSidebar(): void {
-    this.collapsed.update((value) => !value);
+  readonly refreshing = this.store.selectSignal(selectPatientsLoading);
+
+  refresh(): void {
+    this.store.dispatch(PatientActions.refresh());
   }
 }

@@ -9,7 +9,7 @@ import {MessageModule} from 'primeng/message';
 import {ProgressBarModule} from 'primeng/progressbar';
 import {SelectModule} from 'primeng/select';
 import {TooltipModule} from 'primeng/tooltip';
-import {Subscription} from 'rxjs';
+import {Observable, Subscription} from 'rxjs';
 import {
   FHIR_SEND_OPERATIONS,
   FhirClientService,
@@ -18,6 +18,12 @@ import {
   fhirSendRoute,
 } from '../../core/services/fhir/fhir-client.service';
 import {FhirResponseComponent} from './fhir-response.component';
+
+/** Sends the text somewhere other than the fhir-client endpoints; `label` is the request line shown. */
+export interface FhirCustomSender {
+  label: string;
+  send: (body: string, registryId: number) => Observable<FhirRestResponse>;
+}
 
 export interface FhirSentEvent {
   resourceType: string;
@@ -47,28 +53,30 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fhir-post">
-      <div class="fields">
-        <div class="field">
-          <label [for]="uid + '-type'">Resource type</label>
-          <input
-            pInputText
-            [id]="uid + '-type'"
-            [ngModel]="resourceType()"
-            (ngModelChange)="resourceType.set($event)"
-          />
+      @if (!sender()) {
+        <div class="fields">
+          <div class="field">
+            <label [for]="uid + '-type'">Resource type</label>
+            <input
+              pInputText
+              [id]="uid + '-type'"
+              [ngModel]="resourceType()"
+              (ngModelChange)="resourceType.set($event)"
+            />
+          </div>
+          <div class="field">
+            <label [for]="uid + '-operation'">Operation</label>
+            <p-select
+              [inputId]="uid + '-operation'"
+              [options]="operations"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="operation()"
+              (ngModelChange)="operation.set($event)"
+            />
+          </div>
         </div>
-        <div class="field">
-          <label [for]="uid + '-operation'">Operation</label>
-          <p-select
-            [inputId]="uid + '-operation'"
-            [options]="operations"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="operation()"
-            (ngModelChange)="operation.set($event)"
-          />
-        </div>
-      </div>
+      }
 
       <div class="editor">
         <div class="toolbar">
@@ -192,6 +200,8 @@ export class FhirPostComponent {
   readonly resource = input('');
   readonly loading = input(false);
   readonly loadError = input<string | null>(null);
+  /** Replaces the resource type, operation and fhir-client route. */
+  readonly sender = input<FhirCustomSender | undefined>(undefined);
 
   readonly sent = output<FhirSentEvent>();
 
@@ -210,10 +220,17 @@ export class FhirPostComponent {
     fhirSendRoute({...this.context(), resourceType: this.resourceType(), operation: this.operation()}),
   );
   readonly routeError = computed(() => {
+    if (this.sender()) {
+      return null;
+    }
     const route = this.route();
     return 'error' in route ? route.error : null;
   });
   readonly routeLabel = computed(() => {
+    const sender = this.sender();
+    if (sender) {
+      return sender.label;
+    }
     const route = this.route();
     return 'error' in route ? '' : `${route.method} ${route.path}`;
   });
@@ -229,14 +246,17 @@ export class FhirPostComponent {
     this.pending?.unsubscribe();
     this.sending.set(true);
     this.response.set(null);
-    this.pending = this.fhirClient
-      .send({
-        ...this.context(),
-        resourceType,
-        operation: this.operation(),
-        resource: this.body(),
-        registryId,
-      })
+    const sender = this.sender();
+    const call = sender
+      ? sender.send(this.body(), registryId)
+      : this.fhirClient.send({
+          ...this.context(),
+          resourceType,
+          operation: this.operation(),
+          resource: this.body(),
+          registryId,
+        });
+    this.pending = call
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((response) => {
         this.response.set(response);

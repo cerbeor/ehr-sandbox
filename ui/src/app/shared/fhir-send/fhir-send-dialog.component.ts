@@ -8,19 +8,19 @@ import {
   linkedSignal,
   output,
   signal,
-  WritableSignal,
 } from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {SelectModule} from 'primeng/select';
 import {TabsModule} from 'primeng/tabs';
-import {Observable} from 'rxjs';
 import {FhirSendContext, readEhrFhirOutcome} from '../../core/services/fhir/fhir-client.service';
 import {FhirResourceService} from '../../core/services/fhir/fhir-resource.service';
 import {RegistryActions} from '../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectCurrentRegistryId} from '../../core/store/registry/registry.selectors';
 import {FhirGetComponent} from './fhir-get.component';
 import {FhirPostComponent, FhirSentEvent} from './fhir-post.component';
+import {FhirV2CompareComponent} from './fhir-v2-compare.component';
+import {LoadedResource, loadInto, NOT_LOADED} from './loaded-resource';
 
 /** `resource`: the patient (and the immunization when given); `ips`: the patient's IPS bundle. */
 export type FhirSendMode = 'resource' | 'ips';
@@ -38,23 +38,15 @@ export function fhirSendTitle(target: FhirSendTarget | null): string {
   return target?.vaccinationId ? 'Send FHIR resources: patient and immunization' : 'Send FHIR resources: patient';
 }
 
-interface LoadedResource {
-  text: string;
-  loading: boolean;
-  error: string | null;
-}
-
-const EMPTY: LoadedResource = {text: '', loading: false, error: null};
-
 /**
  * FHIR send dialog behind the patient and immunization row tools: pick the
  * target IIS, then send the record's FHIR resources (each editable, sent as
  * typed) or read them back. Recreates the old UI's `app-fhir-messaging`;
- * its HL7v2 comparison and QR code tabs are not part of it.
+ * its QR code tab is not part of it.
  */
 @Component({
   selector: 'app-fhir-send-dialog',
-  imports: [FormsModule, SelectModule, TabsModule, FhirPostComponent, FhirGetComponent],
+  imports: [FormsModule, SelectModule, TabsModule, FhirPostComponent, FhirGetComponent, FhirV2CompareComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fhir-send">
@@ -72,9 +64,12 @@ const EMPTY: LoadedResource = {text: '', loading: false, error: null};
         />
       </div>
 
-      <p-tabs value="send">
+      <p-tabs value="send" (valueChange)="onTab($event)">
         <p-tablist>
           <p-tab value="send">Send to IIS</p-tab>
+          @if (target().mode === 'resource') {
+            <p-tab value="compare">Compare to HL7v2</p-tab>
+          }
           <p-tab value="get">Get from IIS</p-tab>
         </p-tablist>
         <p-tabpanels>
@@ -115,6 +110,14 @@ const EMPTY: LoadedResource = {text: '', loading: false, error: null};
               }
             </div>
           </p-tabpanel>
+          @if (target().mode === 'resource') {
+            <p-tabpanel value="compare">
+              <!-- Built on first open (it loads three messages), then kept so edits survive tab switches. -->
+              @if (compareOpened()) {
+                <app-fhir-v2-compare [target]="target()" [registryId]="selectedRegistryId()" (sent)="onSent($event)" />
+              }
+            </p-tabpanel>
+          }
           <p-tabpanel value="get">
             <div class="panes">
               <app-fhir-get
@@ -181,9 +184,10 @@ export class FhirSendDialogComponent {
     return {tenantId, facilityId, patientId, vaccinationId};
   });
 
-  readonly patient = signal<LoadedResource>(EMPTY);
-  readonly immunization = signal<LoadedResource>(EMPTY);
-  readonly ips = signal<LoadedResource>(EMPTY);
+  readonly patient = signal<LoadedResource>(NOT_LOADED);
+  readonly immunization = signal<LoadedResource>(NOT_LOADED);
+  readonly ips = signal<LoadedResource>(NOT_LOADED);
+  readonly compareOpened = signal(false);
   /** Ids the registry gave the resources sent here, to read them back. */
   readonly registryIds = signal<Partial<Record<string, string>>>({});
 
@@ -194,12 +198,12 @@ export class FhirSendDialogComponent {
       const {tenantId, facilityId, patientId, vaccinationId, mode} = this.target();
       const subscriptions =
         mode === 'ips'
-          ? [this.load(this.ips, this.resources.getPatientIps(tenantId, facilityId, patientId))]
+          ? [loadInto(this.ips, this.resources.getPatientIps(tenantId, facilityId, patientId))]
           : [
-              this.load(this.patient, this.resources.getPatientResource(tenantId, facilityId, patientId)),
+              loadInto(this.patient, this.resources.getPatientResource(tenantId, facilityId, patientId)),
               ...(vaccinationId
                 ? [
-                    this.load(
+                    loadInto(
                       this.immunization,
                       this.resources.getImmunizationResource(tenantId, facilityId, patientId, vaccinationId),
                     ),
@@ -210,6 +214,12 @@ export class FhirSendDialogComponent {
     });
   }
 
+  onTab(tab: string | number | undefined): void {
+    if (tab === 'compare') {
+      this.compareOpened.set(true);
+    }
+  }
+
   onSent(event: FhirSentEvent): void {
     const id = readEhrFhirOutcome(event.response.body)?.id;
     if (event.response.ok && id) {
@@ -217,21 +227,4 @@ export class FhirSendDialogComponent {
     }
     this.sent.emit(event);
   }
-
-  private load(target: WritableSignal<LoadedResource>, source: Observable<string>) {
-    target.set({...EMPTY, loading: true});
-    return source.subscribe({
-      next: (text) => target.set({text, loading: false, error: null}),
-      error: (error: unknown) =>
-        target.set({text: '', loading: false, error: `Could not build the resource: ${describe(error)}`}),
-    });
-  }
-}
-
-function describe(error: unknown): string {
-  const e = error as {status?: number; error?: unknown; message?: string};
-  if (typeof e?.error === 'string' && e.error) {
-    return e.error;
-  }
-  return e?.message ?? String(error);
 }

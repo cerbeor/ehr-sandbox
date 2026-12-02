@@ -136,7 +136,7 @@ export class FhirClientService extends ApiBase {
   send(request: FhirSendRequest): Observable<FhirRestResponse> {
     const route = fhirSendRoute(request);
     if ('error' in route) {
-      return of(failure(route.error));
+      return of(notSent(route.error));
     }
     const options = {
       headers: new HttpHeaders({'Content-Type': 'application/json'}),
@@ -145,7 +145,7 @@ export class FhirClientService extends ApiBase {
       params: new HttpParams().set('registryId', request.registryId),
     };
     const url = this.url(route.path);
-    return answer(
+    return toFhirRestResponse(
       route.method === 'PUT'
         ? this.http.put(url, request.resource, options)
         : this.http.post(url, request.resource, options),
@@ -161,7 +161,7 @@ export class FhirClientService extends ApiBase {
       params: new HttpParams().set('registryId', request.registryId),
     };
     const url = this.url(route.path);
-    return answer(
+    return toFhirRestResponse(
       route.method === 'POST' ? this.http.post(url, route.body, options) : this.http.get(url, options),
     );
   }
@@ -184,7 +184,8 @@ export class FhirClientService extends ApiBase {
   }
 }
 
-function answer(call: Observable<HttpResponse<string>>): Observable<FhirRestResponse> {
+/** Maps a text call to a response that never errors: a failure carries the body the backend sent. */
+export function toFhirRestResponse(call: Observable<HttpResponse<string>>): Observable<FhirRestResponse> {
   return call.pipe(
     map(
       (response): FhirRestResponse => ({
@@ -207,11 +208,12 @@ function answer(call: Observable<HttpResponse<string>>): Observable<FhirRestResp
           body: typeof error.error === 'string' ? error.error : error.status === 0 ? error.message : '',
         });
       }
-      return of(failure(String(error)));
+      return of(notSent(String(error)));
     }),
   );
 }
 
-function failure(message: string): FhirRestResponse {
+/** A response for a request that was never sent. */
+export function notSent(message: string): FhirRestResponse {
   return {ok: false, status: 0, statusText: 'Not sent', contentType: null, location: null, body: message};
 }

@@ -41,6 +41,10 @@ import {readEhrFhirOutcome} from '../../core/services/fhir/fhir-client.service';
         <span class="label">Registry OperationOutcome</span>
         <sui-code-editor [content]="operationOutcome" [readonly]="true" language="json" height="160px" />
       }
+      @if (iisAnswer(); as answer) {
+        <span class="label">IIS answer</span>
+        <sui-code-editor [content]="answer" [readonly]="true" language="json" height="200px" />
+      }
       @if (response().body) {
         <span class="label">Response body</span>
         <sui-code-editor [content]="response().body" [readonly]="true" language="json" height="200px" />
@@ -81,6 +85,16 @@ export class FhirResponseComponent {
   readonly response = input.required<FhirRestResponse>();
 
   readonly outcome = computed(() => readEhrFhirOutcome(this.response().body));
+  /** The registry's raw answer when the backend wraps it in an ack (`rawResult`), as FHIR messaging does. */
+  readonly iisAnswer = computed(() => {
+    try {
+      const parsed: unknown = JSON.parse(this.response().body);
+      const raw = (parsed as {rawResult?: unknown} | null)?.rawResult;
+      return typeof raw === 'string' && raw ? raw : null;
+    } catch {
+      return null;
+    }
+  });
   readonly status = computed(() => {
     const r = this.response();
     return r.status === 0 ? r.statusText || 'No answer' : `${r.status} ${r.statusText}`.trim();

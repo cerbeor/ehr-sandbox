@@ -120,6 +120,36 @@ describe('FhirSendDialogComponent', () => {
     expect(resetButton()?.disabled).toBeTrue();
   });
 
+  it('offers the HL7v2 comparison for a record, built only once its tab is opened', async () => {
+    const h = await render({vaccinationId: 4});
+    h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);
+    h.http.expectOne(`${PATIENT}/vaccinations/4/resource`).flush('{}');
+    h.detectChanges();
+
+    expect(h.queryAll<HTMLElement>('p-tab').map((e) => e.textContent?.trim())).toEqual([
+      'Send to IIS',
+      'Compare to HL7v2',
+      'Get from IIS',
+    ]);
+    expect(h.query('app-fhir-v2-compare')).toBeNull();
+
+    h.component.onTab('compare');
+    h.detectChanges();
+    expect(h.query('app-fhir-v2-compare')).not.toBeNull();
+    h.http.expectOne('/ehr/registry').flush([]);
+    h.http.expectOne(`${PATIENT}/vaccinations/4/vxu`).flush('MSH|');
+    h.http.expectOne(`${PATIENT}/vaccinations/4/vxu/fhir`).flush('{}');
+    h.http.expectOne(`${PATIENT}/vaccinations/4/bundle`).flush('{}');
+  });
+
+  it('has no HL7v2 comparison for an IPS bundle', async () => {
+    const h = await render({mode: 'ips'});
+    h.http.expectOne(`${PATIENT}/ips`).flush('{}');
+    h.detectChanges();
+
+    expect(h.queryAll<HTMLElement>('p-tab').map((e) => e.textContent?.trim())).toEqual(['Send to IIS', 'Get from IIS']);
+  });
+
   it('shows the error the backend gives for a send', async () => {
     const h = await render();
     h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);

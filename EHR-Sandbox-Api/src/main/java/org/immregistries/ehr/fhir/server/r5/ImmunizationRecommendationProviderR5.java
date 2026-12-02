@@ -1,5 +1,7 @@
 package org.immregistries.ehr.fhir.server.r5;
 
+import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
+import org.immregistries.ehr.fhir.server.FhirRequestSourceService;
 import ca.uhn.fhir.rest.annotation.ResourceParam;
 import ca.uhn.fhir.rest.annotation.Update;
 import ca.uhn.fhir.rest.api.MethodOutcome;
@@ -13,7 +15,6 @@ import org.immregistries.ehr.api.entities.EhrUtils;
 import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.entities.ImmunizationRegistry;
 import org.immregistries.ehr.api.repositories.FacilityRepository;
-import org.immregistries.ehr.api.repositories.ImmunizationRegistryRepository;
 import org.immregistries.ehr.logic.RecommendationService;
 import org.immregistries.ehr.logic.ResourceIdentificationService;
 import org.slf4j.Logger;
@@ -23,14 +24,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.server.ResponseStatusException;
 
-import static org.immregistries.ehr.api.AuditRevisionListener.IMMUNIZATION_REGISTRY_ID;
-import static org.immregistries.ehr.api.AuditRevisionListener.USER_ID;
 
 @Controller
 public class ImmunizationRecommendationProviderR5 implements IResourceProvider, EhrFhirProviderR5<ImmunizationRecommendation> {
     private static final Logger logger = LoggerFactory.getLogger(ImmunizationRecommendationProviderR5.class);
     @Autowired
-    private ImmunizationRegistryRepository immunizationRegistryRepository;
+    private FhirRequestSourceService requestSource;
 
     @Override
     public Class<ImmunizationRecommendation> getResourceType() {
@@ -50,24 +49,20 @@ public class ImmunizationRecommendationProviderR5 implements IResourceProvider, 
     private FacilityRepository facilityRepository;
 
     /**
-     * Currently unusable as is, as request
-     *
-     * @param immunizationRecommendation
-     * @param requestDetails
-     * @return
+     * PUT [facility]/ImmunizationRecommendation (see {@link FhirRequestSourceService}).
+     * The EHR keeps one recommendation per patient and per IIS that sent it, so only an
+     * IIS push is accepted: a user's own call answers 422.
      */
     @Update
     public MethodOutcome update(@ResourceParam ImmunizationRecommendation immunizationRecommendation, ServletRequestDetails requestDetails) {
-        ImmunizationRegistry immunizationRegistry = immunizationRegistryRepository.findByIdAndUserId(
-                (Integer) requestDetails.getServletRequest().getAttribute(IMMUNIZATION_REGISTRY_ID),
-                (Integer) requestDetails.getServletRequest().getAttribute(USER_ID)
-        ).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "unknown source"));
+        ImmunizationRegistry immunizationRegistry = requestSource.pushingRegistry(requestDetails)
+                .orElseThrow(() -> new UnprocessableEntityException(
+                        "ImmunizationRecommendation is only accepted from an IIS, through a subscription notification: the EHR keeps one per IIS"));
         return update(immunizationRecommendation, requestDetails, immunizationRegistry);
     }
 
     public MethodOutcome update(@ResourceParam ImmunizationRecommendation immunizationRecommendation, ServletRequestDetails requestDetails, ImmunizationRegistry immunizationRegistry) {
-        Facility facility = facilityRepository.findById(EhrUtils.convert(requestDetails.getTenantId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid facility id"));
+        Facility facility = requestSource.facility(requestDetails);
         Integer patientLocalId = resourceIdentificationService.getLocalPatientId(immunizationRecommendation.getPatient(), immunizationRegistry, facility);
         immunizationRecommendation.setPatient(new Reference(EhrUtils.convert(patientLocalId)));
         return new MethodOutcome().setResource(recommendationService.saveInStore(immunizationRecommendation, facility, patientLocalId, immunizationRegistry));

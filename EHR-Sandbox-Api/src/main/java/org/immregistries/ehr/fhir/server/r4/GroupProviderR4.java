@@ -1,7 +1,13 @@
 package org.immregistries.ehr.fhir.server.r4;
 
+import jakarta.transaction.Transactional;
+import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import org.immregistries.ehr.fhir.server.FhirRequestSourceService;
 import ca.uhn.fhir.rest.annotation.ResourceParam;
 import ca.uhn.fhir.rest.annotation.Update;
+import org.hl7.fhir.r4.model.IdType;
+import ca.uhn.fhir.rest.annotation.Create;
+import ca.uhn.fhir.rest.annotation.IdParam;
 import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.server.servlet.ServletRequestDetails;
@@ -15,7 +21,6 @@ import org.immregistries.ehr.api.entities.ImmunizationRegistry;
 import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
 import org.immregistries.ehr.api.repositories.EhrGroupRepository;
 import org.immregistries.ehr.api.repositories.FacilityRepository;
-import org.immregistries.ehr.api.repositories.ImmunizationRegistryRepository;
 import org.immregistries.ehr.fhir.server.IGroupProvider;
 import org.immregistries.ehr.logic.mapping.forR4.GroupMapperR4;
 import org.slf4j.Logger;
@@ -27,14 +32,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
-import static org.immregistries.ehr.api.AuditRevisionListener.IMMUNIZATION_REGISTRY_ID;
-import static org.immregistries.ehr.api.AuditRevisionListener.USER_ID;
 
 @Controller
 public class GroupProviderR4 implements IGroupProvider<Group>, EhrFhirProviderR4<Group> {
     private static final Logger logger = LoggerFactory.getLogger(GroupProviderR4.class);
     @Autowired
-    private ImmunizationRegistryRepository immunizationRegistryRepository;
+    private FhirRequestSourceService requestSource;
 
     @Override
     public Class<Group> getResourceType() {
@@ -54,24 +57,33 @@ public class GroupProviderR4 implements IGroupProvider<Group>, EhrFhirProviderR4
 
 
     /**
-     * Currently unusable as is, as request
-     *
-     * @param group
-     * @param requestDetails
-     * @return
+     * PUT [facility]/Group/[id] (see {@link FhirRequestSourceService}): an IIS push
+     * matches the group by name for that registry. A user's own call replaces the
+     * facility's group named by the URL id (404 otherwise), keeping its registry;
+     * members are the facility's patients the body references (local ids or
+     * identifiers), the others are left out.
      */
     @Update
-    public MethodOutcome update(@ResourceParam Group group, ServletRequestDetails requestDetails) {
-        ImmunizationRegistry immunizationRegistry = immunizationRegistryRepository.findByIdAndUserId(
-                (Integer) requestDetails.getServletRequest().getAttribute(IMMUNIZATION_REGISTRY_ID),
-                (Integer) requestDetails.getServletRequest().getAttribute(USER_ID)
-        ).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "unknown source"));
-        return update(group, requestDetails, immunizationRegistry);
+    @Transactional
+    public MethodOutcome update(@IdParam IdType theId, @ResourceParam Group group, ServletRequestDetails requestDetails) {
+        Optional<ImmunizationRegistry> registry = requestSource.pushingRegistry(requestDetails);
+        Facility facility = requestSource.facility(requestDetails);
+        if (registry.isPresent()) {
+            return update(group, facility, registry.get());
+        }
+        EhrGroup old = ehrGroupRepository.findByFacilityIdAndId(facility.getId(), FhirRequestSourceService.localId(theId))
+                .orElseThrow(() -> new ResourceNotFoundException(theId));
+        EhrGroup ehrGroup = groupMapperR4.toEhrGroup(group, facility, null);
+        ehrGroup.setImmunizationRegistry(old.getImmunizationRegistry());
+        ehrGroup.setId(old.getId());
+        ehrGroup = ehrGroupRepository.save(ehrGroup);
+        return new MethodOutcome()
+                .setId(new IdType().setValue(EhrUtils.convert(ehrGroup.getId())))
+                .setResource(groupMapperR4.toFhir(ehrGroup));
     }
 
     public MethodOutcome update(@ResourceParam Group group, ServletRequestDetails requestDetails, ImmunizationRegistry immunizationRegistry) {
-        Facility facility = facilityRepository.findById(EhrUtils.convert(requestDetails.getTenantId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid facility id"));
+        Facility facility = requestSource.facility(requestDetails);
         return update(group, facility, immunizationRegistry);
     }
 
@@ -88,24 +100,18 @@ public class GroupProviderR4 implements IGroupProvider<Group>, EhrFhirProviderR4
     }
 
     /**
-     * Currently unusable as is, as request
-     *
-     * @param group
-     * @param requestDetails
-     * @return
+     * POST [facility]/Group: was annotated as a second update by mistake. The group
+     * belongs to the pushing IIS, or to none for a user's own call (members are then
+     * the facility's patients the body references).
      */
-    @Update
+    @Create
+    @Transactional
     public MethodOutcome create(@ResourceParam Group group, ServletRequestDetails requestDetails) {
-        ImmunizationRegistry immunizationRegistry = immunizationRegistryRepository.findByIdAndUserId(
-                (Integer) requestDetails.getServletRequest().getAttribute(IMMUNIZATION_REGISTRY_ID),
-                (Integer) requestDetails.getServletRequest().getAttribute(USER_ID)
-        ).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "unknown source"));
-        return create(group, requestDetails, immunizationRegistry);
+        return create(group, requestSource.facility(requestDetails), requestSource.pushingRegistry(requestDetails).orElse(null));
     }
 
     public MethodOutcome create(@ResourceParam Group group, ServletRequestDetails requestDetails, ImmunizationRegistry immunizationRegistry) {
-        Facility facility = facilityRepository.findById(EhrUtils.convert(requestDetails.getTenantId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid facility id"));
+        Facility facility = requestSource.facility(requestDetails);
         return create(group, facility, immunizationRegistry);
     }
 

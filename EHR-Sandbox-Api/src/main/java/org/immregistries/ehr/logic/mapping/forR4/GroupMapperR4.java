@@ -62,7 +62,9 @@ public class GroupMapperR4 implements IGroupMapper<Group> {
         Set<Integer> patientIds = new HashSet<>(group.getMember().size());
         for (Group.GroupMemberComponent g : group.getMember()) {
             Integer id = resourceIdentificationService.getLocalPatientId(g.getEntity(), immunizationRegistry, facility);
-            patientIds.add(id);
+            if (id != null) { // an unresolved member is left out (findAllById refuses null)
+                patientIds.add(id);
+            }
         }
         if (!patientIds.isEmpty()) {
             ehrGroup.setPatientList(new HashSet<EhrPatient>((Collection<EhrPatient>) ehrPatientRepository.findAllById(patientIds)));

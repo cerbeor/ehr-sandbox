@@ -102,8 +102,11 @@ public class ResourceIdentificationService {
         Integer localId = null;
         if (reference.getIdentifier() != null && StringUtils.isNotBlank(reference.getIdentifier().getValue())) {
             localId = getLocalPatientId(new EhrIdentifier(reference.getIdentifier()), facility);
-        } else if (reference.getReference() != null && !reference.getReference().isBlank() && immunizationRegistry != null) {
-            localId = getLocalPatientId(new IdType(reference.getReference()), immunizationRegistry);
+        } else if (reference.getReference() != null && !reference.getReference().isBlank()) {
+            // Without a registry (a user's own FHIR call) the reference is the EHR's own id
+            localId = immunizationRegistry == null
+                    ? getOwnPatientId(new IdType(reference.getReference()), facility)
+                    : getLocalPatientId(new IdType(reference.getReference()), immunizationRegistry);
         }
         return localId;
     }
@@ -112,8 +115,11 @@ public class ResourceIdentificationService {
         Integer localId = null;
         if (reference.getIdentifier() != null && StringUtils.isNotBlank(reference.getIdentifier().getValue())) {
             localId = getLocalPatientId(new EhrIdentifier(reference.getIdentifier()), facility);
-        } else if (reference.getReference() != null && !reference.getReference().isBlank() && immunizationRegistry != null) {
-            localId = getLocalPatientId(new IdType(reference.getReference()), immunizationRegistry);
+        } else if (reference.getReference() != null && !reference.getReference().isBlank()) {
+            // Without a registry (a user's own FHIR call) the reference is the EHR's own id
+            localId = immunizationRegistry == null
+                    ? getOwnPatientId(new IdType(reference.getReference()), facility)
+                    : getLocalPatientId(new IdType(reference.getReference()), immunizationRegistry);
         }
         return localId;
     }
@@ -138,6 +144,17 @@ public class ResourceIdentificationService {
             ehrPatient = ehrPatientRepository.findById(localId).orElse(null);
         }
         return ehrPatient;
+    }
+
+    /**
+     * The id a local reference names (e.g. {@code Patient/5}) when that patient is in the facility, else null.
+     */
+    public Integer getOwnPatientId(org.hl7.fhir.instance.model.api.IIdType idType, Facility facility) {
+        if (!idType.isIdPartValidLong() || idType.getIdPartAsLong() > Integer.MAX_VALUE) {
+            return null;
+        }
+        Integer id = idType.getIdPartAsLong().intValue();
+        return ehrPatientRepository.findByFacilityIdAndId(facility.getId(), id).isPresent() ? id : null;
     }
 
     public Integer getLocalPatientId(IdType idType, ImmunizationRegistry immunizationRegistry) {

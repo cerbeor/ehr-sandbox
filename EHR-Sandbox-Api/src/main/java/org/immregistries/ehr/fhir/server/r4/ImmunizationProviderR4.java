@@ -1,5 +1,8 @@
 package org.immregistries.ehr.fhir.server.r4;
 
+import java.util.Optional;
+import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import org.immregistries.ehr.fhir.server.FhirRequestSourceService;
 import ca.uhn.fhir.rest.annotation.*;
 import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.api.server.RequestDetails;
@@ -22,13 +25,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.server.ResponseStatusException;
 
-import static org.immregistries.ehr.api.AuditRevisionListener.IMMUNIZATION_REGISTRY_ID;
-import static org.immregistries.ehr.api.AuditRevisionListener.USER_ID;
 
 @Controller
 public class ImmunizationProviderR4 implements IResourceProvider, EhrFhirProviderR4<Immunization> {
     private static final Logger logger = LoggerFactory.getLogger(ImmunizationProviderR4.class);
 
+    @Autowired
+    private FhirRequestSourceService requestSource;
     @Autowired
     private ImmunizationMapperR4 immunizationMapper;
     @Autowired
@@ -37,8 +40,6 @@ public class ImmunizationProviderR4 implements IResourceProvider, EhrFhirProvide
     private EhrPatientRepository patientRepository;
     @Autowired
     private VaccinationEventRepository vaccinationEventRepository;
-    @Autowired
-    private ImmunizationRegistryRepository immunizationRegistryRepository;
     @Autowired
     private VaccineRepository vaccineRepository;
     @Autowired
@@ -59,36 +60,40 @@ public class ImmunizationProviderR4 implements IResourceProvider, EhrFhirProvide
     public Immunization Read(@IdParam IdType theId, RequestDetails requestDetails) {
         User user = ServerHelper.currentUser();
         return vaccinationEventRepository.findByUserIdAndId(user, Integer.valueOf(theId.getIdPart()))
-                .map(vaccinationEvent -> immunizationMapper.toFhir(vaccinationEvent, null))
+                .map(vaccinationEvent -> withId(immunizationMapper.toFhir(vaccinationEvent, null), vaccinationEvent))
                 .orElseThrow(() -> new InvalidRequestException("HAPI-1996: Resource " + theId + " is not known"));
     }
 
     @Create
     public MethodOutcome create(@ResourceParam Immunization immunization, RequestDetails requestDetails) {
         return create(immunization,
-                facilityRepository.findById(EhrUtils.convert(requestDetails.getTenantId()))
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid facility id")));
+                requestSource.facility(requestDetails));
     }
 
     /**
-     * Currently unusable as is, as request
-     *
-     * @param immunization
-     * @param requestDetails
-     * @return
+     * PUT [facility]/Immunization/[id] (see {@link FhirRequestSourceService}): an IIS push
+     * matches the immunization and its patient by identifiers or external ids. A user's
+     * own call replaces the immunization named by the URL id when its patient is in the
+     * facility (404 otherwise); the patient becomes the one the body references (local
+     * id or identifier), or stays the same when that does not resolve.
      */
     @Update
-    public MethodOutcome update(@ResourceParam Immunization immunization, ServletRequestDetails requestDetails) {
-        ImmunizationRegistry immunizationRegistry = immunizationRegistryRepository.findByIdAndUserId(
-                (Integer) requestDetails.getServletRequest().getAttribute(IMMUNIZATION_REGISTRY_ID),
-                (Integer) requestDetails.getServletRequest().getAttribute(USER_ID)
-        ).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "unknown source"));
-        return update(immunization, requestDetails, immunizationRegistry);
+    @Transactional
+    public MethodOutcome update(@IdParam IdType theId, @ResourceParam Immunization immunization, ServletRequestDetails requestDetails) {
+        Optional<ImmunizationRegistry> registry = requestSource.pushingRegistry(requestDetails);
+        if (registry.isPresent()) {
+            return update(immunization, requestDetails, registry.get());
+        }
+        Facility facility = requestSource.facility(requestDetails);
+        VaccinationEvent old = vaccinationEventRepository.findByUserIdAndId(ServerHelper.currentUser(), FhirRequestSourceService.localId(theId))
+                .filter(vaccinationEvent -> vaccinationEvent.getPatient().getFacility().getId().equals(facility.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException(theId));
+        Integer patientId = resourceIdentificationService.getLocalPatientId(immunization.getPatient(), null, facility);
+        return replace(old.getId(), immunization, facility, patientId != null ? patientId : old.getPatient().getId());
     }
 
     public MethodOutcome update(@ResourceParam Immunization immunization, ServletRequestDetails requestDetails, ImmunizationRegistry immunizationRegistry) {
-        Facility facility = facilityRepository.findById(EhrUtils.convert(requestDetails.getTenantId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid facility id"));
+        Facility facility = requestSource.facility(requestDetails);
         /**
          * Fixing references with ids and stored ids
          *
@@ -100,27 +105,38 @@ public class ImmunizationProviderR4 implements IResourceProvider, EhrFhirProvide
     }
 
     public MethodOutcome update(@ResourceParam Immunization immunization, ImmunizationRegistry immunizationRegistry, Facility facility, Integer dbPatientId) {
-        VaccinationEvent vaccinationEvent = immunizationMapper.toVaccinationEvent(facility, immunization);
         Integer vaccinationId = resourceIdentificationService.getImmunizationLocalId(immunization, immunizationRegistry, facility);
         if (vaccinationId == null) {
             return create(immunization, facility, dbPatientId);
         } else {
-            VaccinationEvent old = vaccinationEventRepository.findById(vaccinationId).get();
-            vaccinationEvent.setAdministeringFacility(facility);
-            vaccinationEvent.setId(vaccinationId);
-            vaccinationEvent.setPatient(
-                    patientRepository.findByFacilityIdAndId(facility.getId(), dbPatientId)
-                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid patient id")));
-
-            vaccinationEvent.setVaccine(vaccineRepository.save(vaccinationEvent.getVaccine()));
-
-            vaccinationEvent = vaccinationEventRepository.save(vaccinationEvent);
-            MethodOutcome methodOutcome = new MethodOutcome();
-            methodOutcome.setId(new IdType().setValue(EhrUtils.convert(vaccinationEvent.getId())));
-            methodOutcome.setResource(immunizationMapper.toFhir(vaccinationEvent,
-                    resourceIdentificationService.getFacilityImmunizationIdentifierSystem(facility)));
-            return methodOutcome;
+            return replace(vaccinationId, immunization, facility, dbPatientId);
         }
+    }
+
+    /**
+     * The mapper leaves the id out; this server needs it so a read can be sent back as an update.
+     */
+    private Immunization withId(Immunization immunization, VaccinationEvent vaccinationEvent) {
+        immunization.setId(new IdType("Immunization", EhrUtils.convert(vaccinationEvent.getId())));
+        return immunization;
+    }
+
+    private MethodOutcome replace(Integer vaccinationId, Immunization immunization, Facility facility, Integer dbPatientId) {
+        VaccinationEvent vaccinationEvent = immunizationMapper.toVaccinationEvent(facility, immunization);
+        vaccinationEvent.setAdministeringFacility(facility);
+        vaccinationEvent.setId(vaccinationId);
+        vaccinationEvent.setPatient(
+                patientRepository.findByFacilityIdAndId(facility.getId(), dbPatientId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Invalid patient id")));
+
+        vaccinationEvent.setVaccine(vaccineRepository.save(vaccinationEvent.getVaccine()));
+
+        vaccinationEvent = vaccinationEventRepository.save(vaccinationEvent);
+        MethodOutcome methodOutcome = new MethodOutcome();
+        methodOutcome.setId(new IdType().setValue(EhrUtils.convert(vaccinationEvent.getId())));
+        methodOutcome.setResource(withId(immunizationMapper.toFhir(vaccinationEvent,
+                resourceIdentificationService.getFacilityImmunizationIdentifierSystem(facility)), vaccinationEvent));
+        return methodOutcome;
     }
 
 

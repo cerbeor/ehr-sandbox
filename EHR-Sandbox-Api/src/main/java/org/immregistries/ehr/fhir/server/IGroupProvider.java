@@ -11,7 +11,7 @@ import org.immregistries.ehr.api.entities.ImmunizationRegistry;
 
 public interface IGroupProvider<Group extends IBaseResource> extends IResourceProvider {
 
-    MethodOutcome update(Group group, ServletRequestDetails requestDetails);
+    // The HAPI-facing update(id, group, requestDetails) takes a version-specific id type, so it is not declared here.
 
     MethodOutcome update(Group group, ServletRequestDetails requestDetails, ImmunizationRegistry immunizationRegistry);
 

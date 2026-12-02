@@ -3,7 +3,6 @@ package org.immregistries.ehr.shlink.service;
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.security.JwtUtils;
@@ -20,7 +19,6 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 import java.security.PrivateKey;
-import java.security.PublicKey;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -60,31 +58,23 @@ public class SmartHealthCardWriter {
                 .build();
 
         String claimsString = gson.toJson(claims).strip();
-        /**
-         * Compressing the content
-         */
-        byte[] deflated = CompressionUtil.deflate(claimsString.getBytes());
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String kid = jwtUtils.getUserKidOrGenerate(authentication);
         PrivateKey privateKey = jwtUtils.getUserPrivateKey(authentication);
         /**
-         * DEF header added manually as we are using raw deflation
+         * SMART Health Cards require raw DEFLATE, which jjwt's own Jwts.ZIP.DEF (zlib-wrapped) is not.
          */
-        JwtBuilder jwtBuilder = Jwts.builder()
+        String compact = Jwts.builder()
                 .header()
                 .add("use", "SIG")
-                .add("zip", "DEF")
                 .keyId(kid)
                 .and()
-                .content(deflated)
-//                .compressWith(Jwts.ZIP.DEF)
-                .signWith(privateKey);
-        String compact = jwtBuilder.compact();
-        logger.info("compact {}", compact);
-        PublicKey publicKey = jwtUtils.getUserPublicKey(authentication);
-        logger.info("parsed {}", Jwts.parser().verifyWith(publicKey).build().parse(compact));
-
+                .content(claimsString)
+                .compressWith(ShcDeflateCompression.INSTANCE)
+                .signWith(privateKey)
+                .compact();
+        logger.debug("compact {}", compact);
         // for download file
 //        Map<String, ArrayList<String>> shcMap = new HashMap<>(1);
 //        ArrayList<String> arrayList = new ArrayList<>(1);
@@ -107,7 +97,7 @@ public class SmartHealthCardWriter {
                 result.add(SH_CARD_PREFIX + i + "/" + numberOfChunks + "/" + encodedForQrCode.substring((i - 1) * chunkSize, i * chunkSize));
             }
             result.add(SH_CARD_PREFIX + numberOfChunks + "/" + numberOfChunks + "/" +
-                    encodedForQrCode.substring((numberOfChunks - 1) * chunkSize, finalLength - 1));
+                    encodedForQrCode.substring((numberOfChunks - 1) * chunkSize, finalLength));
         }
         MultiValueMap<String, String> headers = new LinkedMultiValueMap<>(1);
         headers.add(ISSUER_KEY, gson.toJsonTree(jwtUtils.getUserPrivateJwk(authentication)).toString());

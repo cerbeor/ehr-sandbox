@@ -49,7 +49,7 @@ public class SmartHealthCardParser {
         objectMapper.configure(DeserializationFeature.READ_DATE_TIMESTAMPS_AS_NANOSECONDS, true);
 
         if (publicKey != null) {
-            Jwt jws = Jwts.parser().verifyWith(publicKey).build().parseSignedClaims(compact);
+            Jwt jws = Jwts.parser().verifyWith(publicKey).zip().add(ShcDeflateCompression.INSTANCE).and().build().parseSignedClaims(compact);
             String jsonPayload = gson.toJson(jws.getPayload());
             ShCardClaims shCardClaims = objectMapper.readValue(jsonPayload, ShCardClaims.class);
             return shCardClaims.getVerifiableCredential();
@@ -80,6 +80,7 @@ public class SmartHealthCardParser {
                         throw new RuntimeException(e);
                     }
                 })
+                .zip().add(ShcDeflateCompression.INSTANCE).and()
                 .build().parseSignedClaims(compact);
         String jsonPayload = gson.toJson(jws.getPayload());
         ShCardClaims shCardClaims = objectMapper.readValue(jsonPayload, ShCardClaims.class);
@@ -98,7 +99,7 @@ public class SmartHealthCardParser {
         if (header.has("zip") && header.get("zip").getAsString().equalsIgnoreCase("DEF")) {
             String result;
             try {
-                result = new String(CompressionUtil.inflate(payload));
+                result = new String(ShcDeflateCompression.inflate(payload));
             } catch (DataFormatException e) {
                 throw new RuntimeException(e);
             }

@@ -18,12 +18,19 @@ public class CompressionUtil {
      *
      * @param input The compressed byte array.
      * @return The decompressed byte array.
-     * @throws DataFormatException If the input data format is invalid.
+     * @throws DataFormatException If the input data format is invalid or truncated.
      */
     public static byte[] inflate(byte[] input) throws DataFormatException {
-        // Create a new Inflater instance with the "nowrap" parameter set to true.
-        // This indicates that the input is a raw DEFLATE stream, not a zlib stream.
-        Inflater inflater = new Inflater(true);
+        return inflate(input, true);
+    }
+
+    /**
+     * Inflates a raw DEFLATE stream ({@code nowrap}) or a zlib-wrapped one.
+     *
+     * @throws DataFormatException If the input data format is invalid or truncated.
+     */
+    public static byte[] inflate(byte[] input, boolean nowrap) throws DataFormatException {
+        Inflater inflater = new Inflater(nowrap);
         inflater.setInput(input);
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream(input.length * 2); // Initial capacity for efficiency
@@ -32,6 +39,10 @@ public class CompressionUtil {
         try {
             while (!inflater.finished()) {
                 int count = inflater.inflate(buffer);
+                if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
+                    // Would otherwise loop forever on a truncated stream.
+                    throw new DataFormatException("Truncated or incomplete DEFLATE data");
+                }
                 outputStream.write(buffer, 0, count);
             }
         } finally {

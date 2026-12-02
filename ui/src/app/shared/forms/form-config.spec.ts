@@ -1,4 +1,5 @@
-import {CODESET_TYPES, CodesetType} from '@cerbeor/sandbox-ui/fhir';
+import {toCodeBaseMap, visibleCodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
+import {CODE_MAPS_SAMPLE} from '../../../testing';
 import {CLINICIAN_FORM_CONFIG} from '../../features/clinician/clinician-form/clinician-form.config';
 import {PATIENT_FORM_CONFIG} from '../../features/patient/patient-form/patient-form.config';
 import {REGISTRY_FORM_CONFIG} from '../../features/settings/registry-form/registry-form.config';
@@ -8,7 +9,9 @@ import {FormConfig, FormField, FormType} from './form-config';
 /**
  * A `codeMapLabel` the backend does not publish yields an empty dropdown at
  * runtime with no error — exactly how the phone type/use fields shipped
- * broken. These pin every key against the codebase's real codeset list.
+ * broken. These pin every key against a sample of the real /code_maps
+ * response, read the way the app reads it. Compiled.xml's type list is not
+ * enough: two of its codesets are served under `null` (see the sample).
  */
 const CONFIGS: [string, FormConfig<never>][] = [
   ['patient', PATIENT_FORM_CONFIG as FormConfig<never>],
@@ -16,6 +19,15 @@ const CONFIGS: [string, FormConfig<never>][] = [
   ['clinician', CLINICIAN_FORM_CONFIG as FormConfig<never>],
   ['registry', REGISTRY_FORM_CONFIG as FormConfig<never>],
 ];
+
+const SERVED = toCodeBaseMap(CODE_MAPS_SAMPLE);
+const VISIBLE = visibleCodeBaseMap(SERVED, false);
+
+function codeMapLabels(config: FormConfig<never>): string[] {
+  return allFields(config)
+    .map((field) => field.codeMapLabel)
+    .filter((label): label is string => Boolean(label));
+}
 
 function allFields(config: FormConfig<never>): FormField<never>[] {
   return config.flatMap((card) =>
@@ -25,13 +37,16 @@ function allFields(config: FormConfig<never>): FormField<never>[] {
 
 describe('form configs', () => {
   for (const [name, config] of CONFIGS) {
-    it(`${name}: every codeMapLabel exists in the backend codebase`, () => {
-      const unknown = allFields(config)
-        .map((field) => field.codeMapLabel)
-        .filter((label): label is string => Boolean(label))
-        .filter((label) => !CODESET_TYPES.includes(label as CodesetType));
+    it(`${name}: every codeMapLabel is served by the backend`, () => {
+      const unknown = codeMapLabels(config).filter((label) => !SERVED[label]);
 
       expect(unknown).toEqual([]);
+    });
+
+    it(`${name}: every codeMapLabel offers codes once deprecated ones are hidden`, () => {
+      const empty = codeMapLabels(config).filter((label) => !Object.keys(VISIBLE[label] ?? {}).length);
+
+      expect(empty).toEqual([]);
     });
 
     it(`${name}: every code field has a source of options`, () => {

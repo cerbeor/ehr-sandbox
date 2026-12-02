@@ -1,6 +1,7 @@
+import {isDeprecated, withoutDeprecated} from '@cerbeor/sandbox-ui/fhir';
 import {aCode} from '@cerbeor/sandbox-ui/testing';
 import {firstValueFrom} from 'rxjs';
-import {createHttpHarness, HttpHarness} from '../../../testing';
+import {CODE_MAPS_SAMPLE, createHttpHarness, HttpHarness} from '../../../testing';
 import {CodeMapsService, IDENTIFIER_TYPE_SYSTEM_FILE} from './code-maps.service';
 
 describe('CodeMapsService', () => {
@@ -20,6 +21,18 @@ describe('CodeMapsService', () => {
     });
 
     expect((await codeMap)['VACCINATION_CVX_CODE']['08'].label).toBe('Hep B, adolescent or pediatric');
+  });
+
+  it('reads the real response, including codes the default view hides', async () => {
+    const codeMap = firstValueFrom(h.service.readCodeMaps());
+    h.expectOne('GET', '/ehr/code_maps').flush(CODE_MAPS_SAMPLE);
+
+    const map = await codeMap;
+    expect(map['VACCINATION_CVX_CODE']['01'].label).toBe('DTP');
+    expect(Object.keys(map)).toContain('PATIENT_RACE');
+    const race = Object.values(map['PATIENT_RACE']);
+    expect(race.some(isDeprecated)).withContext('sample keeps a deprecated race code').toBeTrue();
+    expect(Object.values(withoutDeprecated(map['PATIENT_RACE'])).some(isDeprecated)).toBeFalse();
   });
 
   it('gives an empty codebase when the response is not a code map', async () => {

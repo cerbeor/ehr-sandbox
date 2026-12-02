@@ -33,6 +33,13 @@ describe('MessageComposerComponent', () => {
     expect(h.component.hl7()).toContain('|NEWIIS|');
   });
 
+  it('shows the generated message in the HL7 editor', async () => {
+    const h = await render();
+    await h.fixture.whenStable();
+
+    expect(h.text('sui-code-editor .cm-content')).toContain('MSH|^~\\&|EHR|FAC|IIS|OLD|');
+  });
+
   it('sends to the default registry when none is given', async () => {
     const h = await render();
 

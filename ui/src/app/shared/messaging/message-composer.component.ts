@@ -1,15 +1,16 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {CodeEditorComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
 import {CheckboxModule} from 'primeng/checkbox';
 import {MessageModule} from 'primeng/message';
 import {ProgressBarModule} from 'primeng/progressbar';
 import {SelectModule} from 'primeng/select';
+import {TooltipModule} from 'primeng/tooltip';
 import {AcknowledgementObject, Feedback, ImmunizationRegistry} from '../../core/models';
 import {ImmunizationRegistryService} from '../../core/services/immunization-registry.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {AckDisplayComponent} from './ack-display.component';
-import {Hl7EditorComponent} from './hl7-editor.component';
 import {MessageKindConfig} from './message-kind.config';
 
 /**
@@ -26,7 +27,7 @@ import {MessageKindConfig} from './message-kind.config';
 @Component({
   selector: 'app-message-composer',
   standalone: true,
-  imports: [FormsModule, ButtonModule, CheckboxModule, MessageModule, ProgressBarModule, SelectModule, Hl7EditorComponent, AckDisplayComponent],
+  imports: [FormsModule, ButtonModule, CheckboxModule, MessageModule, ProgressBarModule, SelectModule, TooltipModule, CodeEditorComponent, AckDisplayComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="composer">
@@ -57,7 +58,18 @@ import {MessageKindConfig} from './message-kind.config';
         </div>
       }
 
-      <app-hl7-editor [(hl7)]="hl7" [placeholder]="kind().placeholder" [hint]="kind().hint" [loading]="loadingMessage()" />
+      <div class="composer-editor">
+        <div class="composer-editor-toolbar">
+          <span class="composer-editor-label">HL7v2 message</span>
+          <span class="spacer"></span>
+          <p-button icon="pi pi-copy" [text]="true" [rounded]="true" size="small" pTooltip="Copy to clipboard" ariaLabel="Copy HL7" (onClick)="copy()" />
+        </div>
+        <!-- Sent exactly as typed: the editor only highlights. -->
+        <sui-code-editor [(content)]="hl7" language="hl7v2" [placeholder]="kind().placeholder" height="320px" />
+        @if (kind().hint) {
+          <small class="composer-hint">{{ kind().hint }}</small>
+        }
+      </div>
 
       <div class="composer-actions">
         <p-button label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!hl7().trim()" (onClick)="send()" />
@@ -80,6 +92,11 @@ import {MessageKindConfig} from './message-kind.config';
     .composer-registry label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 0.25rem; }
     .composer-msh6 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
     .composer-actions { display: flex; gap: 0.5rem; }
+    .composer-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+    .composer-editor-toolbar { display: flex; align-items: center; gap: 0.25rem; }
+    .composer-editor-label { font-size: 0.85rem; font-weight: 600; color: var(--p-text-color); }
+    .composer-hint { color: var(--p-text-muted-color); font-size: 0.8rem; }
+    .spacer { flex: 1; }
   `,
 })
 export class MessageComposerComponent {
@@ -174,6 +191,10 @@ export class MessageComposerComponent {
         this.sending.set(false);
       },
     });
+  }
+
+  copy(): void {
+    void navigator.clipboard?.writeText(this.hl7());
   }
 
   reset(): void {

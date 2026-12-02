@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
+import {CodeEditorComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
 import {MessageModule} from 'primeng/message';
 import {TabsModule} from 'primeng/tabs';
@@ -20,7 +21,7 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
 @Component({
   selector: 'app-ack-display',
   standalone: true,
-  imports: [ButtonModule, MessageModule, TabsModule, TagModule, TooltipModule, FeedbackTableComponent],
+  imports: [ButtonModule, MessageModule, TabsModule, TagModule, TooltipModule, CodeEditorComponent, FeedbackTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ack(); as a) {
@@ -51,7 +52,11 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
               <pre class="ack-plain">{{ plainText() }}</pre>
             </p-tabpanel>
             <p-tabpanel value="raw">
-              <pre class="ack-raw">{{ a.rawResult ?? '—' }}</pre>
+              @if (a.rawResult) {
+                <div class="ack-raw"><sui-code-editor [content]="a.rawResult" [readonly]="true" language="hl7v2" /></div>
+              } @else {
+                <p class="ack-empty">No raw ACK.</p>
+              }
             </p-tabpanel>
             <p-tabpanel value="errors">
               <app-feedback-table [feedbacks]="a.sortedResult.errors" />
@@ -63,7 +68,11 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
               <app-feedback-table [feedbacks]="a.sortedResult.notices" />
             </p-tabpanel>
             <p-tabpanel value="source">
-              <pre class="ack-raw">{{ a.rawSource ?? '—' }}</pre>
+              @if (a.rawSource) {
+                <div class="ack-raw"><sui-code-editor [content]="a.rawSource" [readonly]="true" language="hl7v2" /></div>
+              } @else {
+                <p class="ack-empty">No raw source.</p>
+              }
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -74,7 +83,9 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
     .ack-header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
     .ack-msa, .ack-id { font-size: 0.82rem; color: var(--p-text-muted-color); }
     .spacer { flex: 1; }
-    .ack-plain, .ack-raw {
+    .ack-raw { max-height: 40vh; overflow: auto; }
+    .ack-empty { margin: 0; color: var(--p-text-muted-color); font-size: 0.85rem; }
+    .ack-plain {
       white-space: pre-wrap; word-break: break-word;
       font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.8rem; line-height: 1.5;
       background: var(--p-content-background); border: 1px solid var(--p-content-border-color);

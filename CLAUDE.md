@@ -35,7 +35,13 @@ cp example.env .env          # then edit; application.yaml also imports .env dir
 set -a; source .env; set +a; java -jar EHR-Sandbox-Api/target/ehr.war
 ```
 
-Defaults: port 8080, context path `/ehr`, in-memory H2 (`ddl-auto: update`). Only H2 is supported. Backend tests are essentially absent (a single context test, skipped under `-Pdev`).
+Defaults: port 8080, context path `/ehr`, in-memory H2 (`ddl-auto: update`). Only H2 is supported.
+
+Backend tests are plain JUnit 5 + Mockito unit tests (no Spring context) under `EHR-Sandbox-Api/src/test`. Both the `prod` (default) and `dev` profiles set `maven.test.skip`, so turn it back on explicitly. `EhrApiApplicationTests` is a full `@SpringBootTest`: it fails unless the `.env` variables are exported (e.g. `SPRING_DATASOURCE_URL`), so it's excluded here:
+
+```bash
+mvn -Pdev -Dmaven.test.skip=false test -pl EHR-Sandbox-Api -Dtest='!EhrApiApplicationTests' -Dsurefire.failIfNoSpecifiedTests=false
+```
 
 `docker-compose up` builds the `Dockerfile` (Tomcat + `EHR-Sandbox-Api/target/ehr.war`, so build the war first) and serves on port 9091.
 

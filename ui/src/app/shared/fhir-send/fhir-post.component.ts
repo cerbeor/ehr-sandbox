@@ -75,6 +75,16 @@ let nextId = 0;
           <span class="label">FHIR resource</span>
           <span class="spacer"></span>
           <p-button
+            icon="pi pi-undo"
+            [rounded]="true"
+            [text]="true"
+            size="small"
+            pTooltip="Reset to the original resource"
+            ariaLabel="Reset to the original resource"
+            [disabled]="!modified()"
+            (onClick)="reset()"
+          />
+          <p-button
             icon="pi pi-copy"
             [rounded]="true"
             [text]="true"
@@ -193,6 +203,8 @@ export class FhirPostComponent {
   readonly body = linkedSignal(() => this.resource());
   readonly sending = signal(false);
   readonly response = signal<FhirRestResponse | null>(null);
+  /** The text differs from the resource the backend built. */
+  readonly modified = computed(() => this.body() !== this.resource());
 
   private readonly route = computed(() =>
     fhirSendRoute({...this.context(), resourceType: this.resourceType(), operation: this.operation()}),
@@ -231,6 +243,11 @@ export class FhirPostComponent {
         this.sending.set(false);
         this.sent.emit({resourceType, response});
       });
+  }
+
+  /** Puts back the resource as the backend built it, undoing edits. */
+  reset(): void {
+    this.body.set(this.resource());
   }
 
   copy(): void {

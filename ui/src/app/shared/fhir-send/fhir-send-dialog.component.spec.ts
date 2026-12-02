@@ -102,6 +102,24 @@ describe('FhirSendDialogComponent', () => {
     req.flush('{"created":true,"id":"b1"}');
   });
 
+  it('resets an edited resource to the one the backend built', async () => {
+    const h = await render();
+    h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);
+    h.detectChanges();
+    const [patient] = h.posts();
+    const resetButton = () => h.query<HTMLButtonElement>('p-button[ariaLabel="Reset to the original resource"] button');
+    expect(resetButton()?.disabled).withContext('nothing to reset yet').toBeTrue();
+
+    patient.body.set('{ "broken": ');
+    h.detectChanges();
+    expect(resetButton()?.disabled).toBeFalse();
+
+    resetButton()?.click();
+    h.detectChanges();
+    expect(patient.body()).toBe(PATIENT_RESOURCE);
+    expect(resetButton()?.disabled).toBeTrue();
+  });
+
   it('shows the error the backend gives for a send', async () => {
     const h = await render();
     h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);

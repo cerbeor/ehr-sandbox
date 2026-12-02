@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, input, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
 import {CheckboxModule} from 'primeng/checkbox';
@@ -91,6 +91,8 @@ export class MessageComposerComponent {
   readonly initialHl7 = input<string | undefined>(undefined);
   /** Hides the Target IIS + MSH-6 controls (VXU wizard owns its own IIS step). */
   readonly showRegistryControls = input(true);
+  /** Registry to send to (e.g. the one picked in a wizard); unset sends to the default registry. */
+  readonly registryId = input<number | null | undefined>(undefined);
 
   readonly hl7 = signal('');
   readonly sending = signal(false);
@@ -101,7 +103,7 @@ export class MessageComposerComponent {
 
   // Registry selection (optional override)
   readonly registries = signal<ImmunizationRegistry[]>([]);
-  readonly selectedRegistryId = signal<number | undefined>(undefined);
+  readonly selectedRegistryId = linkedSignal<number | undefined>(() => this.registryId() ?? undefined);
   readonly registryOptions = computed(() =>
     this.registries().map((r) => ({id: r.id, name: r.name ?? `Registry ${r.id}`})),
   );

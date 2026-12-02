@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, input, output, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {ImmunizationRegistry} from '../../core/models';
@@ -12,6 +12,9 @@ import {RegistryCheckComponent} from '../../features/settings/registry-check/reg
  *
  * The host owns persistence/navigation — this component owns only the browsing
  * state (`selectedId`/`draft`/`checking`), mirroring what `settings-page` already did.
+ * The highlighted registry starts from `currentRegistryId` (the store's current
+ * registry); picking or saving one emits `registrySelected` so the host can make
+ * it current.
  * Keeping it here removes the duplication between `vxu-steps` and `settings-page`.
  */
 @Component({
@@ -84,12 +87,14 @@ export class RegistryStepComponent {
   readonly showSkip = input(true);
   /** Gate the Continue button (caller can hide it until a registry is picked, etc.). */
   readonly canContinue = input(true);
+  /** The registry to highlight on entry, e.g. the store's current registry. */
+  readonly currentRegistryId = input<number | null | undefined>(undefined);
 
   readonly skipped = output<void>();
   readonly continued = output<void>();
   readonly registrySelected = output<ImmunizationRegistry>();
 
-  readonly selectedRegistryId = signal<number | undefined>(undefined);
+  readonly selectedRegistryId = linkedSignal<number | undefined>(() => this.currentRegistryId() ?? undefined);
   readonly draftRegistry = signal<ImmunizationRegistry | undefined>(undefined);
   readonly checkingRegistry = signal<ImmunizationRegistry | undefined>(undefined);
 
@@ -115,6 +120,7 @@ export class RegistryStepComponent {
   onRegistrySaved(registry: ImmunizationRegistry): void {
     this.draftRegistry.set(undefined);
     this.selectedRegistryId.set(registry.id);
+    this.registrySelected.emit(registry);
   }
 
   onRegistryCheck(registry: ImmunizationRegistry): void {

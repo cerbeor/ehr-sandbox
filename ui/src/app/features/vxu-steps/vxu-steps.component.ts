@@ -5,14 +5,15 @@ import {ButtonModule} from 'primeng/button';
 import {CardModule} from 'primeng/card';
 import {DialogModule} from 'primeng/dialog';
 import {StepperModule} from 'primeng/stepper';
-import {EhrPatient, Facility, Tenant, VaccinationEvent} from '../../core/models';
+import {EhrPatient, Facility, ImmunizationRegistry, Tenant, VaccinationEvent} from '../../core/models';
 import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {FacilityActions} from '../../core/store/facility/facility.actions';
 import {PatientActions} from '../../core/store/patient/patient.actions';
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {selectAllFacilities} from '../../core/store/facility/facility.selectors';
 import {selectAllPatients} from '../../core/store/patient/patient.selectors';
-import {selectAllRegistries, selectRegistriesLoading} from '../../core/store/registry/registry.selectors';
+import {RegistryActions} from '../../core/store/registry/registry.actions';
+import {selectAllRegistries, selectCurrentRegistry, selectRegistriesLoading} from '../../core/store/registry/registry.selectors';
 import {selectAllVaccinations} from '../../core/store/vaccination/vaccination.selectors';
 import {selectAllTenants} from '../../core/store/tenant/tenant.selectors';
 import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
@@ -94,6 +95,8 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
             <ng-template #content let-activateCallback="activateCallback">
               <app-registry-step
                 [registries]="registries()" [registriesLoading]="registriesLoading()"
+                [currentRegistryId]="currentRegistry()?.id"
+                (registrySelected)="selectRegistry($event)"
                 (skipped)="activateCallback(4)" (continued)="activateCallback(4)"
               />
             </ng-template>
@@ -145,7 +148,11 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
                 @if (ctx().tenantId < 0 || ctx().facilityId < 0 || ctx().patientId < 0) {
                   <p class="hint">Complete the earlier steps to build the sending context.</p>
                 } @else {
-                  <app-message-composer [context]="ctx()" [kind]="vxuKind" [vaccinationId]="chosenVaccination()?.id" [showRegistryControls]="false" />
+                  <p class="target-iis">
+                    Sending to <strong>{{ currentRegistry()?.name || (currentRegistry() ? 'Unnamed registry' : 'the default registry') }}</strong>
+                    (change it in the IIS connection step).
+                  </p>
+                  <app-message-composer [context]="ctx()" [kind]="vxuKind" [vaccinationId]="chosenVaccination()?.id" [showRegistryControls]="false" [registryId]="currentRegistry()?.id" />
                 }
                 <p-button label="Done — back to dashboard" severity="secondary" [outlined]="true" (onClick)="done()" />
               </div>
@@ -202,6 +209,8 @@ export class VxuStepsComponent {
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly registries = this.store.selectSignal(selectAllRegistries);
   readonly registriesLoading = this.store.selectSignal(selectRegistriesLoading);
+  /** The store's current registry: the one picked in the IIS step, else the API default. */
+  readonly currentRegistry = this.store.selectSignal(selectCurrentRegistry);
 
   readonly tenantCols: DataColumn[] = [{field: 'name', header: 'Tenant'}];
   readonly facilityCols: DataColumn[] = [{field: 'name', header: 'Facility'}];
@@ -301,6 +310,13 @@ export class VxuStepsComponent {
     } else {
       this.pickVaccination(saved);
       this.store.dispatch(VaccinationActions.refresh());
+    }
+  }
+
+  /** Makes the picked or newly saved registry the current one, which step 6 sends to. */
+  selectRegistry(registry: ImmunizationRegistry): void {
+    if (registry.id !== undefined) {
+      this.store.dispatch(RegistryActions.selectRegistry({registryId: registry.id}));
     }
   }
 

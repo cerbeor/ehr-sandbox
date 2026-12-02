@@ -5,9 +5,10 @@ import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {CardModule} from 'primeng/card';
 import {StepperModule} from 'primeng/stepper';
-import {Facility, Tenant} from '../../core/models';
+import {Facility, ImmunizationRegistry, Tenant} from '../../core/models';
 import {FacilityService, TenantService} from '../../core/services';
-import {selectAllRegistries, selectRegistriesLoading} from '../../core/store/registry/registry.selectors';
+import {RegistryActions} from '../../core/store/registry/registry.actions';
+import {selectAllRegistries, selectCurrentRegistryId, selectRegistriesLoading} from '../../core/store/registry/registry.selectors';
 import {TenantActions} from '../../core/store/tenant/tenant.actions';
 import {FacilityFormComponent} from '../facility/facility-form/facility-form.component';
 import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
@@ -95,7 +96,7 @@ import {RegistryStepComponent} from '../../shared/wizard/registry-step.component
           <!-- 4 — Configure IIS -->
           <p-step-panel [value]="4">
             <ng-template #content let-activateCallback="activateCallback">
-              <app-registry-step [registries]="registries()" [registriesLoading]="registriesLoading()" (skipped)="activateCallback(5)" (continued)="activateCallback(5)" />
+              <app-registry-step [registries]="registries()" [registriesLoading]="registriesLoading()" [currentRegistryId]="currentRegistryId()" (registrySelected)="selectRegistry($event)" (skipped)="activateCallback(5)" (continued)="activateCallback(5)" />
             </ng-template>
           </p-step-panel>
 
@@ -136,6 +137,7 @@ export class FirstStepsComponent {
 
   readonly registries = this.store.selectSignal(selectAllRegistries);
   readonly registriesLoading = this.store.selectSignal(selectRegistriesLoading);
+  readonly currentRegistryId = this.store.selectSignal(selectCurrentRegistryId);
 
   onTenantCreated(tenant: Tenant): void {
     this.wizard.pickTenant(tenant);
@@ -143,6 +145,13 @@ export class FirstStepsComponent {
 
   onFacilityCreated(facility: Facility): void {
     this.wizard.pickFacility(facility);
+  }
+
+  /** Makes the picked or newly saved registry the current one. */
+  selectRegistry(registry: ImmunizationRegistry): void {
+    if (registry.id !== undefined) {
+      this.store.dispatch(RegistryActions.selectRegistry({registryId: registry.id}));
+    }
   }
 
   goToDashboard(): void {

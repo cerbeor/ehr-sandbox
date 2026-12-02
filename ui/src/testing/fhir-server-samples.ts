@@ -44,8 +44,8 @@ export const R4_BROKEN_BODY_OUTCOME = "{\"resourceType\":\"OperationOutcome\",\"
 export const R4_UNKNOWN_TYPE_OUTCOME = "{\"resourceType\":\"OperationOutcome\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\"><h1>Operation Outcome</h1><table border=\\\"0\\\"><tr><td style=\\\"font-weight: bold;\\\">ERROR</td><td>[]</td><td>HAPI-0302: Unknown resource type 'NotAType' - Server knows how to handle: [Group, Immunization, ImmunizationRecommendation, OperationOutcome, Patient]</td></tr></table></div>\"},\"issue\":[{\"severity\":\"error\",\"code\":\"processing\",\"diagnostics\":\"HAPI-0302: Unknown resource type 'NotAType' - Server knows how to handle: [Group, Immunization, ImmunizationRecommendation, OperationOutcome, Patient]\"}]}";
 
 /**
- * `GET /ehr/fhir/R5/{facility}/Patient/{id}` → 200 with this truncated body:
- * the R5 server fails while writing JSON (a backend bug), and through the dev
- * proxy the response then never ends.
+ * `GET /ehr/fhir/R5/{facility}/Patient/{id}` → 200 with this truncated body,
+ * before the commons-lang3 fix: the R5 server failed while writing JSON, and
+ * through the dev proxy the response then never ended. Kept as a realistic failure.
  */
 export const R5_TRUNCATED_READ = "{\"resourceType\":\"Patient\"{\"resourceType\":\"OperationOutcome\"";

@@ -14,6 +14,10 @@
     <properties>
         <java.version>1.8</java.version>
         <hapi.version>7.4.0</hapi.version>
+        <!-- Spring Boot pins 3.14.0, but v2tofhir's commons-compress 1.28 needs 3.18+ (commons-text 1.15
+             asks for 3.20): with 3.14.0, loading HAPI's FHIR definitions throws NoSuchMethodError, so
+             narratives (IPS) and validation support fail with "HAPI-2330: null". -->
+        <commons-lang3.version>3.20.0</commons-lang3.version>
     </properties>
     <repositories>
         <repository>

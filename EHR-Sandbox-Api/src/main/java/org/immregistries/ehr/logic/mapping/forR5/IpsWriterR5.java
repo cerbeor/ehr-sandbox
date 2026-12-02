@@ -3,6 +3,7 @@ package org.immregistries.ehr.logic.mapping.forR5;
 import org.hl7.fhir.r5.model.*;
 import org.immregistries.ehr.api.entities.Clinician;
 import org.immregistries.ehr.api.entities.EhrPatient;
+import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
 import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.entities.VaccinationEvent;
 import org.immregistries.ehr.logic.ResourceIdentificationService;
@@ -65,7 +66,10 @@ public class IpsWriterR5 implements IIpsWriter {
                 .setTime(new Date())
                 .setParty(facilityReference);
         composition.setCustodian(facilityReference);
-        composition.addIdentifier(ehrPatient.getMrnEhrIdentifier().toR5());
+        EhrIdentifier mrn = ehrPatient.getMrnEhrIdentifier();
+        if (mrn != null) { // a patient may have no MRN
+            composition.addIdentifier(mrn.toR5());
+        }
         composition.addSubject(new Reference(patientEntry.getFullUrl()));
 
         Composition.SectionComponent immunizationHistory = composition.addSection()

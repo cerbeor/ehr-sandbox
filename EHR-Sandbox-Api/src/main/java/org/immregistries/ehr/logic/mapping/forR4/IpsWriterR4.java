@@ -3,6 +3,7 @@ package org.immregistries.ehr.logic.mapping.forR4;
 import org.hl7.fhir.r4.model.*;
 import org.immregistries.ehr.api.entities.Clinician;
 import org.immregistries.ehr.api.entities.EhrPatient;
+import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
 import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.entities.VaccinationEvent;
 import org.immregistries.ehr.logic.ResourceIdentificationService;
@@ -36,7 +37,6 @@ public class IpsWriterR4 implements IIpsWriter {
 
         int entryId = 0;
         Bundle bundle = new Bundle();
-        bundle.setIdentifier(ehrPatient.getMrnEhrIdentifier().toR4());
         bundle.setIdentifier(new Identifier().setValue(String.valueOf(UUID.randomUUID())));
         bundle.setType(Bundle.BundleType.DOCUMENT);
         bundle.setTimestamp(new Date());
@@ -66,7 +66,10 @@ public class IpsWriterR4 implements IIpsWriter {
                 .setTime(new Date())
                 .setParty(facilityReference);
         composition.setCustodian(facilityReference);
-        composition.setIdentifier(ehrPatient.getMrnEhrIdentifier().toR4());
+        EhrIdentifier mrn = ehrPatient.getMrnEhrIdentifier();
+        if (mrn != null) { // a patient may have no MRN
+            composition.setIdentifier(mrn.toR4());
+        }
         composition.setSubject(new Reference(patientEntry.getFullUrl()));
 
         Composition.SectionComponent immunizationHistory = composition.addSection()

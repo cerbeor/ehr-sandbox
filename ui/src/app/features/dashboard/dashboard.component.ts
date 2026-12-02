@@ -18,7 +18,7 @@ import {selectAllVaccinations, selectVaccinationsLoading,} from '../../core/stor
 import {MessageService} from 'primeng/api';
 import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
-import {RecordToolAction} from '../../shared/components/record-tools/record-tools.component';
+import {RECORD_TOOL_NAMES} from '../../shared/components/record-tools/record-tools.config';
 import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
@@ -321,7 +321,7 @@ export class DashboardComponent {
       this.openMessaging({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: patient.id!}, undefined, 'qbp');
       return;
     }
-    this.notImplemented(this.toolName(action));
+    this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
   openCreate(): void {
@@ -353,7 +353,7 @@ export class DashboardComponent {
       );
       return;
     }
-    this.notImplemented(this.toolName(action));
+    this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
   private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {
@@ -381,19 +381,5 @@ export class DashboardComponent {
       detail: 'This dialog has not been migrated to the new UI yet.',
       life: 3500,
     });
-  }
-
-  private toolName(action: RecordToolAction): string {
-    const names: Record<RecordToolAction, string> = {
-      open: 'Patient dashboard',
-      edit: 'Editing',
-      hl7: 'HL7v2 messaging',
-      fhir: 'FHIR messaging',
-      ips: 'IPS bundle',
-      localCopy: 'Local facility copy',
-      remoteHistory: 'Remote history fetch',
-      json: 'Raw record inspection',
-    };
-    return names[action];
   }
 }

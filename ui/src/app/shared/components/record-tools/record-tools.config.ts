@@ -1,6 +1,9 @@
-import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
-import {ButtonModule} from 'primeng/button';
-import {TooltipModule} from 'primeng/tooltip';
+import {RecordTool} from '@cerbeor/sandbox-ui/ui';
+
+/*
+ * EHR's patient and vaccination row tools, rendered by the library's
+ * <sui-record-tools> (RecordToolsComponent from @cerbeor/sandbox-ui/ui).
+ */
 
 /**
  * Action identifiers shared by the patient and vaccination row tools.
@@ -17,18 +20,7 @@ export type RecordToolAction =
   | 'json'
   | 'open';
 
-export interface RecordTool {
-  action: RecordToolAction;
-  label: string;
-  icon: string;
-  tooltip: string;
-  /** Icon-only button. */
-  compact?: boolean;
-  /** Dialog not implemented yet. */
-  pending?: boolean;
-}
-
-export const PATIENT_TOOLS: RecordTool[] = [
+export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
   {
     action: 'open',
     label: 'Open',
@@ -57,7 +49,7 @@ export const PATIENT_TOOLS: RecordTool[] = [
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
 ];
 
-export const VACCINATION_TOOLS: RecordTool[] = [
+export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit immunization', compact: true},
   {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 VXU message'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resource', pending: true},
@@ -71,43 +63,14 @@ export const VACCINATION_TOOLS: RecordTool[] = [
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
 ];
 
-/** Row action bar, shown in a table's expanded row. */
-@Component({
-  selector: 'app-record-tools',
-  standalone: true,
-  imports: [ButtonModule, TooltipModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="tools">
-      @for (tool of tools(); track tool.action) {
-        <p-button
-          [label]="tool.compact ? undefined : tool.label"
-          [icon]="tool.icon"
-          size="small"
-          [text]="tool.compact === true"
-          [outlined]="!tool.compact"
-          severity="secondary"
-          [disabled]="tool.pending === true"
-          [pTooltip]="tool.pending ? tool.tooltip + ' (not implemented yet)' : tool.tooltip"
-          tooltipPosition="top"
-          [ariaLabel]="tool.label"
-          (onClick)="toolSelect.emit(tool.action)"
-        />
-      }
-      <ng-content />
-    </div>
-  `,
-  styles: `
-    .tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.625rem 0.75rem;
-    }
-  `,
-})
-export class RecordToolsComponent {
-  readonly tools = input.required<RecordTool[]>();
-  readonly toolSelect = output<RecordToolAction>();
-}
+/** What each action is called in the "… is not available yet" toast. */
+export const RECORD_TOOL_NAMES: Record<RecordToolAction, string> = {
+  open: 'Patient dashboard',
+  edit: 'Editing',
+  hl7: 'HL7v2 messaging',
+  fhir: 'FHIR messaging',
+  ips: 'IPS bundle',
+  localCopy: 'Local facility copy',
+  remoteHistory: 'Remote history fetch',
+  json: 'Raw record inspection',
+};

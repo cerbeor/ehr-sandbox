@@ -4,12 +4,8 @@ import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {VaccinationEvent} from '../../../core/models';
-import {
-  RecordToolAction,
-  RecordToolsComponent,
-  VACCINATION_TOOLS,
-} from '../../../shared/components/record-tools/record-tools.component';
-import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
+import {RecordToolAction, VACCINATION_TOOLS} from '../../../shared/components/record-tools/record-tools.config';
+import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {parseApiDate} from '../../../shared/util/date';
 
 export interface VaccinationToolRequest {
@@ -96,7 +92,7 @@ interface VaccinationRow extends DataRow {
       </ng-template>
 
       <ng-template #expansion let-row>
-        <app-record-tools
+        <sui-record-tools
           [tools]="vaccinationTools"
           (toolSelect)="toolSelect.emit({action: $event, vaccination: row.vaccination})"
         />

@@ -73,7 +73,7 @@ describe('VaccinationSummaryTableComponent', () => {
 
     h.queryAll<HTMLButtonElement>('button[aria-label="Toggle actions"]')[0]?.click();
     h.detectChanges();
-    h.queryAll<HTMLButtonElement>('app-record-tools button')
+    h.queryAll<HTMLButtonElement>('sui-record-tools button')
       .find((b) => b.getAttribute('aria-label') === 'HL7v2')
       ?.click();
 

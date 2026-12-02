@@ -86,7 +86,7 @@ describe('PatientSummaryTableComponent', () => {
     h.detectChanges();
 
     const labels = h
-      .queryAll<HTMLElement>('app-record-tools button')
+      .queryAll<HTMLElement>('sui-record-tools button')
       .map((button) => button.getAttribute('aria-label'));
 
     expect(labels).toEqual([
@@ -112,7 +112,7 @@ describe('PatientSummaryTableComponent', () => {
 
     h.queryAll<HTMLButtonElement>('button[aria-label="Toggle actions"]')[0]?.click();
     h.detectChanges();
-    h.queryAll<HTMLButtonElement>('app-record-tools button')
+    h.queryAll<HTMLButtonElement>('sui-record-tools button')
       .find((b) => b.getAttribute('aria-label') === 'HL7v2')
       ?.click();
 

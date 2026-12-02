@@ -290,11 +290,12 @@ Selecting a patient on the dashboard likewise navigates to
 
 ### Row actions
 
-`shared/components/record-tools` is the translation of the old
-`patient-tools` / `vaccination-tools` components. The tool sets are declared
-as data (`PATIENT_TOOLS`, `VACCINATION_TOOLS`) and rendered in a table's
-expanded row; the component emits a `RecordToolAction` and the host decides
-what to do. Actions whose dialog has not been migrated are flagged `pending`
+Record tools translate the old `patient-tools` / `vaccination-tools`
+components. The tool sets are declared as data (`PATIENT_TOOLS`,
+`VACCINATION_TOOLS` in `shared/components/record-tools/record-tools.config.ts`)
+and rendered by `<sui-record-tools>` (`RecordToolsComponent` from
+`@cerbeor/sandbox-ui/ui`) in a table's expanded row; it emits a
+`RecordToolAction` and the host decides what to do. Actions whose dialog has not been migrated are flagged `pending`
 and raise an explicit "not available yet" toast rather than doing nothing.
 
 Both tables flatten their data into view rows (`PatientRow`,

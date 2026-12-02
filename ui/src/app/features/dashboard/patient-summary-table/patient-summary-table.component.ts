@@ -4,12 +4,8 @@ import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {EhrPatient} from '../../../core/models';
-import {
-  PATIENT_TOOLS,
-  RecordToolAction,
-  RecordToolsComponent,
-} from '../../../shared/components/record-tools/record-tools.component';
-import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
+import {PATIENT_TOOLS, RecordToolAction} from '../../../shared/components/record-tools/record-tools.config';
+import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {parseApiDate} from '../../../shared/util/date';
 
@@ -101,7 +97,7 @@ interface PatientRow extends DataRow {
       </ng-template>
 
       <ng-template #expansion let-row>
-        <app-record-tools
+        <sui-record-tools
           [tools]="patientTools"
           (toolSelect)="toolSelect.emit({action: $event, patient: row.patient})"
         />

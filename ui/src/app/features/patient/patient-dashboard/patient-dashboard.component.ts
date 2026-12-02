@@ -5,6 +5,7 @@ import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
+import {RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {VaccinationEvent} from '../../../core/models';
 import {Hl7Service} from '../../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../../core/services/fhir/messaging.service';
@@ -25,11 +26,7 @@ import {
 import {VaccinationFormComponent} from '../../vaccination/vaccination-form/vaccination-form.component';
 import {FeedbackTableComponent} from '../../../shared/components/feedback-table/feedback-table.component';
 import {HistoryTableComponent} from '../../../shared/components/history-table/history-table.component';
-import {
-  PATIENT_TOOLS,
-  RecordToolAction,
-  RecordToolsComponent,
-} from '../../../shared/components/record-tools/record-tools.component';
+import {PATIENT_TOOLS, RECORD_TOOL_NAMES, RecordToolAction} from '../../../shared/components/record-tools/record-tools.config';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {PatientFormComponent} from '../patient-form/patient-form.component';
 
@@ -77,7 +74,7 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
 
       <div class="grid">
         <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
-          <app-record-tools [tools]="patientTools" (toolSelect)="onTool($event)" />
+          <sui-record-tools [tools]="patientTools" (toolSelect)="onTool($event)" />
         </app-dashboard-panel>
 
         <app-dashboard-panel class="panel panel--groups" title="Groups" icon="pi pi-clone">
@@ -327,7 +324,7 @@ export class PatientDashboardComponent {
   private notImplemented(action: RecordToolAction): void {
     this.messageService.add({
       severity: 'info',
-      summary: `${action} is not available yet`,
+      summary: `${RECORD_TOOL_NAMES[action]} is not available yet`,
       detail: 'This dialog has not been migrated to the new UI yet.',
       life: 3500,
     });

@@ -21,6 +21,7 @@
         "build": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
+            "allowedCommonJsDependencies": ["qrcode"],
             "outputPath": "dist/ui",
             "index": "src/index.html",
             "browser": "src/main.ts",

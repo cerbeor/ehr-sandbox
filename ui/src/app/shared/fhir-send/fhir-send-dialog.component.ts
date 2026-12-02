@@ -19,6 +19,7 @@ import {RegistryActions} from '../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectCurrentRegistryId} from '../../core/store/registry/registry.selectors';
 import {FhirGetComponent} from './fhir-get.component';
 import {FhirPostComponent, FhirSentEvent} from './fhir-post.component';
+import {FhirQrCodeComponent} from './fhir-qr-code.component';
 import {FhirV2CompareComponent} from './fhir-v2-compare.component';
 import {LoadedResource, loadInto, NOT_LOADED} from './loaded-resource';
 
@@ -41,12 +42,11 @@ export function fhirSendTitle(target: FhirSendTarget | null): string {
 /**
  * FHIR send dialog behind the patient and immunization row tools: pick the
  * target IIS, then send the record's FHIR resources (each editable, sent as
- * typed) or read them back. Recreates the old UI's `app-fhir-messaging`;
- * its QR code tab is not part of it.
+ * typed) or read them back. Recreates the old UI's `app-fhir-messaging`.
  */
 @Component({
   selector: 'app-fhir-send-dialog',
-  imports: [FormsModule, SelectModule, TabsModule, FhirPostComponent, FhirGetComponent, FhirV2CompareComponent],
+  imports: [FormsModule, SelectModule, TabsModule, FhirPostComponent, FhirGetComponent, FhirV2CompareComponent, FhirQrCodeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fhir-send">
@@ -71,6 +71,7 @@ export function fhirSendTitle(target: FhirSendTarget | null): string {
             <p-tab value="compare">Compare to HL7v2</p-tab>
           }
           <p-tab value="get">Get from IIS</p-tab>
+          <p-tab value="qr">QR code</p-tab>
         </p-tablist>
         <p-tabpanels>
           <p-tabpanel value="send">
@@ -134,6 +135,18 @@ export function fhirSendTitle(target: FhirSendTarget | null): string {
               />
             </div>
           </p-tabpanel>
+          <p-tabpanel value="qr">
+            <!-- Built on first open, then kept so edits and codes survive tab switches. -->
+            @if (qrOpened()) {
+              <app-fhir-qr-code
+                [target]="target()"
+                [resourceType]="qrSource().type"
+                [resource]="qrSource().loaded.text"
+                [loading]="qrSource().loaded.loading"
+                [loadError]="qrSource().loaded.error"
+              />
+            }
+          </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
     </div>
@@ -188,6 +201,13 @@ export class FhirSendDialogComponent {
   readonly immunization = signal<LoadedResource>(NOT_LOADED);
   readonly ips = signal<LoadedResource>(NOT_LOADED);
   readonly compareOpened = signal(false);
+  readonly qrOpened = signal(false);
+  /** What the QR code tab signs, as in the old UI: the IPS bundle, otherwise the patient. */
+  readonly qrSource = computed(() =>
+    this.target().mode === 'ips'
+      ? {type: 'Bundle', loaded: this.ips()}
+      : {type: 'Patient', loaded: this.patient()},
+  );
   /** Ids the registry gave the resources sent here, to read them back. */
   readonly registryIds = signal<Partial<Record<string, string>>>({});
 
@@ -217,6 +237,9 @@ export class FhirSendDialogComponent {
   onTab(tab: string | number | undefined): void {
     if (tab === 'compare') {
       this.compareOpened.set(true);
+    }
+    if (tab === 'qr') {
+      this.qrOpened.set(true);
     }
   }
 

@@ -27,3 +27,13 @@ export const EXPORT_BUNDLE_ERROR = "HAPI-2330: null";
 
 /** `POST …/patients/7/qbp/fhir?registryId=3`, IIS down → 500 text/plain. */
 export const FHIR_MESSAGING_SOAP_ERROR = "SOAP Error: Connect to localhost:8080 [localhost/127.0.0.1, localhost/0:0:0:0:0:0:0:1] failed: Connection refused";
+
+/**
+ * `POST …/facilities/3/$qrCode` with any resource → 500 text/plain, before the
+ * backend's raw-DEFLATE fix (jjwt could not inflate the card it had just made).
+ * Kept as a realistic failure.
+ */
+export const QR_CODE_DECOMPRESSION_ERROR = "Decompression failed. Cause: incorrect header check";
+
+/** `POST …/facilities/3/$qrCode` with `{ "broken": ` → 500 text/plain. */
+export const QR_CODE_BROKEN_BODY_ERROR = "java.io.EOFException: End of input at line 1 column 13 path $.broken";

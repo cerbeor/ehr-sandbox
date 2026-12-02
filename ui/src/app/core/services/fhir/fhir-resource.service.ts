@@ -1,7 +1,9 @@
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpHeaders} from '@angular/common/http';
+import {FhirRestResponse} from '@cerbeor/sandbox-ui/fhir';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
 import {ApiBase, TEXT_OPTIONS} from '../api.base';
+import {toFhirRestResponse} from './fhir-client.service';
 
 /** Reads the FHIR representation of local EHR resources. */
 @Injectable({providedIn: 'root'})
@@ -46,8 +48,24 @@ export class FhirResourceService extends ApiBase {
     );
   }
 
-  getQrCode(tenantId: number, facilityId: number, resource: string): Observable<string[]> {
-    return this.http.post<string[]>(this.facilityUrl(tenantId, facilityId, '/$qrCode'), resource);
+  /** Where `qrCode` posts, under the API root. */
+  qrCodePath(tenantId: number, facilityId: number): string {
+    return `/tenants/${tenantId}/facilities/${facilityId}/$qrCode`;
+  }
+
+  /**
+   * Signs the resource text as a SMART Health Card; the body is then a JSON
+   * array of `shc:/` QR code chunks. Never errors: a failure is a response
+   * with the backend's message.
+   */
+  qrCode(tenantId: number, facilityId: number, resource: string): Observable<FhirRestResponse> {
+    return toFhirRestResponse(
+      this.http.post(this.url(this.qrCodePath(tenantId, facilityId)), resource, {
+        headers: new HttpHeaders({'Content-Type': 'application/json'}),
+        observe: 'response',
+        responseType: 'text',
+      }),
+    );
   }
 
   getPatientExportBundle(

@@ -11,6 +11,7 @@ import {
 import {adapter as registryAdapter, initialState as registryInitial} from '../../core/store/registry/registry.reducer';
 import {FhirGetComponent} from './fhir-get.component';
 import {FhirPostComponent, FhirSentEvent} from './fhir-post.component';
+import {FhirQrCodeComponent} from './fhir-qr-code.component';
 import {FhirSendDialogComponent, FhirSendTarget} from './fhir-send-dialog.component';
 
 const PATIENT = '/ehr/tenants/1/facilities/2/patients/3';
@@ -130,6 +131,7 @@ describe('FhirSendDialogComponent', () => {
       'Send to IIS',
       'Compare to HL7v2',
       'Get from IIS',
+      'QR code',
     ]);
     expect(h.query('app-fhir-v2-compare')).toBeNull();
 
@@ -144,10 +146,16 @@ describe('FhirSendDialogComponent', () => {
 
   it('has no HL7v2 comparison for an IPS bundle', async () => {
     const h = await render({mode: 'ips'});
-    h.http.expectOne(`${PATIENT}/ips`).flush('{}');
+    h.http.expectOne(`${PATIENT}/ips`).flush('{"resourceType":"Bundle"}');
     h.detectChanges();
 
-    expect(h.queryAll<HTMLElement>('p-tab').map((e) => e.textContent?.trim())).toEqual(['Send to IIS', 'Get from IIS']);
+    expect(h.queryAll<HTMLElement>('p-tab').map((e) => e.textContent?.trim())).toEqual(['Send to IIS', 'Get from IIS', 'QR code']);
+    expect(h.query('app-fhir-qr-code')).toBeNull();
+    h.component.onTab('qr');
+    h.detectChanges();
+    const qr = h.fixture.debugElement.query(By.directive(FhirQrCodeComponent)).componentInstance as FhirQrCodeComponent;
+    expect(qr.resource()).withContext('the QR code signs the IPS bundle').toBe('{"resourceType":"Bundle"}');
+    expect(qr.resourceType()).toBe('Bundle');
   });
 
   it('shows the error the backend gives for a send', async () => {
@@ -170,12 +178,12 @@ describe('FhirSendDialogComponent', () => {
     h.detectChanges();
 
     expect(h.component.selectedRegistryId()).toBeUndefined();
-    expect(h.query<HTMLButtonElement>('p-button[label="Send to IIS"] button')?.disabled).toBeTrue();
+    expect(h.query<HTMLButtonElement>('p-button.action button')?.disabled).toBeTrue();
     expect(h.text('.hint')).toBe('Pick a target IIS first.');
 
     h.component.selectedRegistryId.set(9);
     h.detectChanges();
-    expect(h.query<HTMLButtonElement>('p-button[label="Send to IIS"] button')?.disabled).toBeFalse();
+    expect(h.query<HTMLButtonElement>('p-button.action button')?.disabled).toBeFalse();
   });
 
   it('reads from the IIS by id or identifier', async () => {

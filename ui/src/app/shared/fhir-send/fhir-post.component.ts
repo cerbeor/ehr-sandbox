@@ -126,13 +126,14 @@ let nextId = 0;
 
       <div class="actions">
         <p-button
-          label="Send to IIS"
-          icon="pi pi-send"
+          class="action"
+          [label]="actionLabel()"
+          [icon]="actionIcon()"
           [loading]="sending()"
-          [disabled]="!registryId() || !!routeError()"
+          [disabled]="(needsRegistry() && !registryId()) || !!routeError()"
           (onClick)="send()"
         />
-        @if (!registryId()) {
+        @if (needsRegistry() && !registryId()) {
           <small class="hint">Pick a target IIS first.</small>
         }
       </div>
@@ -202,6 +203,10 @@ export class FhirPostComponent {
   readonly loadError = input<string | null>(null);
   /** Replaces the resource type, operation and fhir-client route. */
   readonly sender = input<FhirCustomSender | undefined>(undefined);
+  readonly actionLabel = input('Send to IIS');
+  readonly actionIcon = input('pi pi-send');
+  /** False for a sender that does not talk to an IIS (e.g. making a QR code). */
+  readonly needsRegistry = input(true);
 
   readonly sent = output<FhirSentEvent>();
 
@@ -238,8 +243,8 @@ export class FhirPostComponent {
   private pending?: Subscription;
 
   send(): void {
-    const registryId = this.registryId();
-    if (!registryId) {
+    const registryId = this.registryId() ?? 0;
+    if (this.needsRegistry() && !registryId) {
       return;
     }
     const resourceType = this.resourceType();

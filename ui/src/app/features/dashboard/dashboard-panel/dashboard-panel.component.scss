@@ -26,7 +26,8 @@
 
   i {
     font-size: 0.9rem;
-    color: var(--p-primary-color);
+    // The page's level colour (see .scope-* in styles.scss), else primary.
+    color: var(--scope-color, var(--p-primary-color));
   }
 
   h2 {

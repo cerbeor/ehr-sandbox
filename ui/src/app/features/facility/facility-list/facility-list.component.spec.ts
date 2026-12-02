@@ -37,6 +37,17 @@ describe('FacilityListComponent', () => {
     expect(active[0].textContent).toContain('South Clinic');
   });
 
+  it('explains facilities in the facility colour, with their counts', async () => {
+    const h = await render();
+
+    expect(h.query('.page')?.classList).toContain('scope-facility');
+    expect(h.component.facts()).toEqual([
+      {label: 'Facilities', value: 2},
+      {label: 'Top level', value: 2},
+      {label: 'Issues', value: 1},
+    ]);
+  });
+
   it('selects a facility by navigating into its dashboard', async () => {
     const h = await render();
     const router = h.fixture.debugElement.injector.get(Router);

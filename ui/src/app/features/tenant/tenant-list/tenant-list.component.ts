@@ -12,6 +12,7 @@ import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
+import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TenantFormComponent} from '../tenant-form/tenant-form.component';
 
 interface TenantRow extends DataRow {
@@ -29,28 +30,51 @@ interface TenantRow extends DataRow {
 @Component({
   selector: 'app-tenant-list',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, TenantFormComponent],
+  imports: [
+    ButtonModule,
+    DialogModule,
+    TagModule,
+    TooltipModule,
+    DataTableComponent,
+    ScopeIntroComponent,
+    TenantFormComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page scope-tenant">
       <header class="page-header">
         <div class="page-title">
+          <span class="scope-badge"><i class="pi pi-building"></i></span>
           <h1>Tenants</h1>
-          <p-tag
-            value="?"
-            [rounded]="true"
-            severity="info"
-            pTooltip="A tenant is an isolated testing environment — one tenant stands in for one IIS. Facilities registered under it act as its information sources."
-            tooltipPosition="right"
-          />
         </div>
-        <p-button label="Sample data" icon="pi pi-sparkles" severity="secondary" [outlined]="true" (onClick)="createSampleData()" [loading]="sampleLoading()" pTooltip="Create a random tenant with a populated facility" tooltipPosition="left" />
-        <p-button
-          label="New tenant"
-          icon="pi pi-plus"
-          (onClick)="create()"
-        />
+        <div class="header-actions">
+          <p-button
+            label="Sample data"
+            icon="pi pi-sparkles"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="createSampleData()"
+            [loading]="sampleLoading()"
+            pTooltip="Create a random tenant with a populated facility"
+            tooltipPosition="left"
+          />
+          <p-button label="New tenant" icon="pi pi-plus" (onClick)="create()" />
+        </div>
       </header>
+
+      <app-scope-intro
+        level="tenant"
+        storageKey="tenants"
+        title="What a tenant is"
+        icon="pi pi-building"
+        question="What is a tenant?"
+        [facts]="facts()"
+      >
+        A tenant is an isolated testing environment: it stands in for one IIS and keeps its own
+        facilities, clinicians, patients and immunizations apart from other tenants. Words in its
+        name can switch on flavors that change how records are generated. Pick a tenant to work
+        inside it.
+      </app-scope-intro>
 
       <sui-data-table
         [rows]="rows()"
@@ -133,6 +157,11 @@ export class TenantListComponent {
       };
     });
   });
+
+  readonly facts = computed<ScopeFact[]>(() => [
+    {label: 'Tenants', value: this.rows().length},
+    {label: 'With flavors', value: this.rows().filter((row) => row.flavors.length).length},
+  ]);
 
   constructor() {
     this.store.dispatch(TenantActions.loadTenants());

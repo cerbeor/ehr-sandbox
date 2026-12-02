@@ -68,3 +68,9 @@
   padding: v.$spacing-lg;
   font-size: 0.82rem;
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: v.$spacing-sm;
+}

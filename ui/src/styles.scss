@@ -37,6 +37,81 @@
 
 @layer app {
   /**
+   * Hierarchy levels. Pages about tenants are purple, pages about a facility
+   * teal, so pages that share a layout still read as different levels.
+   * `color` is for borders and icons, `ink` for text on `soft`.
+   */
+  :root {
+    --ehr-tenant-color: #9333ea;
+    --ehr-tenant-ink: #7e22ce;
+    --ehr-tenant-soft: #faf5ff;
+    --ehr-tenant-border: #e9d5ff;
+    --ehr-facility-color: #0d9488;
+    --ehr-facility-ink: #0f766e;
+    --ehr-facility-soft: #f0fdfa;
+    --ehr-facility-border: #99f6e4;
+  }
+
+  :root.app-dark {
+    --ehr-tenant-color: #c084fc;
+    --ehr-tenant-ink: #d8b4fe;
+    --ehr-tenant-soft: rgb(147 51 234 / 14%);
+    --ehr-tenant-border: rgb(192 132 252 / 35%);
+    --ehr-facility-color: #2dd4bf;
+    --ehr-facility-ink: #5eead4;
+    --ehr-facility-soft: rgb(20 184 166 / 12%);
+    --ehr-facility-border: rgb(45 212 191 / 35%);
+  }
+
+  .scope-tenant {
+    --scope-color: var(--ehr-tenant-color);
+    --scope-ink: var(--ehr-tenant-ink);
+    --scope-soft: var(--ehr-tenant-soft);
+    --scope-border: var(--ehr-tenant-border);
+  }
+
+  .scope-facility {
+    --scope-color: var(--ehr-facility-color);
+    --scope-ink: var(--ehr-facility-ink);
+    --scope-soft: var(--ehr-facility-soft);
+    --scope-border: var(--ehr-facility-border);
+  }
+
+  /** Level icon next to a page title; inside a .scope-* element. */
+  .scope-badge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--scope-border);
+    border-radius: 0.6rem;
+    background: var(--scope-soft);
+    color: var(--scope-color);
+    font-size: 1rem;
+  }
+
+  /** Link back to the parent level, in that level's colour. */
+  .scope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--scope-border);
+    border-radius: 999px;
+    background: var(--scope-soft);
+    color: var(--scope-ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .scope-chip:hover {
+    border-color: var(--scope-color);
+  }
+
+  /**
    * Utility used by components to make a PrimeNG control fill its field.
    * Declared globally because these class names land on elements inside
    * PrimeNG templates, which component styles cannot reach without

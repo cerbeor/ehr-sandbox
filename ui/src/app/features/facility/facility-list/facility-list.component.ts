@@ -1,5 +1,5 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
@@ -9,6 +9,7 @@ import {Facility} from '../../../core/models';
 import {DialogModule} from 'primeng/dialog';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {FacilityFormComponent} from '../facility-form/facility-form.component';
+import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
@@ -30,19 +31,49 @@ interface FacilityRow extends DataRow {
 @Component({
   selector: 'app-facility-list',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DataTableComponent, FacilityFormComponent],
+  imports: [
+    RouterLink,
+    ButtonModule,
+    DialogModule,
+    TagModule,
+    TooltipModule,
+    DataTableComponent,
+    FacilityFormComponent,
+    ScopeIntroComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page scope-facility">
       <header class="page-header">
         <div class="page-title">
+          <span class="scope-badge"><i class="pi pi-sitemap"></i></span>
           <h1>Facilities</h1>
           @if (tenant(); as current) {
-            <span class="subtitle">in {{ current.nameDisplay }}</span>
+            <a
+              class="scope-chip scope-tenant"
+              routerLink="/tenants"
+              pTooltip="Tenant these facilities belong to: switch tenant"
+              tooltipPosition="bottom"
+            >
+              <i class="pi pi-building"></i>{{ current.nameDisplay }}
+            </a>
           }
         </div>
         <p-button label="New facility" icon="pi pi-plus" (onClick)="create()" />
       </header>
+
+      <app-scope-intro
+        level="facility"
+        storageKey="facilities"
+        title="What a facility is"
+        icon="pi pi-sitemap"
+        question="What is a facility?"
+        [facts]="facts()"
+      >
+        Facilities are the information sources that report to this tenant's IIS, such as clinics or
+        hospitals. Patients, immunizations and groups are recorded in a facility, and a facility can
+        have child facilities. Pick one to open its patients dashboard.
+      </app-scope-intro>
 
       <sui-data-table
         [rows]="rows()"
@@ -122,6 +153,12 @@ export class FacilityListComponent {
       issues: facility.feedbacksCount ?? 0,
     })),
   );
+
+  readonly facts = computed<ScopeFact[]>(() => [
+    {label: 'Facilities', value: this.rows().length},
+    {label: 'Top level', value: this.facilities().filter((facility) => !facility.parentFacility).length},
+    {label: 'Issues', value: this.rows().reduce((sum, row) => sum + row.issues, 0)},
+  ]);
 
   constructor() {
     effect(() => {

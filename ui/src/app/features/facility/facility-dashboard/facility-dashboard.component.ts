@@ -21,6 +21,7 @@ import {DialogModule} from 'primeng/dialog';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {FeedbackTableComponent} from '../../../shared/components/feedback-table/feedback-table.component';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
+import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 
 interface ChildRow extends DataRow {
   facility: Facility;
@@ -45,12 +46,14 @@ interface ChildRow extends DataRow {
     DataTableComponent,
     FeedbackTableComponent,
     FacilityFormComponent,
+    ScopeIntroComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page scope-facility">
       <header class="page-header">
         <div class="page-title">
+          <span class="scope-badge"><i class="pi pi-building-columns"></i></span>
           <h1>{{ facility()?.nameDisplay ?? 'Facility' }}</h1>
           @if (facility()?.type; as type) {
             <p-tag [value]="type" severity="secondary" [rounded]="true" />
@@ -73,6 +76,19 @@ interface ChildRow extends DataRow {
           />
         </div>
       </header>
+
+      <app-scope-intro
+        level="facility"
+        storageKey="facility-details"
+        title="This facility"
+        icon="pi pi-building-columns"
+        question="About this facility"
+        [facts]="facts()"
+      >
+        Patients and immunizations recorded here are what this facility sends to an IIS. Its child
+        facilities sit under it in the tenant's facility tree, and its issues are the feedback that
+        IIS answers reported against it.
+      </app-scope-intro>
 
       <div class="grid">
         <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
@@ -243,6 +259,11 @@ export class FacilityDashboardComponent {
         issues: candidate.feedbacksCount ?? 0,
       }));
   });
+
+  readonly facts = computed<ScopeFact[]>(() => [
+    {label: 'Child facilities', value: this.children().length},
+    {label: 'Issues', value: this.feedbacks().length},
+  ]);
 
   constructor() {
     effect(() => {

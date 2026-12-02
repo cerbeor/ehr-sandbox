@@ -118,9 +118,8 @@ export const NAV_SECTIONS: EhrNavSection[] = [
         label: 'FHIR',
         icon: 'pi pi-share-alt',
         path: ['fhir'],
-        tooltip: 'FHIR client dashboard',
+        tooltip: "Test client for this EHR's FHIR server",
         scope: 'facility',
-        pending: true,
       },
       {
         label: 'Bulk Data',

@@ -95,6 +95,10 @@ export const routes: Routes = [
                 loadChildren: () => import('./features/messaging/messaging.routes').then(m => m.MESSAGING_ROUTES),
               },
               {
+                path: 'fhir',
+                loadChildren: () => import('./features/fhir/fhir.routes').then(m => m.FHIR_ROUTES),
+              },
+              {
                 path: 'bulk',
                 loadChildren: () => import('./features/bulk-data/bulk-data.routes').then(m => m.BULK_DATA_ROUTES),
               },

@@ -30,8 +30,8 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
   },
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit patient', compact: true},
   {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 QBP message'},
-  {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resource', pending: true},
-  {action: 'ips', label: 'IPS', icon: 'pi pi-file-export', tooltip: 'Send FHIR IPS bundle', pending: true},
+  {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resources'},
+  {action: 'ips', label: 'IPS', icon: 'pi pi-file-export', tooltip: 'Send FHIR IPS bundle'},
   {
     action: 'localCopy',
     label: 'Local facility',
@@ -52,7 +52,7 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
 export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit immunization', compact: true},
   {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 VXU message'},
-  {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resource', pending: true},
+  {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resources'},
   {
     action: 'localCopy',
     label: 'Local facility',

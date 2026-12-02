@@ -1,5 +1,13 @@
 import {Router} from '@angular/router';
-import {aPatient, aVaccinationEvent, ComponentHarness, renderComponent, resetFixtureIds,} from '../../../../testing';
+import {
+  aPatient,
+  aVaccinationEvent,
+  ComponentHarness,
+  recordDispatches,
+  renderComponent,
+  resetFixtureIds,
+} from '../../../../testing';
+import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {initialState as feedbackInitial} from '../../../core/store/feedback/feedback.reducer';
 import {adapter as patientAdapter, initialState as patientInitial,} from '../../../core/store/patient/patient.reducer';
 import {
@@ -120,6 +128,26 @@ describe('PatientDashboardComponent', () => {
     expect(h.component.messagingOpen()).toBeTrue();
     expect(h.component.messagingVaccinationId()).toBe(99);
     expect(h.component.messagingKind().label).toBe('VXU');
+  });
+
+  it('opens the FHIR send dialog for the patient, its IPS bundle, or a vaccination', async () => {
+    const h = await render();
+
+    h.component.onTool('fhir');
+    expect(h.component.fhirTarget()).toEqual({tenantId: 1, facilityId: 5, patientId: 7, vaccinationId: undefined, mode: 'resource'});
+    h.component.onTool('ips');
+    expect(h.component.fhirTarget()?.mode).toBe('ips');
+    h.component.onVaccinationTool({action: 'fhir', vaccination: aVaccinationEvent({id: 99})});
+    expect(h.component.fhirTarget()).toEqual({tenantId: 1, facilityId: 5, patientId: 7, vaccinationId: 99, mode: 'resource'});
+  });
+
+  it("reloads the patient's feedback after a FHIR send", async () => {
+    const h = await render();
+    const dispatches = recordDispatches(h.store);
+
+    h.component.onFhirSent();
+
+    expect(dispatches.actions).toEqual([FeedbackActions.loadPatientFeedback({tenantId: 1, facilityId: 5, patientId: 7})]);
   });
 
   it('returns to the facility dashboard', async () => {

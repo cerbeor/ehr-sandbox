@@ -21,6 +21,12 @@ import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {RECORD_TOOL_NAMES} from '../../shared/components/record-tools/record-tools.config';
 import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
+import {
+  FhirSendDialogComponent,
+  FhirSendMode,
+  FhirSendTarget,
+  fhirSendTitle,
+} from '../../shared/fhir-send/fhir-send-dialog.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
 import {DashboardPanelComponent} from './dashboard-panel/dashboard-panel.component';
@@ -44,6 +50,7 @@ import {
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    FhirSendDialogComponent,
     ButtonModule,
     CardModule,
     DialogModule,
@@ -195,6 +202,20 @@ import {
           />
         }
       </p-dialog>
+
+      <p-dialog
+        [header]="fhirTitle()"
+        [visible]="!!fhirTarget()"
+        (visibleChange)="$event || fhirTarget.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="form-dialog"
+      >
+        @if (fhirTarget(); as target) {
+          <app-fhir-send-dialog [target]="target" (sent)="onFhirSent()" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './dashboard.component.scss',
@@ -221,6 +242,9 @@ export class DashboardComponent {
 
   // HL7 messaging dialog — one dialog, driven by the tool that opened it.
   readonly messagingOpen = signal(false);
+
+  readonly fhirTarget = signal<FhirSendTarget | null>(null);
+  readonly fhirTitle = computed(() => fhirSendTitle(this.fhirTarget()));
   readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
   readonly messagingVaccinationId = signal<number | undefined>(undefined);
   readonly messagingKind = signal(qbpKind(this.hl7));
@@ -321,6 +345,10 @@ export class DashboardComponent {
       this.openMessaging({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: patient.id!}, undefined, 'qbp');
       return;
     }
+    if (action === 'fhir' || action === 'ips') {
+      this.openFhir(patient.id!, undefined, action === 'ips' ? 'ips' : 'resource');
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
@@ -353,7 +381,20 @@ export class DashboardComponent {
       );
       return;
     }
+    if (action === 'fhir') {
+      this.openFhir(this.selectedPatientId(), vaccination.id, 'resource');
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
+  }
+
+  private openFhir(patientId: number, vaccinationId: number | undefined, mode: FhirSendMode): void {
+    this.fhirTarget.set({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId, vaccinationId, mode});
+  }
+
+  /** The registry's answer may have added feedback, which the patient rows count. */
+  onFhirSent(): void {
+    this.store.dispatch(PatientActions.refresh());
   }
 
   private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {

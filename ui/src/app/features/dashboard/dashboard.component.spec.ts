@@ -3,7 +3,7 @@ import {MessageService, ToastMessageOptions} from 'primeng/api';
 import {PatientActions} from '../../core/store/patient/patient.actions';
 import {adapter as patientAdapter, initialState as patientInitial} from '../../core/store/patient/patient.reducer';
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
-import {aPatient, ComponentHarness, recordDispatches, renderComponent,} from '../../../testing';
+import {aPatient, aVaccinationEvent, ComponentHarness, recordDispatches, renderComponent,} from '../../../testing';
 import {DashboardComponent} from './dashboard.component';
 
 describe('DashboardComponent', () => {
@@ -129,10 +129,35 @@ describe('DashboardComponent', () => {
       messages.push(message);
     });
 
-    h.component.onPatientTool({action: 'fhir', patient: patients[0]});
+    h.component.onPatientTool({action: 'localCopy', patient: patients[0]});
 
     expect(messages.length).toBe(1);
-    expect(messages[0].summary).toContain('FHIR messaging');
+    expect(messages[0].summary).toContain('Local facility copy');
+  });
+
+  it('opens the FHIR send dialog for a patient, its IPS bundle, or an immunization', async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
+
+    h.component.onPatientTool({action: 'fhir', patient: patients[1]});
+    expect(h.component.fhirTarget()).toEqual({tenantId: 4, facilityId: 9, patientId: 2, vaccinationId: undefined, mode: 'resource'});
+    expect(h.component.fhirTitle()).toBe('Send FHIR resources: patient');
+
+    h.component.onPatientTool({action: 'ips', patient: patients[1]});
+    expect(h.component.fhirTarget()?.mode).toBe('ips');
+    expect(h.component.fhirTitle()).toBe('Send FHIR IPS bundle');
+
+    h.component.onVaccinationTool({action: 'fhir', vaccination: aVaccinationEvent({id: 11})});
+    expect(h.component.fhirTarget()).toEqual({tenantId: 4, facilityId: 9, patientId: 1, vaccinationId: 11, mode: 'resource'});
+    expect(h.component.fhirTitle()).toBe('Send FHIR resources: patient and immunization');
+  });
+
+  it('refreshes the patients, whose feedback counts may change, after a FHIR send', async () => {
+    const h = await render({tenantId: 4, facilityId: 9});
+    const dispatches = recordDispatches(h.store);
+
+    h.component.onFhirSent();
+
+    expect(dispatches.actions).toEqual([PatientActions.refresh()]);
   });
 
   it('dispatches a vaccination refresh', async () => {

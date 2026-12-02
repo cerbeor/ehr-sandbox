@@ -11,6 +11,12 @@ import {Hl7Service} from '../../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../../core/services/fhir/messaging.service';
 import {qbpKind, vxuKind} from '../../../shared/messaging/hl7-kinds';
 import {MessageComposerComponent} from '../../../shared/messaging/message-composer.component';
+import {
+  FhirSendDialogComponent,
+  FhirSendMode,
+  FhirSendTarget,
+  fhirSendTitle,
+} from '../../../shared/fhir-send/fhir-send-dialog.component';
 import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {selectFeedbackLoading, selectFeedbacks,} from '../../../core/store/feedback/feedback.selectors';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
@@ -38,6 +44,7 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
   selector: 'app-patient-dashboard',
   standalone: true,
   imports: [
+    FhirSendDialogComponent,
     ButtonModule,
     DialogModule,
     TagModule,
@@ -175,6 +182,20 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
       </p-dialog>
 
       <p-dialog
+        [header]="fhirTitle()"
+        [visible]="!!fhirTarget()"
+        (visibleChange)="$event || fhirTarget.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="form-dialog"
+      >
+        @if (fhirTarget(); as target) {
+          <app-fhir-send-dialog [target]="target" (sent)="onFhirSent()" />
+        }
+      </p-dialog>
+
+      <p-dialog
         [header]="editingVaccination() ? 'Edit immunization' : 'New immunization'"
         [visible]="vaccinationFormOpen()"
         (visibleChange)="vaccinationFormOpen.set($event)"
@@ -217,6 +238,9 @@ export class PatientDashboardComponent {
   readonly editingVaccination = signal<VaccinationEvent | undefined>(undefined);
 
   readonly messagingOpen = signal(false);
+
+  readonly fhirTarget = signal<FhirSendTarget | null>(null);
+  readonly fhirTitle = computed(() => fhirSendTitle(this.fhirTarget()));
   readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
   readonly messagingVaccinationId = signal<number | undefined>(undefined);
   readonly messagingKind = signal(qbpKind(this.hl7));
@@ -269,6 +293,10 @@ export class PatientDashboardComponent {
       );
       return;
     }
+    if (action === 'fhir' || action === 'ips') {
+      this.openFhir(undefined, action === 'ips' ? 'ips' : 'resource');
+      return;
+    }
     this.notImplemented(action);
   }
 
@@ -286,7 +314,32 @@ export class PatientDashboardComponent {
       );
       return;
     }
+    if (action === 'fhir') {
+      this.openFhir(vaccination.id, 'resource');
+      return;
+    }
     this.notImplemented(action);
+  }
+
+  private openFhir(vaccinationId: number | undefined, mode: FhirSendMode): void {
+    this.fhirTarget.set({
+      tenantId: this.tenantId(),
+      facilityId: this.facilityId(),
+      patientId: this.patientId(),
+      vaccinationId,
+      mode,
+    });
+  }
+
+  /** The registry's answer may have added feedback for this patient. */
+  onFhirSent(): void {
+    this.store.dispatch(
+      FeedbackActions.loadPatientFeedback({
+        tenantId: this.tenantId(),
+        facilityId: this.facilityId(),
+        patientId: this.patientId(),
+      }),
+    );
   }
 
   private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {

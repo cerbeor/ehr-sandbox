@@ -7,8 +7,7 @@ import {GroupService} from '../../../core/services/group.service';
 import {PatientService} from '../../../core/services/patient.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 interface PickerRow extends DataRow {
   patient: EhrPatient;
@@ -25,7 +24,7 @@ interface PickerRow extends DataRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <app-data-table
+      <sui-data-table
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
@@ -42,7 +41,7 @@ interface PickerRow extends DataRow {
             @default { {{ row[column.field] || '—' }} }
           }
         </ng-template>
-      </app-data-table>
+      </sui-data-table>
     </div>
   `,
   styles: [`

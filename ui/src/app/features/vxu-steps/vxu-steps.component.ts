@@ -19,7 +19,7 @@ import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
 import {FacilityFormComponent} from '../facility/facility-form/facility-form.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
-import {DataColumn, DataRow} from '../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow} from '@cerbeor/sandbox-ui/ui';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
 import {createWizardContext} from '../../shared/wizard/wizard-context';

@@ -12,8 +12,7 @@ import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {GroupFormComponent} from '../group-form/group-form.component';
 import {GroupPickerComponent} from '../group-picker/group-picker.component';
 
@@ -42,7 +41,7 @@ interface GroupRow extends DataRow {
         </div>
       </header>
 
-      <app-data-table
+      <sui-data-table
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
@@ -82,7 +81,7 @@ interface GroupRow extends DataRow {
             </div>
           </div>
         </ng-template>
-      </app-data-table>
+      </sui-data-table>
 
       <p-dialog
         [header]="editingGroup() ? 'Edit group' : 'New group'"

@@ -108,18 +108,18 @@ Carried over from the previous UI:
 
 ### Tables
 
-`shared/components/data-table` owns the scaffolding every list shares:
+`DataTableComponent` from `@cerbeor/sandbox-ui/ui` owns the scaffolding every list shares:
 toolbar, search, sorting, paginator, loading and empty states, and optional
 row expansion. A page declares its columns as data and supplies a `#cell`
 template only where a plain value will not do, plus `#expansion` when rows
 expand:
 
 ```html
-<app-data-table [rows]="rows()" [columns]="columns" [searchFields]="['name']"
+<sui-data-table [rows]="rows()" [columns]="columns" [searchFields]="['name']"
                 (rowSelect)="open($event)">
   <ng-container toolbar>…</ng-container>
   <ng-template #cell let-row let-column="column">…</ng-template>
-</app-data-table>
+</sui-data-table>
 ```
 
 Rows are **flattened view rows** extending `DataRow`, so sorting and

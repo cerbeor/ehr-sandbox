@@ -5,8 +5,7 @@ import {TooltipModule} from 'primeng/tooltip';
 import {Feedback} from '../../../core/models';
 import {hl7LocationLabel} from '../../forms/form-config';
 import {parseApiDate} from '../../util/date';
-import {DataTableComponent} from '../data-table/data-table.component';
-import {DataColumn, DataRow} from '../data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 interface FeedbackRow extends DataRow {
   feedback: Feedback;
@@ -40,7 +39,7 @@ function severityTone(severity: string): 'danger' | 'warn' | 'info' | 'secondary
   imports: [DatePipe, TagModule, TooltipModule, DataTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-data-table
+    <sui-data-table
       [rows]="rows()"
       [columns]="columns"
       [loading]="loading()"
@@ -69,7 +68,7 @@ function severityTone(severity: string): 'danger' | 'warn' | 'info' | 'secondary
           }
         }
       </ng-template>
-    </app-data-table>
+    </sui-data-table>
   `,
 })
 export class FeedbackTableComponent {

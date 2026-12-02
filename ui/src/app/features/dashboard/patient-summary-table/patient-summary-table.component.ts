@@ -9,8 +9,7 @@ import {
   RecordToolAction,
   RecordToolsComponent,
 } from '../../../shared/components/record-tools/record-tools.component';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {parseApiDate} from '../../../shared/util/date';
 
@@ -47,7 +46,7 @@ interface PatientRow extends DataRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-data-table
+    <sui-data-table
       [rows]="rows()"
       [columns]="columns"
       [loading]="loading()"
@@ -107,7 +106,7 @@ interface PatientRow extends DataRow {
           (toolSelect)="toolSelect.emit({action: $event, patient: row.patient})"
         />
       </ng-template>
-    </app-data-table>
+    </sui-data-table>
   `,
   styleUrl: './patient-summary-table.component.scss',
 })

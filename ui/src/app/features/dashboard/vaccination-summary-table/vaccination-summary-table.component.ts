@@ -9,8 +9,7 @@ import {
   RecordToolsComponent,
   VACCINATION_TOOLS,
 } from '../../../shared/components/record-tools/record-tools.component';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {parseApiDate} from '../../../shared/util/date';
 
 export interface VaccinationToolRequest {
@@ -45,7 +44,7 @@ interface VaccinationRow extends DataRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-data-table
+    <sui-data-table
       [rows]="rows()"
       [columns]="columns"
       [loading]="loading()"
@@ -102,7 +101,7 @@ interface VaccinationRow extends DataRow {
           (toolSelect)="toolSelect.emit({action: $event, vaccination: row.vaccination})"
         />
       </ng-template>
-    </app-data-table>
+    </sui-data-table>
   `,
   styleUrl: './vaccination-summary-table.component.scss',
 })

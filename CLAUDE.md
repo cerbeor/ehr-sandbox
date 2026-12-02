@@ -78,7 +78,7 @@ Package root `org.immregistries.ehr`:
 - **NgRx** slices per entity in `core/store/<entity>/` (actions, reducer, effects, selectors) with uniform `CallState`. `Refresh` actions re-read using ids from the URL; `ContextEffects` handles cross-slice reactions. API services in `core/services` are stateless — ids are always explicit arguments.
 - **Auth**: JWT from `POST /auth` kept in `localStorage`, sent by `authInterceptor`. `GET /auth/user` returns plain text (204 when not authenticated). 401s from `/registry/{id}/...` remote-IIS calls are not session expiry and are excluded from logout.
 - **Forms** are config-driven (`shared/forms`): declare `FormCard[]`/`FormField`s with `FormType`, validators, `hl7Location`, and flavor overrides; `FormEngineService` builds the `FormGroup`. Reference: `features/patient/patient-form/patient-form.config.ts`. Clinician fields hold whole entities, not ids.
-- **Tables** use `shared/components/data-table` with flattened view rows (`DataRow`); row actions via `shared/components/record-tools` declared as data.
+- **Tables** use `DataTableComponent` from `@cerbeor/sandbox-ui/ui` with flattened view rows (`DataRow`); row actions via `shared/components/record-tools` declared as data.
 - **Styling**: PrimeNG Aura preset (`styles/theme-preset.ts`), tokens in `src/styles/_theme.scss`. No `::ng-deep` — styles reaching into PrimeNG templates go in the `app` layer of `src/styles.scss`, scoped by host element.
 - Date-only API values must go through `shared/util/date.ts#parseApiDate` (avoids off-by-one-day UTC parsing).
 - Signals + Angular Forms pitfalls (FormControl state isn't a signal; `selectSignal` must be called in injection context) are documented in `ui/README.md` — follow the existing counter-signal pattern.

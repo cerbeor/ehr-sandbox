@@ -13,8 +13,7 @@ import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {GroupFormComponent} from '../group-form/group-form.component';
 import {GroupPickerComponent} from '../group-picker/group-picker.component';
 
@@ -94,7 +93,7 @@ interface MemberRow extends DataRow {
 
         <!-- Members -->
         <app-dashboard-panel class="panel panel--members" title="Members" icon="pi pi-users" [count]="members().length">
-          <app-data-table
+          <sui-data-table
             [rows]="members()"
             [columns]="memberColumns"
             [loading]="false"
@@ -112,7 +111,7 @@ interface MemberRow extends DataRow {
                 @default { {{ row[column.field] || '—' }} }
               }
             </ng-template>
-          </app-data-table>
+          </sui-data-table>
         </app-dashboard-panel>
 
         <!-- Bulk import — placeholder card mirroring the old layout -->

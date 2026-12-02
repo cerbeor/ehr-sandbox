@@ -1,7 +1,6 @@
 import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
-import {DataTableComponent} from '../components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 /**
  * One "select or create" step panel. Wraps the repeated shape in vxu-steps:
@@ -33,7 +32,7 @@ import {DataColumn, DataRow} from '../components/data-table/data-table.model';
       @if (blocked()) {
         <p class="hint">{{ hint() }}</p>
       } @else {
-        <app-data-table [rows]="rows()" [columns]="columns()" [loading]="false" (rowSelect)="rowSelect.emit($event)" />
+        <sui-data-table [rows]="rows()" [columns]="columns()" [loading]="false" (rowSelect)="rowSelect.emit($event)" />
         @if (extraActions()) {
           <div class="step-actions">
             <ng-content />

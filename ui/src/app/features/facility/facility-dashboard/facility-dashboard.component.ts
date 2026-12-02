@@ -18,8 +18,7 @@ import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectFeedbackLoading, selectFeedbacks,} from '../../../core/store/feedback/feedback.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {DialogModule} from 'primeng/dialog';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {FeedbackTableComponent} from '../../../shared/components/feedback-table/feedback-table.component';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 
@@ -138,7 +137,7 @@ interface ChildRow extends DataRow {
           [count]="children().length"
           [loading]="facilitiesLoading()"
         >
-          <app-data-table
+          <sui-data-table
             [rows]="children()"
             [columns]="childColumns"
             [loading]="facilitiesLoading()"
@@ -162,7 +161,7 @@ interface ChildRow extends DataRow {
                 }
               }
             </ng-template>
-          </app-data-table>
+          </sui-data-table>
         </app-dashboard-panel>
 
         <app-dashboard-panel

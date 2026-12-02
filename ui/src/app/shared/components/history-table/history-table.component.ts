@@ -3,8 +3,7 @@ import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core
 import {TagModule} from 'primeng/tag';
 import {Revision} from '../../../core/models';
 import {parseApiDate} from '../../util/date';
-import {DataTableComponent} from '../data-table/data-table.component';
-import {DataColumn, DataRow} from '../data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 interface RevisionRow extends DataRow {
   revisionType: string;
@@ -20,7 +19,7 @@ interface RevisionRow extends DataRow {
   imports: [DatePipe, TagModule, DataTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-data-table
+    <sui-data-table
       [rows]="rows()"
       [columns]="columns"
       [loading]="loading()"
@@ -43,7 +42,7 @@ interface RevisionRow extends DataRow {
           }
         }
       </ng-template>
-    </app-data-table>
+    </sui-data-table>
   `,
 })
 export class HistoryTableComponent {

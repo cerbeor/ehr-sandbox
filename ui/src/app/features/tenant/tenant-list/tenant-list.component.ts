@@ -8,8 +8,7 @@ import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Tenant} from '../../../core/models';
 import {FacilityService, TenantService} from '../../../core/services';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
@@ -53,7 +52,7 @@ interface TenantRow extends DataRow {
         />
       </header>
 
-      <app-data-table
+      <sui-data-table
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
@@ -88,7 +87,7 @@ interface TenantRow extends DataRow {
             }
           }
         </ng-template>
-      </app-data-table>
+      </sui-data-table>
 
       <p-dialog header="New tenant" [visible]="formOpen()" (visibleChange)="formOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
         @if (formOpen()) {

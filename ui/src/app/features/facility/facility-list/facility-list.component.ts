@@ -7,8 +7,7 @@ import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Facility} from '../../../core/models';
 import {DialogModule} from 'primeng/dialog';
-import {DataTableComponent} from '../../../shared/components/data-table/data-table.component';
-import {DataColumn, DataRow} from '../../../shared/components/data-table/data-table.model';
+import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {FacilityFormComponent} from '../facility-form/facility-form.component';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
@@ -45,7 +44,7 @@ interface FacilityRow extends DataRow {
         <p-button label="New facility" icon="pi pi-plus" (onClick)="create()" />
       </header>
 
-      <app-data-table
+      <sui-data-table
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
@@ -76,7 +75,7 @@ interface FacilityRow extends DataRow {
             }
           }
         </ng-template>
-      </app-data-table>
+      </sui-data-table>
 
       <p-dialog
         header="New facility"

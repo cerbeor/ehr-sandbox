@@ -20,6 +20,13 @@ export const initialState: RegistryState = adapter.getInitialState({
   selectedId: null,
 });
 
+function pickRegistryId(selectedId: number | null, registries: ImmunizationRegistry[]): number | null {
+  if (selectedId !== null && registries.some((r) => r.id === selectedId)) {
+    return selectedId;
+  }
+  return (registries.find((r) => r.default) ?? registries[0])?.id ?? null;
+}
+
 export const reducer = createReducer(
   initialState,
   on(RegistryActions.loadRegistries, (state) => ({
@@ -30,8 +37,9 @@ export const reducer = createReducer(
     adapter.setAll(registries, {
       ...state,
       callState: 'loaded' as CallState,
-      // Fall back to the registry flagged as default by the API.
-      selectedId: state.selectedId ?? registries.find((r) => r.default)?.id ?? null,
+      // Keep the pick if it still exists, else the registry flagged as default by
+      // the API, else the first one (as the old UI did).
+      selectedId: pickRegistryId(state.selectedId, registries),
     }),
   ),
   on(RegistryActions.selectRegistry, (state, {registryId}) => ({

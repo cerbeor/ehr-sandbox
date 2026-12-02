@@ -3,7 +3,8 @@
  * Cross-slice behaviour (here: the tenant flavor driving the deprecated
  * filter) is exercised by composing appStateFactory overrides.
  */
-import {aCodeBaseMap, appStateFactory, aTenant} from '../../../../testing';
+import {aCodeBaseMap} from '@cerbeor/sandbox-ui/testing';
+import {appStateFactory, aTenant} from '../../../../testing';
 import {adapter as tenantAdapter, initialState as tenantInitial} from '../tenant/tenant.reducer';
 import {initialState as codeMapsInitial} from './code-maps.reducer';
 import {

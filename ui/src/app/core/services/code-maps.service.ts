@@ -1,8 +1,8 @@
 import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
+import {CodeBaseMap, toCodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
 import {CodeSystem} from 'fhir/r5';
 import {map, Observable} from 'rxjs';
-import {CodeBaseMap, CodeMap} from '../models/code-base-map';
 import {ApiBase, JSON_HEADERS} from './api.base';
 
 export const IDENTIFIER_TYPE_SYSTEM_FILE = 'assets/CodeSystem-v2-0203.json';
@@ -18,8 +18,8 @@ export class CodeMapsService extends ApiBase {
 
   readCodeMaps(): Observable<CodeBaseMap> {
     return this.http
-      .get<CodeMap>(this.url('/code_maps'), JSON_HEADERS)
-      .pipe(map((codeMap) => codeMap.codeBaseMap));
+      .get<unknown>(this.url('/code_maps'), JSON_HEADERS)
+      .pipe(map(toCodeBaseMap));
   }
 
   readIdentifierTypeCodeSystem(): Observable<CodeSystem> {

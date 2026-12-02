@@ -1,4 +1,4 @@
-import {KNOWN_CODESETS} from '../../../testing';
+import {CODESET_TYPES, CodesetType} from '@cerbeor/sandbox-ui/fhir';
 import {CLINICIAN_FORM_CONFIG} from '../../features/clinician/clinician-form/clinician-form.config';
 import {PATIENT_FORM_CONFIG} from '../../features/patient/patient-form/patient-form.config';
 import {REGISTRY_FORM_CONFIG} from '../../features/settings/registry-form/registry-form.config';
@@ -29,7 +29,7 @@ describe('form configs', () => {
       const unknown = allFields(config)
         .map((field) => field.codeMapLabel)
         .filter((label): label is string => Boolean(label))
-        .filter((label) => !KNOWN_CODESETS.has(label));
+        .filter((label) => !CODESET_TYPES.includes(label as CodesetType));
 
       expect(unknown).toEqual([]);
     });

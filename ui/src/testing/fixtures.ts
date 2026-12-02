@@ -27,7 +27,6 @@ import {
   VaccinationEvent,
   Vaccine,
 } from '../app/core/models';
-import {Code, CodeBaseMap} from '../app/core/models/code-base-map';
 
 let nextId = 1;
 
@@ -192,25 +191,6 @@ export function aRevision<T>(entity: T, overrides: Partial<Revision<T>> = {}): R
     },
     requiredRevisionInstant: instant,
     requiredRevisionNumber: 1,
-    ...overrides,
-  };
-}
-
-export function aCode(overrides: Partial<Code> = {}): Code {
-  return {value: '08', label: 'Hep B, adolescent or pediatric', ...overrides};
-}
-
-/** A small codemap, including one deprecated entry for filter tests. */
-export function aCodeBaseMap(overrides: CodeBaseMap = {}): CodeBaseMap {
-  return {
-    VACCINATION_CVX_CODE: {
-      '08': aCode(),
-      '999': aCode({
-        value: '999',
-        label: 'Unknown',
-        codeStatus: {status: 'Deprecated'},
-      }),
-    },
     ...overrides,
   };
 }

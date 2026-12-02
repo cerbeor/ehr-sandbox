@@ -1,6 +1,6 @@
+import {CodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
 import {createReducer, on} from '@ngrx/store';
 import {CodeSystem} from 'fhir/r5';
-import {CodeBaseMap} from '../../models/code-base-map';
 import {CallState} from '../call-state';
 import {CodeMapsActions} from './code-maps.actions';
 

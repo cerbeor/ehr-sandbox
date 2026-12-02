@@ -1,5 +1,5 @@
+import {codeSystemOptions, visibleCodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
 import {createFeatureSelector, createSelector} from '@ngrx/store';
-import {Code, CodeSet} from '../../models/code-base-map';
 import {getError, isLoading} from '../call-state';
 import {selectCurrentTenant} from '../tenant/tenant.selectors';
 import {codeMapsFeatureKey, CodeMapsState} from './code-maps.reducer';
@@ -35,23 +35,11 @@ export const selectIncludeDeprecatedCodes = createSelector(selectCurrentTenant, 
   Boolean(tenant?.nameDisplay?.toUpperCase().includes('PAIN_PERDU')),
 );
 
-const withoutDeprecated = (codeSet: CodeSet): CodeSet =>
-  Object.fromEntries(
-    Object.entries<Code>(codeSet).filter(
-      ([, code]) => code.codeStatus?.status?.toLowerCase() !== 'deprecated',
-    ),
-  );
-
 /** The codemaps as the current tenant should see them. */
 export const selectVisibleCodeBaseMap = createSelector(
   selectCodeBaseMap,
   selectIncludeDeprecatedCodes,
-  (codeBaseMap, includeDeprecated) =>
-    includeDeprecated
-      ? codeBaseMap
-      : Object.fromEntries(
-        Object.entries(codeBaseMap).map(([label, codeSet]) => [label, withoutDeprecated(codeSet)]),
-      ),
+  visibleCodeBaseMap,
 );
 
 /** Factory selector for a single code set, e.g. 'VACCINATION_CVX_CODE'. */
@@ -65,17 +53,6 @@ export const selectCode = (label: string | undefined, value: string | undefined)
   createSelector(selectCodeSet(label), (codeSet) =>
     value ? codeSet?.[value] : undefined,
   );
-
-/**
- * Concepts of a bundled FHIR CodeSystem, shaped like codemap options so a
- * form field can bind to either source.
- */
-const codeSystemOptions = (system: { concept?: { code?: string; display?: string; definition?: string }[] } | null) =>
-  (system?.concept ?? []).map((concept) => ({
-    value: concept.code ?? '',
-    label: concept.display ?? concept.code ?? '',
-    description: concept.definition,
-  }));
 
 /** Identifier types (HL7 table 0203), used by identifier forms. */
 export const selectIdentifierTypeOptions = createSelector(

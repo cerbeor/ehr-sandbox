@@ -1,6 +1,6 @@
+import {CodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
 import {createActionGroup, emptyProps, props} from '@ngrx/store';
 import {CodeSystem} from 'fhir/r5';
-import {CodeBaseMap} from '../../models/code-base-map';
 
 export const CodeMapsActions = createActionGroup({
   source: 'Code Maps',

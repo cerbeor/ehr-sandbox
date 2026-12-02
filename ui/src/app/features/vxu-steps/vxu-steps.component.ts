@@ -19,12 +19,11 @@ import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
 import {FacilityFormComponent} from '../facility/facility-form/facility-form.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
-import {DataColumn, DataRow} from '@cerbeor/sandbox-ui/ui';
+import {DataColumn, DataRow, WizardSelectStepComponent} from '@cerbeor/sandbox-ui/ui';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
 import {createWizardContext} from '../../shared/wizard/wizard-context';
 import {RegistryStepComponent} from '../../shared/wizard/registry-step.component';
-import {WizardSelectStepComponent} from '../../shared/wizard/wizard-select-step.component';
 
 type TenantRow = DataRow & { tenant: Tenant; name: string };
 type FacilityRow = DataRow & { facility: Facility; name: string };
@@ -63,7 +62,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
           <!-- 1 — Environment -->
           <p-step-panel [value]="1">
             <ng-template #content let-activateCallback="activateCallback">
-              <app-wizard-select-step
+              <sui-wizard-select-step
                 description="Select a tenant / testing environment."
                 createLabel="New tenant"
                 [chosenLabel]="chosenTenant() ? (chosenTenant()!.nameDisplay ?? 'Tenant ' + chosenTenant()!.id) : undefined"
@@ -77,7 +76,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
           <!-- 2 — Facility -->
           <p-step-panel [value]="2">
             <ng-template #content let-activateCallback="activateCallback">
-              <app-wizard-select-step
+              <sui-wizard-select-step
                 description="Select a facility."
                 [createLabel]="chosenTenant() ? 'New facility' : undefined"
                 [chosenLabel]="chosenFacility() ? (chosenFacility()!.nameDisplay ?? 'Facility ' + chosenFacility()!.id) : undefined"
@@ -103,7 +102,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
           <!-- 4 — Patient -->
           <p-step-panel [value]="4">
             <ng-template #content let-activateCallback="activateCallback">
-              <app-wizard-select-step
+              <sui-wizard-select-step
                 description="Select a patient."
                 [createLabel]="chosenFacility() ? 'New patient' : undefined"
                 hint="Pick a facility first."
@@ -115,17 +114,14 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
                 @if (chosenPatient()) {
                   <p-button label="Continue" icon="pi pi-arrow-right" (onClick)="activateCallback(5)" />
                 }
-              </app-wizard-select-step>
-              <!-- WizardSelectStep projected actions sit below the table; when the Continue needs
-                   to live outside the table entirely we keep the extra button here as before.
-                   The select-step already projects <ng-content> into .step-actions. -->
+              </sui-wizard-select-step>
             </ng-template>
           </p-step-panel>
 
           <!-- 5 — Vaccination -->
           <p-step-panel [value]="5">
             <ng-template #content let-activateCallback="activateCallback">
-              <app-wizard-select-step
+              <sui-wizard-select-step
                 description="Select a vaccination."
                 [createLabel]="chosenPatient() ? 'New immunization' : undefined"
                 hint="Pick a patient first."
@@ -138,7 +134,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
                 @if (chosenVaccination()) {
                   <p-button label="Continue" icon="pi pi-arrow-right" (onClick)="activateCallback(6)" />
                 }
-              </app-wizard-select-step>
+              </sui-wizard-select-step>
             </ng-template>
           </p-step-panel>
 

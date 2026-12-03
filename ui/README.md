@@ -265,14 +265,23 @@ floor the exemplars reach (45/30/25/45). Raise them as suites land; target is
 ## Layout
 
 `shared/layout` holds the app shell: `MainLayoutComponent` (sidebar + topbar +
-outlet), a collapsible `SidebarComponent`, and a `TopbarComponent` carrying a
-context breadcrumb, refresh, theme toggle and logout.
+outlet), a collapsible `SidebarComponent`, and a `TopbarComponent` carrying the
+context switcher, refresh, theme toggle and logout.
 
-There are **no tenant/facility dropdowns**. Context is selected by navigating
-to the tenant and facility list pages, and is read back from the url — so it
-survives reloads, deep links and the browser's back button, and two tabs can
-sit in different tenants. The topbar breadcrumb (Tenants › tenant › facility)
-shows the current context and links back to each selection page.
+Context lives in the url and is read back from it — so it survives reloads,
+deep links and the browser's back button, and two tabs can sit in different
+tenants. The topbar's `ContextSwitcherComponent` (`shared/layout/context-switcher`)
+shows it as a tenant dropdown and a facility dropdown, each next to a button
+opening the current one's page (tenant: its facility list; facility: its
+dashboard). Each list ends with "New tenant" / "New facility", which opens
+the same form as the list pages (loaded through `@defer`, to keep the forms
+out of the initial bundle) and makes the created entry the context. Picking
+an entry only **navigates**; there is no "current
+selection" state. `context-url.ts` decides where: the current page is kept,
+cut at its first id (`/t/1/f/2/patients/9` → facility 5 → `/t/1/f/5/patients`),
+and a facility page switched to another tenant lands on that tenant's
+facility list. EHR's `ShellContext.breadcrumbs` is empty, so the shared
+shell's breadcrumb stays hidden.
 
 Context-free pages (Home, Tenants) are mounted three times in `app.routes.ts`
 — at the root, under `/t/:tenantId`, and under `/t/:tenantId/f/:facilityId`.

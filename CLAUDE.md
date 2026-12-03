@@ -80,7 +80,7 @@ Package root `org.immregistries.ehr`:
 
 `ui/README.md` is the detailed design doc — read it before non-trivial UI work. `ui/CLAUDE.md` also applies. Key points:
 
-- **URL is the source of truth for context**: `/t/:tenantId/f/:facilityId/...`, read via `core/store/router.selectors.ts` (`paramsInheritanceStrategy: 'always'`). No tenant/facility dropdowns; no "current selection" services.
+- **URL is the source of truth for context**: `/t/:tenantId/f/:facilityId/...`, read via `core/store/router.selectors.ts` (`paramsInheritanceStrategy: 'always'`). The top bar's tenant/facility dropdowns (`shared/layout/context-switcher`) only navigate; no "current selection" services.
 - **NgRx** slices per entity in `core/store/<entity>/` (actions, reducer, effects, selectors) with uniform `CallState`. `Refresh` actions re-read using ids from the URL; `ContextEffects` handles cross-slice reactions. API services in `core/services` are stateless — ids are always explicit arguments.
 - **Auth**: JWT from `POST /auth` kept in `localStorage`, sent by `authInterceptor`. `GET /auth/user` returns plain text (204 when not authenticated). 401s from `/registry/{id}/...` remote-IIS calls are not session expiry and are excluded from logout.
 - **Forms** are config-driven (`shared/forms`): declare `FormCard[]`/`FormField`s with `FormType`, validators, `hl7Location`, and flavor overrides; `FormEngineService` builds the `FormGroup`. Reference: `features/patient/patient-form/patient-form.config.ts`. Clinician fields hold whole entities, not ids.

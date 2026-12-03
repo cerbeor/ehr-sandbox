@@ -1,0 +1,347 @@
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {Router, RouterLink} from '@angular/router';
+import {Store} from '@ngrx/store';
+import {ButtonModule} from 'primeng/button';
+import {DialogModule} from 'primeng/dialog';
+import {Select, SelectModule} from 'primeng/select';
+import {TooltipModule} from 'primeng/tooltip';
+import {Facility, Tenant} from '../../../core/models/rest.model';
+import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
+import {selectRouteFacilityId, selectRouteTenantId, selectUrl} from '../../../core/store/router.selectors';
+import {TenantActions} from '../../../core/store/tenant/tenant.actions';
+import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
+import {FacilityActions} from '../../../core/store/facility/facility.actions';
+import {FacilityFormComponent} from '../../../features/facility/facility-form/facility-form.component';
+import {TenantFormComponent} from '../../../features/tenant/tenant-form/tenant-form.component';
+import {facilitySwitchCommands, tenantSwitchCommands} from './context-url';
+
+interface ContextOption {
+  label: string;
+  value: number;
+  /** Nesting level: child facilities are indented under their parent. */
+  depth: number;
+}
+
+function idOf(ref: Tenant | Facility | number | undefined): number | undefined {
+  return typeof ref === 'number' ? ref : ref?.id;
+}
+
+/** Facilities ordered as a tree: each parent followed by its children, depth-first. */
+function facilityTree(facilities: Facility[]): ContextOption[] {
+  const ids = new Set(facilities.map((f) => f.id));
+  const children = new Map<number | undefined, Facility[]>();
+  for (const facility of facilities) {
+    const parentId = idOf(facility.parentFacility);
+    // A child whose parent is not loaded is shown at the top level.
+    const key = parentId !== undefined && ids.has(parentId) ? parentId : undefined;
+    children.set(key, [...(children.get(key) ?? []), facility]);
+  }
+  const options: ContextOption[] = [];
+  const visit = (parentId: number | undefined, depth: number) => {
+    for (const facility of children.get(parentId) ?? []) {
+      if (facility.id === undefined) continue;
+      options.push({label: facility.nameDisplay || `Facility ${facility.id}`, value: facility.id, depth});
+      visit(facility.id, depth + 1);
+    }
+  };
+  visit(undefined, 0);
+  return options;
+}
+
+/**
+ * The top bar's context: a tenant dropdown and a facility dropdown, each
+ * ending with a "New …" entry (as the old UI's menus did) and sitting next to
+ * a button opening the current one's page. Picking an entry only navigates
+ * (see context-url.ts): the url stays the source of truth for the context.
+ */
+@Component({
+  selector: 'app-context-switcher',
+  imports: [FormsModule, RouterLink, ButtonModule, DialogModule, SelectModule, TooltipModule, TenantFormComponent, FacilityFormComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <nav class="context-switcher" aria-label="Current context">
+      <div class="context scope-tenant">
+        <p-select
+          #tenantSelect
+          class="context-select"
+          [options]="tenantOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="tenantId() > 0 ? tenantId() : null"
+          (ngModelChange)="selectTenant($event)"
+          placeholder="Select a tenant"
+          [filter]="tenantOptions().length > 8"
+          filterBy="label"
+          appendTo="body"
+          size="small"
+          ariaLabel="Tenant"
+        >
+          <ng-template #selectedItem let-option>
+            @if (option) {
+              <span class="context-value"><i class="pi pi-building"></i>{{ option.label }}</span>
+            }
+          </ng-template>
+          <!-- As in the old UI's tenant menu: the list ends with a way to create one. -->
+          <ng-template #footer>
+            <div class="context-footer">
+              <p-button
+                label="New tenant"
+                icon="pi pi-plus"
+                [text]="true"
+                size="small"
+                (onClick)="openTenantForm(tenantSelect)"
+              />
+            </div>
+          </ng-template>
+        </p-select>
+        @if (tenantId() > 0) {
+          <a
+            pButton
+            class="context-open"
+            [routerLink]="['/t', tenantId(), 'facilities']"
+            [text]="true"
+            size="small"
+            pTooltip="Open the tenant"
+            tooltipPosition="bottom"
+            aria-label="Open the tenant"
+          ><i class="pi pi-arrow-right" pButtonIcon></i></a>
+        }
+      </div>
+
+      @if (tenantId() > 0) {
+        <i class="pi pi-angle-right context-sep" aria-hidden="true"></i>
+        <div class="context scope-facility">
+          <p-select
+            #facilitySelect
+            class="context-select"
+            [options]="facilityOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="facilityId() > 0 ? facilityId() : null"
+            (ngModelChange)="selectFacility($event)"
+            placeholder="Select a facility"
+            [filter]="facilityOptions().length > 8"
+            filterBy="label"
+            appendTo="body"
+            size="small"
+            ariaLabel="Facility"
+            emptyMessage="No facility in this tenant yet"
+          >
+            <ng-template #item let-option>
+              <span class="context-option" [style.padding-left.rem]="option.depth * 1.1">
+                @if (option.depth > 0) {
+                  <i class="pi pi-angle-right" aria-hidden="true"></i>
+                }
+                {{ option.label }}
+              </span>
+            </ng-template>
+            <ng-template #selectedItem let-option>
+              @if (option) {
+                <span class="context-value"><i class="pi pi-sitemap"></i>{{ option.label }}</span>
+              }
+            </ng-template>
+            <ng-template #footer>
+              <div class="context-footer">
+                <p-button
+                  label="New facility"
+                  icon="pi pi-plus"
+                  [text]="true"
+                  size="small"
+                  (onClick)="openFacilityForm(facilitySelect)"
+                />
+              </div>
+            </ng-template>
+          </p-select>
+          @if (facilityId() > 0) {
+            <a
+              pButton
+              class="context-open"
+              [routerLink]="['/t', tenantId(), 'f', facilityId(), 'dashboard']"
+              [text]="true"
+              size="small"
+              pTooltip="Open the facility"
+              tooltipPosition="bottom"
+              aria-label="Open the facility"
+            ><i class="pi pi-arrow-right" pButtonIcon></i></a>
+          }
+        </div>
+      }
+    </nav>
+
+    <p-dialog
+      header="New tenant"
+      [visible]="tenantFormOpen()"
+      (visibleChange)="tenantFormOpen.set($event)"
+      [modal]="true"
+      [draggable]="false"
+      appendTo="body"
+      styleClass="form-dialog"
+    >
+      <!-- @defer keeps the forms out of the initial bundle: they load when a dialog opens. -->
+      @if (tenantFormOpen()) {
+        @defer (on immediate) {
+          <app-tenant-form (saved)="onTenantSaved($event)" (cancelled)="tenantFormOpen.set(false)" />
+        } @loading {
+          <i class="pi pi-spin pi-spinner" aria-label="Loading"></i>
+        }
+      }
+    </p-dialog>
+
+    <p-dialog
+      header="New facility"
+      [visible]="facilityFormOpen()"
+      (visibleChange)="facilityFormOpen.set($event)"
+      [modal]="true"
+      [draggable]="false"
+      appendTo="body"
+      styleClass="form-dialog"
+    >
+      @if (facilityFormOpen()) {
+        @defer (on immediate) {
+          <app-facility-form
+            [tenantId]="tenantId()"
+            (saved)="onFacilitySaved($event)"
+            (cancelled)="facilityFormOpen.set(false)"
+          />
+        } @loading {
+          <i class="pi pi-spin pi-spinner" aria-label="Loading"></i>
+        }
+      }
+    </p-dialog>
+  `,
+  styles: `
+    .context-switcher {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .context {
+      display: flex;
+      align-items: center;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .context-select {
+      width: 15rem;
+      max-width: 22vw;
+      border-color: var(--scope-border);
+    }
+
+    .context-value {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 600;
+      color: var(--scope-ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+
+      i {
+        color: var(--scope-color);
+      }
+    }
+
+    .context-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+
+      i {
+        font-size: 0.7rem;
+        opacity: 0.6;
+      }
+    }
+
+    .context-open {
+      color: var(--scope-color);
+    }
+
+    .context-footer {
+      padding: 0.25rem;
+      border-top: 1px solid var(--app-border);
+    }
+
+    .context-sep {
+      font-size: 0.75rem;
+      color: var(--app-text-muted);
+    }
+  `,
+})
+export class ContextSwitcherComponent {
+  private readonly store = inject(Store);
+  private readonly router = inject(Router);
+
+  protected readonly tenantId = this.store.selectSignal(selectRouteTenantId);
+  protected readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly url = this.store.selectSignal(selectUrl);
+  private readonly tenants = this.store.selectSignal(selectAllTenants);
+  private readonly facilities = this.store.selectSignal(selectAllFacilities);
+
+  protected readonly tenantOptions = computed<ContextOption[]>(() =>
+    this.tenants().map((t) => ({label: t.nameDisplay || `Tenant ${t.id}`, value: t.id, depth: 0})),
+  );
+
+  /** The current tenant's facilities (the store can briefly hold another tenant's). */
+  protected readonly facilityOptions = computed<ContextOption[]>(() => {
+    const tenantId = this.tenantId();
+    return facilityTree(
+      this.facilities().filter((f) => {
+        const owner = idOf(f.tenant);
+        return owner === undefined || owner === tenantId;
+      }),
+    );
+  });
+
+  protected readonly tenantFormOpen = signal(false);
+  protected readonly facilityFormOpen = signal(false);
+
+  constructor() {
+    // The tenant guard only loads the current tenant; the dropdown lists them all.
+    this.store.dispatch(TenantActions.loadTenants());
+  }
+
+  protected selectTenant(tenantId: number | null): void {
+    if (tenantId == null || tenantId === this.tenantId()) return;
+    void this.router.navigate(tenantSwitchCommands(this.url() ?? '/', tenantId));
+  }
+
+  protected openTenantForm(select: Select): void {
+    select.hide();
+    // The form lists the processing flavors beside the name.
+    this.store.dispatch(TenantActions.loadFlavors());
+    this.tenantFormOpen.set(true);
+  }
+
+  /** Like the tenants page: the new tenant becomes the context, on its (empty) facility list. */
+  protected onTenantSaved(tenant: Tenant): void {
+    this.tenantFormOpen.set(false);
+    this.store.dispatch(TenantActions.refresh());
+    if (tenant.id) {
+      void this.router.navigate(['/t', tenant.id, 'facilities']);
+    }
+  }
+
+  protected openFacilityForm(select: Select): void {
+    select.hide();
+    this.facilityFormOpen.set(true);
+  }
+
+  /** The new facility becomes the context, keeping the current facility page when there is one. */
+  protected onFacilitySaved(facility: Facility): void {
+    this.facilityFormOpen.set(false);
+    this.store.dispatch(FacilityActions.refresh());
+    if (facility.id) {
+      void this.router.navigate(facilitySwitchCommands(this.url() ?? '/', this.tenantId(), facility.id));
+    }
+  }
+
+  protected selectFacility(facilityId: number | null): void {
+    if (facilityId == null || facilityId === this.facilityId()) return;
+    void this.router.navigate(facilitySwitchCommands(this.url() ?? '/', this.tenantId(), facilityId));
+  }
+}

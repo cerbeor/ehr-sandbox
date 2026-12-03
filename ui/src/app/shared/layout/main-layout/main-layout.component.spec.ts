@@ -102,13 +102,12 @@ describe('MainLayoutComponent sidebar', () => {
 });
 
 describe('MainLayoutComponent top bar', () => {
-  it('shows the breadcrumb for the tenant and facility in the url', async () => {
+  it('shows the tenant and facility switcher instead of a breadcrumb', async () => {
     const h = await render({tenantId: 1, facilityId: 2});
 
-    const crumbs = h.queryAll<HTMLElement>('.crumb').map((el) => (el.textContent ?? '').trim());
-    expect(crumbs).toEqual(['Tenants', 'Tenant 1', 'Facility 2']);
-    expect(h.queryAll<HTMLAnchorElement>('a.crumb').map((a) => a.getAttribute('href'))).toEqual([
-      '/tenants',
+    expect(h.query('.topbar-left app-context-switcher')).not.toBeNull();
+    expect(h.query('.breadcrumb')).toBeNull();
+    expect(h.queryAll<HTMLAnchorElement>('a.context-open').map((a) => a.getAttribute('href'))).toEqual([
       '/t/1/facilities',
       '/t/1/f/2/dashboard',
     ]);

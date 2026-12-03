@@ -9,6 +9,7 @@ import {TooltipModule} from 'primeng/tooltip';
 import {Facility, Tenant} from '../../../core/models/rest.model';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
 import {selectRouteFacilityId, selectRouteTenantId, selectUrl} from '../../../core/store/router.selectors';
+import {LastFacilityService} from '../../../core/services/last-facility.service';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
@@ -275,6 +276,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
 export class ContextSwitcherComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
+  private readonly lastFacility = inject(LastFacilityService);
 
   protected readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   protected readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
@@ -307,7 +309,7 @@ export class ContextSwitcherComponent {
 
   protected selectTenant(tenantId: number | null): void {
     if (tenantId == null || tenantId === this.tenantId()) return;
-    void this.router.navigate(tenantSwitchCommands(this.url() ?? '/', tenantId));
+    void this.router.navigate(tenantSwitchCommands(this.url() ?? '/', tenantId, this.lastFacility.get(tenantId)));
   }
 
   protected openTenantForm(select: Select): void {

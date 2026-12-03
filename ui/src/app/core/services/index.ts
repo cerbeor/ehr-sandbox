@@ -2,6 +2,7 @@ export * from './api.base';
 export * from './settings.service';
 export * from './auth.service';
 export * from './token-storage.service';
+export * from './last-facility.service';
 export * from './tenant.service';
 export * from './facility.service';
 export * from './patient.service';

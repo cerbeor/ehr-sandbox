@@ -29,6 +29,27 @@ describe('context-url', () => {
     it('drops query parameters and fragments', () => {
       expect(tenantSwitchCommands('/t/1/clinicians?page=2#top', 7)).toEqual(['/t', 7, 'clinicians']);
     });
+
+    describe('with a last used facility in the new tenant', () => {
+      const cases: [string, unknown[]][] = [
+        // A facility page follows into that facility.
+        ['/t/1/f/2/patients/9', ['/t', 7, 'f', 5, 'patients']],
+        ['/t/1/f/2/home', ['/t', 7, 'f', 5, 'home']],
+        // From outside a tenant, or a bare tenant url, its dashboard opens.
+        ['/tenants', ['/t', 7, 'f', 5, 'dashboard']],
+        ['/', ['/t', 7, 'f', 5, 'dashboard']],
+        ['/t/1', ['/t', 7, 'f', 5, 'dashboard']],
+        // A tenant page stays a tenant page.
+        ['/t/1/clinicians/12', ['/t', 7, 'clinicians']],
+        ['/t/1/facilities', ['/t', 7, 'facilities']],
+      ];
+
+      for (const [url, expected] of cases) {
+        it(`goes from ${url} to ${expected.join('/')}`, () => {
+          expect(tenantSwitchCommands(url, 7, 5)).toEqual(expected);
+        });
+      }
+    });
   });
 
   describe('facilitySwitchCommands', () => {

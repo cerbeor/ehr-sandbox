@@ -7,6 +7,7 @@ import {aFacility, aTenant, ComponentHarness, recordDispatches, renderComponent,
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
+import {LastFacilityService} from '../../../core/services/last-facility.service';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {FacilityFormComponent} from '../../../features/facility/facility-form/facility-form.component';
 import {TenantFormComponent} from '../../../features/tenant/tenant-form/tenant-form.component';
@@ -123,6 +124,17 @@ describe('ContextSwitcherComponent', () => {
     selectFor(h, 'Tenant').triggerEventHandler('ngModelChange', 7);
 
     expect(navigate).toHaveBeenCalledWith(['/t', 7, 'clinicians']);
+  });
+
+  it("switching tenant goes back to that tenant's last used facility", async () => {
+    const h = await render({tenantId: 1, facilityId: 2, url: '/t/1/f/2/patients/9'});
+    const navigate = navigateSpy(h);
+    const lastFacility = h.fixture.debugElement.injector.get(LastFacilityService);
+    spyOn(lastFacility, 'get').withArgs(7).and.returnValue(12);
+
+    selectFor(h, 'Tenant').triggerEventHandler('ngModelChange', 7);
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 7, 'f', 12, 'patients']);
   });
 
   it('switching facility keeps the page, minus ids of the old facility', async () => {

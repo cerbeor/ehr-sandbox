@@ -3,7 +3,8 @@ import {Actions, createEffect, ofType} from '@ngrx/effects';
 import {routerNavigatedAction} from '@ngrx/router-store';
 import {concatLatestFrom} from '@ngrx/operators';
 import {Store} from '@ngrx/store';
-import {distinctUntilChanged, filter, map, pairwise, startWith} from 'rxjs';
+import {distinctUntilChanged, filter, map, pairwise, startWith, tap} from 'rxjs';
+import {LastFacilityService} from '../services/last-facility.service';
 import {FacilityActions} from './facility/facility.actions';
 import {GroupActions} from './group/group.actions';
 import {PatientActions} from './patient/patient.actions';
@@ -19,6 +20,7 @@ import {VaccinationActions} from './vaccination/vaccination.actions';
 export class ContextEffects {
   private readonly actions$ = inject(Actions);
   private readonly store = inject(Store);
+  private readonly lastFacility = inject(LastFacilityService);
 
   private readonly tenantId$ = this.store
     .select(selectRouteTenantId)
@@ -38,6 +40,29 @@ export class ContextEffects {
       filter((tenantId) => tenantId > 0),
       map((tenantId) => FacilityActions.loadFacilities({tenantId})),
     ),
+  );
+
+  /** The facility in the url, once loaded, becomes its tenant's last used one. */
+  rememberFacility$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(FacilityActions.loadFacilitySuccess),
+        concatLatestFrom(() => [this.store.select(selectRouteTenantId), this.store.select(selectRouteFacilityId)]),
+        filter(([{facility}, , facilityId]) => facility.id === facilityId),
+        tap(([, tenantId, facilityId]) => this.lastFacility.remember(tenantId, facilityId)),
+      ),
+    {dispatch: false},
+  );
+
+  /** A facility that no longer loads is not offered again. */
+  forgetFacility$ = createEffect(
+    () =>
+      this.actions$.pipe(
+        ofType(FacilityActions.loadFacilityFailure),
+        concatLatestFrom(() => [this.store.select(selectRouteTenantId), this.store.select(selectRouteFacilityId)]),
+        tap(([, tenantId, facilityId]) => this.lastFacility.forget(tenantId, facilityId)),
+      ),
+    {dispatch: false},
   );
 
   /** Leaving a facility (or switching to another) invalidates its children. */

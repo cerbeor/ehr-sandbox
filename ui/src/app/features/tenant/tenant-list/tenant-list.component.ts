@@ -7,7 +7,7 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Tenant} from '../../../core/models';
-import {FacilityService, TenantService} from '../../../core/services';
+import {FacilityService, LastFacilityService, TenantService} from '../../../core/services';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
@@ -125,6 +125,7 @@ interface TenantRow extends DataRow {
 export class TenantListComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
+  private readonly lastFacility = inject(LastFacilityService);
   private readonly messageService = inject(MessageService);
   private readonly tenantService = inject(TenantService);
   private readonly facilityService = inject(FacilityService);
@@ -168,8 +169,12 @@ export class TenantListComponent {
     this.store.dispatch(TenantActions.loadFlavors());
   }
 
+  /** Opens the tenant's last used facility when there is one, else its facility list. */
   select(tenant: Tenant): void {
-    this.router.navigate(['/t', tenant.id, 'facilities']);
+    const lastFacilityId = tenant.id ? this.lastFacility.get(tenant.id) : undefined;
+    this.router.navigate(
+      lastFacilityId ? ['/t', tenant.id, 'f', lastFacilityId, 'dashboard'] : ['/t', tenant.id, 'facilities'],
+    );
   }
 
   readonly formOpen = signal(false);

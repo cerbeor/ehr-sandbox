@@ -279,8 +279,11 @@ out of the initial bundle) and makes the created entry the context. Picking
 an entry only **navigates**; there is no "current
 selection" state. `context-url.ts` decides where: the current page is kept,
 cut at its first id (`/t/1/f/2/patients/9` → facility 5 → `/t/1/f/5/patients`),
-and a facility page switched to another tenant lands on that tenant's
-facility list. EHR's `ShellContext.breadcrumbs` is empty, so the shared
+and a facility page switched to another tenant goes to that tenant's last
+used facility (same page), else to its facility list. `LastFacilityService`
+keeps one facility per tenant in localStorage: `ContextEffects` records a
+facility once it loads and forgets it when it fails to load. The tenants page
+also opens the last used facility. EHR's `ShellContext.breadcrumbs` is empty, so the shared
 shell's breadcrumb stays hidden.
 
 Context-free pages (Home, Tenants) are mounted three times in `app.routes.ts`

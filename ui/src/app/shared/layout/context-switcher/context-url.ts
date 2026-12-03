@@ -32,13 +32,18 @@ function upToFirstId(tail: string[]): string[] {
 }
 
 /**
- * Router commands for switching to `tenantId`. A facility page cannot follow
- * (the facility belongs to the old tenant), so it lands on the new tenant's
- * facility list; tenant pages and context-free pages are kept.
+ * Router commands for switching to `tenantId`. Tenant pages are kept. A
+ * facility page goes to the new tenant's `lastFacilityId` when there is one
+ * (keeping the page), else to its facility list; so do pages outside a
+ * tenant. Context-free pages are kept when no facility applies.
  */
-export function tenantSwitchCommands(url: string, tenantId: number): unknown[] {
+export function tenantSwitchCommands(url: string, tenantId: number, lastFacilityId?: number): unknown[] {
   const {tail, inTenant, inFacility} = parse(url);
   const kept = upToFirstId(tail);
+  const tenantPage = inTenant && !inFacility && kept.length > 0;
+  if (lastFacilityId !== undefined && !tenantPage) {
+    return facilitySwitchCommands(url, tenantId, lastFacilityId);
+  }
   const keepable = inFacility || !inTenant ? CONTEXT_FREE.has(kept[0]) : kept.length > 0;
   return keepable ? ['/t', tenantId, ...kept] : ['/t', tenantId, 'facilities'];
 }

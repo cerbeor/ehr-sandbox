@@ -1,5 +1,6 @@
 import {Router} from '@angular/router';
 import {aTenant, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
+import {LastFacilityService} from '../../../core/services';
 import {adapter, initialState} from '../../../core/store/tenant/tenant.reducer';
 import {TenantListComponent} from './tenant-list.component';
 
@@ -25,7 +26,11 @@ describe('TenantListComponent', () => {
     return h.queryAll<HTMLElement>('tbody tr').map((tr) => (tr.textContent ?? '').trim());
   }
 
-  beforeEach(() => resetFixtureIds());
+  beforeEach(() => {
+    resetFixtureIds();
+    // Selection depends on the remembered facility: start without one.
+    spyOn(LastFacilityService.prototype, 'get').and.returnValue(undefined);
+  });
 
   it('lists the available tenants', async () => {
     const h = await render();
@@ -58,6 +63,16 @@ describe('TenantListComponent', () => {
     h.component.select(tenants[1]);
 
     expect(navigate).toHaveBeenCalledWith(['/t', 2, 'facilities']);
+  });
+
+  it("opens the tenant's last used facility when there is one", async () => {
+    const h = await render();
+    const navigate = spyOn(h.fixture.debugElement.injector.get(Router), 'navigate');
+    (LastFacilityService.prototype.get as jasmine.Spy).withArgs(2).and.returnValue(5);
+
+    h.component.select(tenants[1]);
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 2, 'f', 5, 'dashboard']);
   });
 
   it('selects a tenant when its row is clicked', async () => {

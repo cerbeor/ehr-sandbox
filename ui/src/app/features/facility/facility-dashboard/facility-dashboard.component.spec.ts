@@ -3,7 +3,7 @@ import {Action} from '@ngrx/store';
 import {provideMockActions} from '@ngrx/effects/testing';
 import {MessageService, ToastMessageOptions} from 'primeng/api';
 import {Subject} from 'rxjs';
-import {aFacility, ComponentHarness, recordDispatches, renderComponent, resetFixtureIds} from '../../../../testing';
+import {aFacility, aPatient, ComponentHarness, recordDispatches, renderComponent, resetFixtureIds, setSelector} from '../../../../testing';
 import {
   adapter as facilityAdapter,
   initialState as facilityInitial,
@@ -11,6 +11,8 @@ import {
 import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {initialState as feedbackInitial} from '../../../core/store/feedback/feedback.reducer';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
+import {selectAllPatients, selectPatientsLoading} from '../../../core/store/patient/patient.selectors';
+import {selectRouteFacilityId} from '../../../core/store/router.selectors';
 import {FacilityDashboardComponent} from './facility-dashboard.component';
 
 describe('FacilityDashboardComponent', () => {
@@ -137,6 +139,54 @@ describe('FacilityDashboardComponent', () => {
 
       expect(h.component.populating()).toBeFalse();
       expect(messages).toEqual([jasmine.objectContaining({severity: 'error', detail: 'Http failure response: 500'})]);
+    });
+
+    function populateButton(h: ComponentHarness<FacilityDashboardComponent>): HTMLButtonElement {
+      return h
+        .queryAll<HTMLButtonElement>('.tools p-button button')
+        .find((b) => b.textContent?.includes('Populate'))!;
+    }
+
+    it("loads the facility's patients to know whether it has any", async () => {
+      const h = await render();
+      const dispatches = recordDispatches(h.store);
+
+      setSelector(h.store, selectRouteFacilityId, 6);
+      h.detectChanges();
+
+      expect(dispatches.actions).toContain(PatientActions.loadPatients({tenantId: 1, facilityId: 6}));
+    });
+
+    it('is off when the facility already has patients, and says why', async () => {
+      const h = await render();
+      setSelector(h.store, selectAllPatients, [aPatient({id: 1})]);
+      h.detectChanges();
+      const dispatches = recordDispatches(h.store);
+
+      expect(h.component.canPopulate()).toBeFalse();
+      expect(populateButton(h).disabled).toBeTrue();
+      expect(h.component.populateHint()).toBe('Only for a facility without patients');
+      expect(h.component.facts()).toContain({label: 'Patients', value: 1});
+
+      h.component.populate();
+      expect(dispatches.actions).toEqual([]);
+    });
+
+    it('is off while the patients load', async () => {
+      const h = await render();
+      setSelector(h.store, selectPatientsLoading, true);
+      h.detectChanges();
+
+      expect(populateButton(h).disabled).toBeTrue();
+      expect(h.component.populateHint()).toBe('Checking for patients…');
+    });
+
+    it('is on for an empty facility', async () => {
+      const h = await render();
+      h.detectChanges();
+
+      expect(populateButton(h).disabled).toBeFalse();
+      expect(h.component.facts()).toContain({label: 'Patients', value: 0});
     });
 
     it('ignores populates started elsewhere', async () => {

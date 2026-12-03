@@ -343,9 +343,11 @@ expansion, and patient selection. Populate calls the real endpoints
 while the target is empty, matching the old UI.
 
 The facility details page (`features/facility/facility-dashboard`) has the
-old facility tools. Populate is always offered there; its button shows it is
-busy, and a toast reports the result. The page listens for the populate
-effect's success or failure actions. FHIR sends the facility as an
+old facility tools. Populate is only for an empty facility, as on the
+dashboard. The page loads the facility's patients to count them, shows the
+count among its facts, and disables the button while it has any (or while
+they load). The button shows it is busy, and a toast reports the result: the
+page listens for the populate effect's success or failure actions. FHIR sends the facility as an
 Organization, which can then be read back by the id the IIS gave it. FHIR
 bundle sends all the facility's patients and immunizations as a
 `$transaction` Bundle. Both open `shared/fhir-send/facility-fhir-send-dialog`.

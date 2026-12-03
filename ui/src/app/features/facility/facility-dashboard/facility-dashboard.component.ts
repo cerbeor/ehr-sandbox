@@ -18,6 +18,7 @@ import {
 import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectFeedbackLoading, selectFeedbacks,} from '../../../core/store/feedback/feedback.selectors';
+import {selectAllPatients, selectPatientsLoading} from '../../../core/store/patient/patient.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {DialogModule} from 'primeng/dialog';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
@@ -116,9 +117,10 @@ interface ChildRow extends DataRow {
               size="small"
               [outlined]="true"
               severity="secondary"
-              pTooltip="Fill this facility with random patients"
+              [pTooltip]="populateHint()"
               tooltipPosition="top"
               [loading]="populating()"
+              [disabled]="!canPopulate()"
               (onClick)="populate()"
             />
             <p-button
@@ -264,6 +266,21 @@ export class FacilityDashboardComponent {
   readonly formOpen = signal(false);
   /** While a Populate request runs. */
   readonly populating = signal(false);
+  /** This facility's patients, loaded here only to know whether it has any. */
+  private readonly patients = this.store.selectSignal(selectAllPatients);
+  private readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
+  /**
+   * Populate is for an empty facility, as on the dashboard and in the old UI.
+   * Off until the patients have loaded: the store may still hold another facility's.
+   */
+  readonly canPopulate = computed(() => !this.patientsLoading() && this.patients().length === 0);
+  readonly populateHint = computed(() =>
+    this.patientsLoading()
+      ? 'Checking for patients…'
+      : this.patients().length
+        ? 'Only for a facility without patients'
+        : 'Fill this facility with random patients',
+  );
   readonly fhirTarget = signal<FacilityFhirSendTarget | null>(null);
   readonly fhirTitle = computed(() => facilityFhirSendTitle(this.fhirTarget()));
 
@@ -302,6 +319,7 @@ export class FacilityDashboardComponent {
 
   readonly facts = computed<ScopeFact[]>(() => [
     {label: 'Child facilities', value: this.children().length},
+    {label: 'Patients', value: this.patientsLoading() ? '…' : this.patients().length},
     {label: 'Issues', value: this.feedbacks().length},
   ]);
 
@@ -338,6 +356,7 @@ export class FacilityDashboardComponent {
       if (tenantId > 0 && facilityId > 0) {
         this.store.dispatch(FacilityActions.loadFacilities({tenantId}));
         this.store.dispatch(FeedbackActions.loadFacilityFeedback({tenantId, facilityId}));
+        this.store.dispatch(PatientActions.loadPatients({tenantId, facilityId}));
       }
     });
   }
@@ -356,7 +375,7 @@ export class FacilityDashboardComponent {
 
   /** Seeds the facility with random patients. */
   populate(): void {
-    if (this.populating()) return;
+    if (this.populating() || !this.canPopulate()) return;
     this.populating.set(true);
     this.store.dispatch(
       PatientActions.populateFacility({

@@ -21,13 +21,16 @@ export const REMOTE_REGISTRY_PATTERNS = [
 ];
 
 /**
- * Connection checks against a remote registry are expected to fail; the
- * settings page reports the outcome inline, so a global toast would be noise.
+ * Failures the caller reports itself, so a global toast would be noise:
+ * connection checks against a remote registry (the settings page reports the
+ * outcome inline), and adding a patient to a group (the add dialog shows why,
+ * and offers to send a patient the IIS does not know).
  */
 export const SILENT_ERROR_PATTERNS = [
   /\/registry\/\d+\/\$auth$/,
   /\/registry\/\d+\/\$connectivity$/,
   /\/registry\/\d+\/metadata$/,
+  /\/groups\/\d+\/\$add$/,
 ];
 
 function path(req: HttpRequest<unknown>): string {

@@ -14,7 +14,8 @@ import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/gr
 import {selectRouteFacilityId, selectRouteGroupId, selectRouteTenantId} from '../../../core/store/router.selectors';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
-import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
+import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
+import {GROUP_TOOLS, GroupToolAction} from '../../../shared/components/record-tools/record-tools.config';
 import {BulkImporterComponent} from '../bulk-import/bulk-importer.component';
 import {GroupFormComponent} from '../group-form/group-form.component';
 import {GroupPickerComponent} from '../group-picker/group-picker.component';
@@ -48,8 +49,8 @@ function facilityName(group: EhrGroup): string {
 
 /**
  * The facility's groups as one dashboard, as in the old UI: the groups table,
- * and for the group picked in it (`groups/:groupId`), its members, actions,
- * details and bulk import.
+ * whose picked row (`groups/:groupId`) opens on that group's tools, then its
+ * members, details and bulk import.
  */
 @Component({
   selector: 'app-group-dashboard',
@@ -61,6 +62,7 @@ function facilityName(group: EhrGroup): string {
     TooltipModule,
     DashboardPanelComponent,
     DataTableComponent,
+    RecordToolsComponent,
     BulkImporterComponent,
     GroupFormComponent,
     GroupPickerComponent,
@@ -121,6 +123,11 @@ function facilityName(group: EhrGroup): string {
                 }
               }
             </ng-template>
+
+            <!-- The picked group's row opens on its tools, as the patients table does. -->
+            <ng-template #expansion>
+              <sui-record-tools [tools]="groupTools" (toolSelect)="onTool($event)" />
+            </ng-template>
           </sui-data-table>
         </app-dashboard-panel>
 
@@ -141,6 +148,16 @@ function facilityName(group: EhrGroup): string {
               emptyMessage="No members in this group."
               [clickable]="false"
             >
+              <ng-container toolbar>
+                <p-button
+                  icon="pi pi-user-plus"
+                  label="Add patient"
+                  size="small"
+                  pTooltip="Add patients of this facility to the group"
+                  tooltipPosition="bottom"
+                  (onClick)="addPatient()"
+                />
+              </ng-container>
               <ng-template #cell let-row let-column="column">
                 @switch (column.field) {
                   @case ('remove') {
@@ -164,16 +181,6 @@ function facilityName(group: EhrGroup): string {
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
           }
-        </app-dashboard-panel>
-
-        <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
-          <div class="tools">
-            <p-button label="Edit group" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="openEdit()" />
-            <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="addPatient()" />
-            <p-button label="FHIR resource" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="viewFhirResource()" />
-            <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="refreshGroup()" />
-            <p-button label="View JSON" icon="pi pi-code" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="viewJson()" />
-          </div>
         </app-dashboard-panel>
 
         <app-dashboard-panel class="panel panel--identity" title="Group details" icon="pi pi-info-circle">
@@ -238,7 +245,7 @@ function facilityName(group: EhrGroup): string {
       </p-dialog>
 
       <p-dialog
-        header="Add patient to group"
+        [header]="'Add patients to ' + (group()?.name || 'the group')"
         [visible]="pickerOpen()"
         (visibleChange)="pickerOpen.set($event)"
         [modal]="true"
@@ -247,7 +254,7 @@ function facilityName(group: EhrGroup): string {
         [style]="{width: 'min(960px, 96vw)'}"
       >
         @if (pickerOpen() && groupId() > 0) {
-          <app-group-picker [groupId]="groupId()" (added)="onPickerAdded()" (cancelled)="pickerOpen.set(false)" />
+          <app-group-picker [groupId]="groupId()" (closed)="pickerOpen.set(false)" />
         }
       </p-dialog>
 
@@ -300,6 +307,8 @@ export class GroupDashboardComponent {
     const group = this.group();
     return group ? facilityName(group) : '';
   });
+
+  readonly groupTools = GROUP_TOOLS;
 
   readonly groupColumns: DataColumn[] = [
     {field: 'name', header: 'Name'},
@@ -358,6 +367,21 @@ export class GroupDashboardComponent {
     void this.router.navigate(this.groupsPath(row.id === this.groupId() ? undefined : row.id));
   }
 
+  onTool(action: GroupToolAction): void {
+    switch (action) {
+      case 'edit':
+        return this.openEdit();
+      case 'addPatient':
+        return this.addPatient();
+      case 'fhir':
+        return this.viewFhirResource();
+      case 'refresh':
+        return this.refreshGroup();
+      case 'json':
+        return this.viewJson();
+    }
+  }
+
   create(): void {
     this.editingGroup.set(undefined);
     this.formOpen.set(true);
@@ -384,11 +408,6 @@ export class GroupDashboardComponent {
 
   addPatient(): void {
     if (this.group()) this.pickerOpen.set(true);
-  }
-
-  onPickerAdded(): void {
-    this.pickerOpen.set(false);
-    this.store.dispatch(GroupActions.refresh());
   }
 
   viewFhirResource(): void {

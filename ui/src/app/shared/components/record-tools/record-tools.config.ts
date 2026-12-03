@@ -74,3 +74,14 @@ export const RECORD_TOOL_NAMES: Record<RecordToolAction, string> = {
   remoteHistory: 'Remote history fetch',
   json: 'Raw record inspection',
 };
+
+/** Row tools of the groups table, for the picked group. */
+export type GroupToolAction = 'edit' | 'addPatient' | 'fhir' | 'refresh' | 'json';
+
+export const GROUP_TOOLS: RecordTool<GroupToolAction>[] = [
+  {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit group', compact: true},
+  {action: 'addPatient', label: 'Add patient', icon: 'pi pi-user-plus', tooltip: 'Add a patient of this facility to the group'},
+  {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'View the group as a FHIR resource'},
+  {action: 'refresh', label: 'IIS refresh', icon: 'pi pi-refresh', tooltip: "Read the group back from its IIS"},
+  {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record'},
+];

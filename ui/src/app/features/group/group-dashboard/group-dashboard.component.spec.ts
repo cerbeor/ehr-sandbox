@@ -62,7 +62,7 @@ describe('GroupDashboardComponent', () => {
 
   it('lays the groups out as a dashboard, as in the old UI', async () => {
     const h = await render();
-    expect(panelTitles(h)).toEqual(['Groups', 'Group members', 'Actions', 'Group details', 'Bulk import']);
+    expect(panelTitles(h)).toEqual(['Groups', 'Group members', 'Group details', 'Bulk import']);
     expect(h.component.rows().map((r) => [r.name, r.members, r.iis])).toEqual([
       ['Asthma cohort', 1, 'IIS A'],
       ['Flu cohort', 0, ''],
@@ -78,7 +78,7 @@ describe('GroupDashboardComponent', () => {
   });
 
   describe('with no group picked', () => {
-    it('asks for a pick in the group panels and turns the tools off', async () => {
+    it('asks for a pick in the group panels and shows no group tools', async () => {
       const h = await render();
       expect(h.component.group()).toBeUndefined();
       expect(h.queryAll<HTMLElement>('.placeholder').map((e) => e.textContent?.trim())).toEqual([
@@ -86,9 +86,7 @@ describe('GroupDashboardComponent', () => {
         'Pick a group in the table.',
         'Pick a group in the table.',
       ]);
-      const tools = h.queryAll<HTMLButtonElement>('.tools p-button button');
-      expect(tools.length).toBe(5);
-      expect(tools.every((b) => b.disabled)).toBeTrue();
+      expect(h.query('sui-record-tools')).toBeNull();
       expect(h.query('app-bulk-importer')).toBeNull();
     });
 
@@ -107,7 +105,36 @@ describe('GroupDashboardComponent', () => {
       expect(h.component.members().map((m) => [m.mrn, m.name])).toEqual([['MRN-31', 'Ada Lovelace']]);
       expect(h.component.iisName()).toBe('IIS A');
       expect(h.query('app-bulk-importer')).not.toBeNull();
-      expect(h.queryAll<HTMLButtonElement>('.tools p-button button').some((b) => b.disabled)).toBeFalse();
+    });
+
+    it("opens its row in the groups table on the group's tools", async () => {
+      const h = await render(11);
+      const tools = h.queryAll<HTMLButtonElement>('.panel--groups sui-record-tools button');
+      expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Add patient', 'FHIR', 'IIS refresh', 'JSON']);
+      expect(tools.some((b) => b.disabled)).toBeFalse();
+    });
+
+    it('runs each tool on the picked group', async () => {
+      const h = await render(11);
+      fhirResources.getGroupResource.and.returnValue(of('{"resourceType":"Group"}'));
+      groupService.refreshGroup.and.returnValue(of(groups[0]));
+
+      h.component.onTool('edit');
+      expect(h.component.editingGroup()?.id).toBe(11);
+      h.component.onTool('addPatient');
+      expect(h.component.pickerOpen()).toBeTrue();
+      h.component.onTool('fhir');
+      expect(fhirResources.getGroupResource).toHaveBeenCalledWith(1, 2, 11);
+      h.component.onTool('refresh');
+      expect(groupService.refreshGroup).toHaveBeenCalledWith(1, 2, 11);
+      h.component.onTool('json');
+      expect(h.component.jsonTitle()).toBe('JSON');
+    });
+
+    it('clicks through from a row tool button', async () => {
+      const h = await render(11);
+      h.queryAll<HTMLButtonElement>('.panel--groups sui-record-tools button').find((b) => b.getAttribute('aria-label') === 'Edit')!.click();
+      expect(h.component.formOpen()).toBeTrue();
     });
 
     it('un-picks it when its row is clicked again', async () => {
@@ -190,11 +217,20 @@ describe('GroupDashboardComponent', () => {
       expect(dispatches.actions).toEqual([GroupActions.refresh()]);
       expect(navigate).not.toHaveBeenCalled();
 
-      h.component.addPatient();
+    });
+
+    it("adds patients from the members table's toolbar, until the picker says Done", async () => {
+      const h = await render(11);
+      const button = h
+        .queryAll<HTMLButtonElement>('.panel--members sui-data-table p-button button')
+        .find((b) => b.textContent?.includes('Add patient'));
+      button!.click();
+      h.detectChanges();
       expect(h.component.pickerOpen()).toBeTrue();
-      h.component.onPickerAdded();
+
+      const picker = h.fixture.debugElement.query((d) => d.name === 'app-group-picker');
+      (picker.componentInstance as {closed: {emit(): void}}).closed.emit();
       expect(h.component.pickerOpen()).toBeFalse();
-      expect(dispatches.actions).toEqual([GroupActions.refresh(), GroupActions.refresh()]);
     });
   });
 

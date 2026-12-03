@@ -189,8 +189,12 @@ export class FhirSendDialogComponent {
   readonly registryOptions = computed(() =>
     this.registries().map((r) => ({id: r.id, name: r.name || `Registry ${r.id}`})),
   );
-  /** Starts on the current IIS; changing it here does not change the app's current one. */
-  readonly selectedRegistryId = linkedSignal<number | undefined>(() => this.currentRegistryId() ?? undefined);
+  /** An IIS to start on instead of the app's current one (e.g. a group's own IIS). */
+  readonly registryId = input<number | null | undefined>(undefined);
+  /** Starts on `registryId`, else the current IIS; changing it here does not change the app's current one. */
+  readonly selectedRegistryId = linkedSignal<number | undefined>(
+    () => this.registryId() ?? this.currentRegistryId() ?? undefined,
+  );
 
   readonly sendContext = computed<FhirSendContext>(() => {
     const {tenantId, facilityId, patientId, vaccinationId} = this.target();

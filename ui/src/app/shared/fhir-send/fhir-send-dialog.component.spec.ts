@@ -172,6 +172,20 @@ describe('FhirSendDialogComponent', () => {
     expect(h.text('app-fhir-response p-message')).toBe('HTTP 400 Bad Request: invalid birthDate');
   });
 
+  it("starts on a given IIS instead of the current one (a group's IIS)", async () => {
+    const h = await renderComponent(FhirSendDialogComponent, {
+      inputs: {target: {tenantId: 1, facilityId: 2, patientId: 3, mode: 'resource'}, registryId: 4},
+      state: {
+        registry: {
+          ...registryAdapter.setAll([aRegistry({id: 9}), aRegistry({id: 4, name: 'Group IIS'})], registryInitial),
+          selectedId: 9,
+        },
+      },
+    });
+    TestBed.inject(HttpTestingController).expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);
+    expect(h.component.selectedRegistryId()).toBe(4);
+  });
+
   it('waits for a target IIS before sending or reading', async () => {
     const h = await render({}, null);
     h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);

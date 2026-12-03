@@ -366,6 +366,27 @@ while the pick changes and a link to a group opens the dashboard with it
 picked. Clicking the picked row again un-picks it. A group created from New
 group becomes the picked one.
 
+A group also has its own page (`groups/:groupId/details`, `group-details`),
+laid out like the facility details page and the old UI's group dashboard:
+actions, details, members and bulk import. The groups table's Open tool and
+the chips in a patient's Groups panel open it (the API gives a patient's
+groups by name only, so the chips are matched to the facility's groups; one
+not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
+the url's group, its actions and their dialogs) and share
+`app-group-members` / `app-group-info` (`group-view.ts`).
+
+The immunizations table's search matches the whole record, as the old UI's
+tables did (they searched its JSON): every value, nested ones included, plus
+the CVX name from the code maps and the date as shown and as ISO
+(`shared/util/search-text.ts#recordSearchText`, one hidden `searchText`
+field). Keys are left out, so "lot" does not match every row.
+
+The patient HL7v2 dialog (`shared/messaging/patient-hl7.component.ts`) is the
+old UI's: a Send QBP tab and a Send VXU tab, whose VXU carries all the
+patient's immunizations (`GET/POST …/patients/:id/vxu`); each message is
+generated when its tab opens. An immunization's HL7v2 tool shows only its own
+VXU. Every send reloads the patient's feedback (`sent` on the composer).
+
 The Add patient dialog (`group-picker`) adds several patients in one go and
 stays open until Done; each add updates the group in the store, which turns
 that patient's Add off. A member's row also has Force add, which sends the add
@@ -382,8 +403,7 @@ On the groups pages the top bar has a Groups level after the facility (amber,
 `.scope-group`, apart from the patient level's primary colour): the facility's
 groups, loaded when the list first opens, and an open button once a group is
 picked. With three levels the context selects shrink (down to 7rem) while the
-top bar's right side keeps its width (`sui-topbar .topbar-right` in the
-`app` layer).
+top bar's right side keeps its width (sandbox-ui 0.14.1's topbar).
 
 The group form picks the remote IIS in its footer, between Cancel and Create
 group, as the old UI did, with no default. Only a new group gets the selector:

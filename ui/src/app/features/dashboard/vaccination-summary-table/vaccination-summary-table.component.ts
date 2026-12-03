@@ -1,5 +1,5 @@
-import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, input, output} from '@angular/core';
+import {DatePipe, formatDate} from '@angular/common';
+import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
@@ -7,6 +7,9 @@ import {VaccinationEvent} from '../../../core/models';
 import {RecordToolAction, VACCINATION_TOOLS} from '../../../shared/components/record-tools/record-tools.config';
 import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {parseApiDate} from '../../../shared/util/date';
+import {recordSearchText} from '../../../shared/util/search-text';
+import {Store} from '@ngrx/store';
+import {selectCodeSet} from '../../../core/store/code-maps/code-maps.selectors';
 
 export interface VaccinationToolRequest {
   action: RecordToolAction;
@@ -21,6 +24,8 @@ interface VaccinationRow extends DataRow {
   vaccination: VaccinationEvent;
   id: number;
   administeredDate: Date | undefined;
+  /** What the search matches: the whole record, the CVX label and the date as shown and as ISO. */
+  searchText: string;
   cvx: string;
   lot: string;
   status: string;
@@ -47,6 +52,8 @@ interface VaccinationRow extends DataRow {
       [paginated]="false"
       [scrollable]="true"
       [clickable]="false"
+      [searchFields]="['searchText']"
+      searchPlaceholder="Search immunizations"
       emptyMessage="No immunizations recorded for this patient."
       loadingMessage="Loading immunizations…"
     >
@@ -122,17 +129,32 @@ export class VaccinationSummaryTableComponent {
     {field: 'issues', header: 'Issues'},
   ];
 
-  readonly rows = computed<VaccinationRow[]>(() =>
-    this.vaccinations().map((vaccination) => ({
-      vaccination,
-      id: vaccination.id ?? -1,
-      administeredDate: parseApiDate(vaccination.vaccine?.administeredDate),
-      cvx: vaccination.vaccine?.vaccineCvxCode ?? '',
-      lot: vaccination.vaccine?.lotNumber ?? '',
-      status: vaccination.vaccine?.completionStatus ?? '',
-      issues: vaccination.feedbacksCount ?? 0,
-    })),
-  );
+  private readonly locale = inject(LOCALE_ID);
+
+  /** CVX names, so a search for "influenza" finds code 140, as in the old UI. */
+  private readonly cvxCodes = inject(Store).selectSignal(selectCodeSet('VACCINATION_CVX_CODE'));
+
+  readonly rows = computed<VaccinationRow[]>(() => {
+    const cvxLabels = this.cvxCodes();
+    return this.vaccinations().map((vaccination) => {
+      const administeredDate = parseApiDate(vaccination.vaccine?.administeredDate);
+      return {
+        vaccination,
+        id: vaccination.id ?? -1,
+        administeredDate,
+        searchText: recordSearchText(
+          vaccination,
+          cvxLabels?.[vaccination.vaccine?.vaccineCvxCode ?? '']?.label,
+          administeredDate && formatDate(administeredDate, 'mediumDate', this.locale),
+          administeredDate && formatDate(administeredDate, 'yyyy-MM-dd', this.locale),
+        ),
+        cvx: vaccination.vaccine?.vaccineCvxCode ?? '',
+        lot: vaccination.vaccine?.lotNumber ?? '',
+        status: vaccination.vaccine?.completionStatus ?? '',
+        issues: vaccination.feedbacksCount ?? 0,
+      };
+    });
+  });
 
   canPopulate(): boolean {
     return this.canEdit() && this.vaccinations().length === 0;

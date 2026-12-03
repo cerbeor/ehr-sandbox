@@ -23,12 +23,15 @@ export interface EhrNavSection {
   title: string;
   scope: 'global' | 'tenant' | 'facility';
   items: EhrNavItem[];
+  /** 'top': pinned links without a title; 'bottom': pinned to the sidebar's bottom (see NavSection). */
+  placement?: 'top' | 'bottom';
 }
 
 export const NAV_SECTIONS: EhrNavSection[] = [
   {
     title: 'Overview',
     scope: 'global',
+    placement: 'top',
     items: [
       {
         label: 'Home',
@@ -39,7 +42,7 @@ export const NAV_SECTIONS: EhrNavSection[] = [
         tenantScopable: true,
       },
       {
-        label: 'Tenants',
+        label: 'All Tenants',
         icon: 'pi pi-building',
         path: ['/tenants'],
         tooltip: 'Select or create a tenant',
@@ -149,6 +152,7 @@ export const NAV_SECTIONS: EhrNavSection[] = [
   {
     title: 'Tutorials',
     scope: 'global',
+    placement: 'bottom',
     items: [
       {
         label: 'First steps',

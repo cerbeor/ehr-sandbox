@@ -31,6 +31,7 @@ export class EhrShellContext implements ShellContext {
       return true;
     }).map((section) => ({
       title: section.title,
+      placement: section.placement,
       items: section.items.map((item) => ({
         label: item.label,
         icon: item.icon,

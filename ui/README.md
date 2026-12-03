@@ -287,12 +287,16 @@ Context-free pages (Home, Tenants) are mounted three times in `app.routes.ts`
 — at the root, under `/t/:tenantId`, and under `/t/:tenantId/f/:facilityId`.
 The sidebar links them with the deepest prefix currently selected, so moving
 to Home from a dashboard gives `/t/1/f/5/home` and returning to the dashboard
-is still one click. Items marked `tenantScopable` in `sidebar/nav-items.ts`
+is still one click. Items marked `tenantScopable` in `shared/layout/nav-items.ts`
 opt into this.
 
 Sidebar sections are scoped (`global` / `tenant` / `facility`) and appear as
 the url provides the ids they need; not-yet-built destinations are marked
-`pending` and render a "soon" badge.
+`pending` and render a "soon" tag. The library's sidebar (PrimeNG PanelMenu)
+places them by `placement`: Overview (Home, All Tenants, IIS Settings) is
+pinned at the top as plain links, Tutorials is pinned at the bottom, and the
+rest are collapsible groups in between, whose open/closed state is kept in
+localStorage. Collapsed, the sidebar is a rail of icons.
 
 Selecting a patient on the dashboard likewise navigates to
 `…/dashboard/patients/:patientId`, so a dashboard view is shareable as a link.

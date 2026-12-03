@@ -1,21 +1,34 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
-import {ActivatedRoute, Router} from '@angular/router';
+import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
-import {BulkImportStatus, EhrGroup, EhrPatient} from '../../../core/models';
+import {EhrGroup, EhrPatient} from '../../../core/models';
 import {FhirResourceService} from '../../../core/services/fhir/fhir-resource.service';
 import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
-import {selectAllGroups} from '../../../core/store/group/group.selectors';
-import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
+import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
+import {selectRouteFacilityId, selectRouteGroupId, selectRouteTenantId} from '../../../core/store/router.selectors';
+import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
+import {BulkImporterComponent} from '../bulk-import/bulk-importer.component';
 import {GroupFormComponent} from '../group-form/group-form.component';
 import {GroupPickerComponent} from '../group-picker/group-picker.component';
+
+interface GroupRow extends DataRow {
+  group: EhrGroup;
+  id: number;
+  name: string;
+  iis: string;
+  type: string;
+  code: string;
+  members: number;
+  managingFacility: string;
+}
 
 interface MemberRow extends DataRow {
   patient: EhrPatient;
@@ -24,45 +37,154 @@ interface MemberRow extends DataRow {
   mrn: string;
 }
 
+function registryName(group: EhrGroup): string {
+  return (group.immunizationRegistry as {name?: string} | undefined)?.name ?? '';
+}
+
+function facilityName(group: EhrGroup): string {
+  const facility = group.facility as {nameDisplay?: string} | number | undefined;
+  return facility && typeof facility === 'object' ? (facility.nameDisplay ?? '') : '';
+}
+
+/**
+ * The facility's groups as one dashboard, as in the old UI: the groups table,
+ * and for the group picked in it (`groups/:groupId`), its members, actions,
+ * details and bulk import.
+ */
 @Component({
   selector: 'app-group-dashboard',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule, TooltipModule, DashboardPanelComponent, DataTableComponent, GroupFormComponent, GroupPickerComponent],
+  imports: [
+    ButtonModule,
+    DialogModule,
+    TagModule,
+    TooltipModule,
+    DashboardPanelComponent,
+    DataTableComponent,
+    BulkImporterComponent,
+    GroupFormComponent,
+    GroupPickerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <header class="page-header">
         <div class="page-title">
-          <h1>{{ group()?.name ?? 'Group' }}</h1>
-          @if (group()?.type; as type) { <p-tag [value]="type" severity="secondary" [rounded]="true" /> }
-        </div>
-        <div class="header-actions">
-          <p-button label="All groups" icon="pi pi-arrow-left" severity="secondary" [text]="true" (onClick)="back()" />
+          <h1>Groups</h1>
+          @if (group(); as g) {
+            <p-tag [value]="g.name ?? 'Group ' + g.id" severity="secondary" [rounded]="true" />
+          }
         </div>
       </header>
 
       <div class="grid">
-        <!-- Left: tools (expandable expansion from list, now full panel) -->
+        <app-dashboard-panel
+          class="panel panel--groups"
+          title="Groups"
+          icon="pi pi-sitemap"
+          [count]="rows().length"
+          [loading]="loading()"
+        >
+          <sui-data-table
+            [rows]="rows()"
+            [columns]="groupColumns"
+            [loading]="loading()"
+            [paginated]="false"
+            [searchFields]="['name', 'type', 'code', 'iis']"
+            searchPlaceholder="Search groups"
+            emptyMessage="No groups in this facility yet. Create one to get started."
+            loadingMessage="Loading groups…"
+            [activeId]="groupId()"
+            (rowSelect)="select($event)"
+          >
+            <ng-container toolbar>
+              <p-button
+                icon="pi pi-plus"
+                label="New group"
+                size="small"
+                pTooltip="Create a group in this facility"
+                tooltipPosition="bottom"
+                (onClick)="create()"
+              />
+            </ng-container>
+            <ng-template #cell let-row let-column="column">
+              @switch (column.field) {
+                @case ('members') {
+                  @if (row.members) {
+                    <p-tag [value]="row.members" severity="secondary" [rounded]="true" />
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                }
+                @default {
+                  {{ row[column.field] || '—' }}
+                }
+              }
+            </ng-template>
+          </sui-data-table>
+        </app-dashboard-panel>
+
+        <app-dashboard-panel
+          class="panel panel--members"
+          title="Group members"
+          icon="pi pi-users"
+          [count]="group() ? members().length : undefined"
+        >
+          @if (group()) {
+            <sui-data-table
+              [rows]="members()"
+              [columns]="memberColumns"
+              [loading]="false"
+              [paginated]="false"
+              [searchFields]="['name', 'mrn']"
+              searchPlaceholder="Search members"
+              emptyMessage="No members in this group."
+              [clickable]="false"
+            >
+              <ng-template #cell let-row let-column="column">
+                @switch (column.field) {
+                  @case ('remove') {
+                    <p-button
+                      icon="pi pi-times"
+                      size="small"
+                      severity="danger"
+                      [text]="true"
+                      pTooltip="Remove from the group"
+                      tooltipPosition="left"
+                      [ariaLabel]="'Remove ' + row.name + ' from the group'"
+                      (onClick)="removeMember(row)"
+                    />
+                  }
+                  @default {
+                    {{ row[column.field] || '—' }}
+                  }
+                }
+              </ng-template>
+            </sui-data-table>
+          } @else {
+            <p class="placeholder">{{ pickHint() }}</p>
+          }
+        </app-dashboard-panel>
+
         <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
           <div class="tools">
-            <p-button label="Edit group" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="editOpen.set(true)" />
-            <p-button label="FHIR resource" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" (onClick)="viewFhirResource()" />
-            <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="refreshGroup()" />
-            <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" (onClick)="addPatient()" />
-            <p-button label="View JSON" icon="pi pi-code" size="small" severity="secondary" [outlined]="true" (onClick)="viewJson()" />
+            <p-button label="Edit group" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="openEdit()" />
+            <p-button label="Add patient" icon="pi pi-user-plus" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="addPatient()" />
+            <p-button label="FHIR resource" icon="pi pi-share-alt" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="viewFhirResource()" />
+            <p-button label="IIS refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="refreshGroup()" />
+            <p-button label="View JSON" icon="pi pi-code" size="small" severity="secondary" [outlined]="true" [disabled]="!group()" (onClick)="viewJson()" />
           </div>
         </app-dashboard-panel>
 
-        <!-- Center: identity -->
         <app-dashboard-panel class="panel panel--identity" title="Group details" icon="pi pi-info-circle">
           @if (group(); as g) {
             <dl class="details">
-              <div class="detail"><dt>Name</dt><dd>{{ g.name ?? '—' }}</dd></div>
-              <div class="detail"><dt>Description</dt><dd>{{ g.description ?? '—' }}</dd></div>
-              <div class="detail"><dt>Type</dt><dd>{{ g.type ?? '—' }}</dd></div>
-              <div class="detail"><dt>Code</dt><dd>{{ g.code ?? '—' }}</dd></div>
-              <div class="detail"><dt>IIS</dt><dd>{{ iisName() }}</dd></div>
-              <div class="detail"><dt>Managing facility</dt><dd>{{ managingFacilityName() }}</dd></div>
+              <div class="detail"><dt>Name</dt><dd>{{ g.name || '—' }}</dd></div>
+              <div class="detail"><dt>Description</dt><dd>{{ g.description || '—' }}</dd></div>
+              <div class="detail"><dt>Type</dt><dd>{{ g.type || '—' }}</dd></div>
+              <div class="detail"><dt>Code</dt><dd>{{ g.code || '—' }}</dd></div>
+              <div class="detail"><dt>IIS</dt><dd>{{ iisName() || '—' }}</dd></div>
+              <div class="detail"><dt>Managing facility</dt><dd>{{ managingFacilityName() || '—' }}</dd></div>
               @if (g.ehrGroupCharacteristics?.length) {
                 <div class="detail detail--full">
                   <dt>Characteristics</dt>
@@ -87,63 +209,32 @@ interface MemberRow extends DataRow {
               }
             </dl>
           } @else {
-            <p class="placeholder">Loading group…</p>
+            <p class="placeholder">{{ pickHint() }}</p>
           }
         </app-dashboard-panel>
 
-        <!-- Members -->
-        <app-dashboard-panel class="panel panel--members" title="Members" icon="pi pi-users" [count]="members().length">
-          <sui-data-table
-            [rows]="members()"
-            [columns]="memberColumns"
-            [loading]="false"
-            [paginated]="false"
-            [searchFields]="['name', 'mrn']"
-            searchPlaceholder="Search members"
-            emptyMessage="No members in this group."
-            [clickable]="false"
-          >
-            <ng-template #cell let-row let-column="column">
-              @switch (column.field) {
-                @case ('remove') {
-                  <p-button icon="pi pi-times" size="small" severity="danger" [text]="true" (onClick)="removeMember(row)" />
-                }
-                @default { {{ row[column.field] || '—' }} }
-              }
-            </ng-template>
-          </sui-data-table>
-        </app-dashboard-panel>
-
-        <!-- Bulk import — placeholder card mirroring the old layout -->
         <app-dashboard-panel class="panel panel--bulk" title="Bulk import" icon="pi pi-database">
-          <div class="bulk-placeholder">
-            @if (importStatus(); as s) {
-              <div class="bulk-status">
-                <span>Status: {{ s.status ?? '—' }}</span>
-                <span>Attempts: {{ s.lastAttemptCount ?? '—' }}</span>
-                <span>Last: {{ s.lastAttemptTime ?? '—' }}</span>
-              </div>
-            } @else {
-              <p class="placeholder">Bulk import status and controls will appear here.</p>
-            }
-            <div class="bulk-actions">
-              <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" (onClick)="bulkKickoff()" />
-              <p-button label="Check importer status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="bulkStatus()" />
-              <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="bulkForceRefresh()" />
-              <p-button label="Load result" icon="pi pi-download" size="small" severity="secondary" [outlined]="true" (onClick)="bulkResult()" />
+          @if (group()) {
+            <div class="bulk">
+              <app-bulk-importer [groupId]="groupId()" />
             </div>
-          </div>
+          } @else {
+            <p class="placeholder">{{ pickHint() }}</p>
+          }
         </app-dashboard-panel>
       </div>
 
-      <p-dialog header="Edit group" [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog">
-        @if (editOpen()) {
-          <app-group-form [group]="group()" (saved)="onSaved()" (cancelled)="editOpen.set(false)" />
+      <p-dialog
+        [header]="editingGroup() ? 'Edit group' : 'New group'"
+        [visible]="formOpen()"
+        (visibleChange)="formOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+      >
+        @if (formOpen()) {
+          <app-group-form [group]="editingGroup()" (saved)="onSaved($event)" (cancelled)="formOpen.set(false)" />
         }
-      </p-dialog>
-
-      <p-dialog header="JSON" [visible]="jsonOpen()" (visibleChange)="jsonOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog" [style]="{width: 'min(900px, 96vw)'}">
-        <pre class="json-view">{{ jsonText() }}</pre>
       </p-dialog>
 
       <p-dialog
@@ -159,6 +250,18 @@ interface MemberRow extends DataRow {
           <app-group-picker [groupId]="groupId()" (added)="onPickerAdded()" (cancelled)="pickerOpen.set(false)" />
         }
       </p-dialog>
+
+      <p-dialog
+        [header]="jsonTitle()"
+        [visible]="jsonOpen()"
+        (visibleChange)="jsonOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+        [style]="{width: 'min(900px, 96vw)'}"
+      >
+        <pre class="json-view">{{ jsonText() }}</pre>
+      </p-dialog>
     </div>
   `,
   styleUrl: './group-dashboard.component.scss',
@@ -166,36 +269,57 @@ interface MemberRow extends DataRow {
 export class GroupDashboardComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly messageService = inject(MessageService);
   private readonly groupService = inject(GroupService);
   private readonly fhirResourceService = inject(FhirResourceService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
-  readonly editOpen = signal(false);
-  readonly jsonOpen = signal(false);
-  readonly jsonText = signal('');
-  readonly importStatus = signal<BulkImportStatus | null>(null);
-  readonly pickerOpen = signal(false);
-
-  readonly groupId = signal<number>(-1);
-  private readonly groups = this.store.selectSignal(selectAllGroups);
+  /** The group picked in the table, from the url (`groups/:groupId`); -1 when none. */
+  readonly groupId = this.store.selectSignal(selectRouteGroupId);
+  readonly groups = this.store.selectSignal(selectAllGroups);
+  readonly loading = this.store.selectSignal(selectGroupsLoading);
 
   readonly group = computed<EhrGroup | undefined>(() => {
     const id = this.groupId();
-    return this.groups().find((g) => g.id === id);
+    return id > 0 ? this.groups().find((g) => g.id === id) : undefined;
   });
-
+  /** What the group panels say when there is no group to show. */
+  readonly pickHint = computed(() =>
+    this.groupId() > 0 && this.loading()
+      ? 'Loading group…'
+      : this.groupId() > 0
+        ? 'This group is not in this facility.'
+        : 'Pick a group in the table.',
+  );
   readonly iisName = computed(() => {
-    const reg = this.group()?.immunizationRegistry as { name?: string } | undefined;
-    return reg?.name ?? '—';
+    const group = this.group();
+    return group ? registryName(group) : '';
+  });
+  readonly managingFacilityName = computed(() => {
+    const group = this.group();
+    return group ? facilityName(group) : '';
   });
 
-  readonly managingFacilityName = computed(() => {
-    const f = this.group()?.facility as { nameDisplay?: string } | number | undefined;
-    return f && typeof f === 'object' ? (f.nameDisplay ?? '—') : '—';
-  });
+  readonly groupColumns: DataColumn[] = [
+    {field: 'name', header: 'Name'},
+    {field: 'iis', header: 'IIS', noSort: true},
+    {field: 'members', header: 'Members', width: '7rem'},
+    {field: 'managingFacility', header: 'Managing facility', noSort: true},
+  ];
+
+  readonly rows = computed<GroupRow[]>(() =>
+    this.groups().map((group) => ({
+      group,
+      id: group.id ?? -1,
+      name: group.name ?? '',
+      iis: registryName(group),
+      type: group.type ?? '',
+      code: group.code ?? '',
+      members: group.patientList?.length ?? 0,
+      managingFacility: facilityName(group),
+    })),
+  );
 
   readonly memberColumns: DataColumn[] = [
     {field: 'mrn', header: 'MRN', mono: true, width: '10rem'},
@@ -203,18 +327,21 @@ export class GroupDashboardComponent {
     {field: 'remove', header: '', noSort: true, width: '4rem'},
   ];
 
-  readonly members = computed<MemberRow[]>(() => {
-    const list = this.group()?.patientList ?? [];
-    return list.map((p) => {
-      const name = p.names?.[0];
-      return {
-        patient: p,
-        id: p.id ?? -1,
-        name: [name?.nameFirst, name?.nameLast].filter(Boolean).join(' ') || '—',
-        mrn: p.identifiers?.[0]?.value ?? '',
-      };
-    });
-  });
+  readonly members = computed<MemberRow[]>(() =>
+    (this.group()?.patientList ?? []).map((patient) => ({
+      patient,
+      id: patient.id ?? -1,
+      name: patientDisplayName(patient) || '—',
+      mrn: patient.identifiers?.find((identifier) => identifier.type === 'MR')?.value ?? patient.identifiers?.[0]?.value ?? '',
+    })),
+  );
+
+  readonly formOpen = signal(false);
+  readonly editingGroup = signal<EhrGroup | undefined>(undefined);
+  readonly pickerOpen = signal(false);
+  readonly jsonOpen = signal(false);
+  readonly jsonTitle = signal('JSON');
+  readonly jsonText = signal('');
 
   constructor() {
     effect(() => {
@@ -224,45 +351,39 @@ export class GroupDashboardComponent {
         this.store.dispatch(GroupActions.loadGroups({tenantId, facilityId}));
       }
     });
+  }
 
-    // groupId comes from the child route param; ActivatedRoute is stable because the dashboard outlet stays mounted.
-    const paramId = Number(this.route.snapshot.paramMap.get('groupId'));
-    if (Number.isFinite(paramId) && paramId > 0) this.groupId.set(paramId);
-    else {
-      // Fallback: read from url segments (covers lazy-loaded child contexts).
-      const segments = this.router.url.split('/').filter(Boolean);
-      const idx = segments.indexOf('groups');
-      if (idx >= 0 && segments[idx + 1]) {
-        const parsed = Number(segments[idx + 1]);
-        if (Number.isFinite(parsed)) this.groupId.set(parsed);
-      }
+  /** Picks a group, or un-picks the one already picked. */
+  select(row: GroupRow): void {
+    void this.router.navigate(this.groupsPath(row.id === this.groupId() ? undefined : row.id));
+  }
+
+  create(): void {
+    this.editingGroup.set(undefined);
+    this.formOpen.set(true);
+  }
+
+  openEdit(): void {
+    const group = this.group();
+    if (!group) return;
+    this.editingGroup.set(group);
+    this.formOpen.set(true);
+  }
+
+  /** A created group (the API answers its id) becomes the picked one. */
+  onSaved(result: EhrGroup | number): void {
+    const created = !this.editingGroup();
+    this.formOpen.set(false);
+    this.editingGroup.set(undefined);
+    this.store.dispatch(GroupActions.refresh());
+    const id = typeof result === 'number' ? result : result?.id;
+    if (created && id && id > 0) {
+      void this.router.navigate(this.groupsPath(id));
     }
   }
 
-  viewFhirResource(): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.fhirResourceService.getGroupResource(tid, fid, gid).subscribe({
-      next: (resource) => { this.jsonText.set(resource); this.jsonOpen.set(true); },
-      error: (err) => this.messageService.add({severity: 'error', summary: 'FHIR resource failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
-  refreshGroup(): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.groupService.refreshGroup(tid, fid, gid).subscribe({
-      next: (updated) => { this.store.dispatch(GroupActions.loadGroupSuccess({group: updated})); this.messageService.add({severity: 'success', summary: 'Group refreshed', life: 2500}); },
-      error: (err) => this.messageService.add({severity: 'error', summary: 'Refresh failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
   addPatient(): void {
-    if (this.groupId() > 0) this.pickerOpen.set(true);
+    if (this.group()) this.pickerOpen.set(true);
   }
 
   onPickerAdded(): void {
@@ -270,62 +391,42 @@ export class GroupDashboardComponent {
     this.store.dispatch(GroupActions.refresh());
   }
 
+  viewFhirResource(): void {
+    const ids = this.ids();
+    if (!ids) return;
+    this.fhirResourceService.getGroupResource(ids.tenantId, ids.facilityId, ids.groupId).subscribe({
+      next: (resource) => this.showJson('FHIR resource', resource),
+      error: (err) => this.fail('FHIR resource failed', err),
+    });
+  }
+
   viewJson(): void {
-    const g = this.group();
-    if (!g) return;
-    this.jsonText.set(JSON.stringify(g, null, 2));
-    this.jsonOpen.set(true);
+    const group = this.group();
+    if (group) this.showJson('JSON', JSON.stringify(group, null, 2));
+  }
+
+  refreshGroup(): void {
+    const ids = this.ids();
+    if (!ids) return;
+    this.groupService.refreshGroup(ids.tenantId, ids.facilityId, ids.groupId).subscribe({
+      next: (updated) => {
+        this.store.dispatch(GroupActions.loadGroupSuccess({group: updated}));
+        this.messageService.add({severity: 'success', summary: 'Group refreshed', life: 2500});
+      },
+      error: (err) => this.fail('Refresh failed', err),
+    });
   }
 
   removeMember(row: MemberRow): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0 || !row.patient?.id) return;
-    this.groupService.removeMember(tid, fid, gid, row.patient.id).subscribe({
-      next: (updated) => { this.store.dispatch(GroupActions.loadGroupSuccess({group: updated})); this.messageService.add({severity: 'success', summary: 'Member removed', life: 2500}); },
-      error: (err) => this.messageService.add({severity: 'error', summary: 'Remove failed', detail: err?.message ?? String(err), life: 3500}),
+    const ids = this.ids();
+    if (!ids || !row.patient?.id) return;
+    this.groupService.removeMember(ids.tenantId, ids.facilityId, ids.groupId, row.patient.id).subscribe({
+      next: (updated) => {
+        this.store.dispatch(GroupActions.loadGroupSuccess({group: updated}));
+        this.messageService.add({severity: 'success', summary: 'Member removed', life: 2500});
+      },
+      error: (err) => this.fail('Remove failed', err),
     });
-  }
-
-  bulkKickoff(): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.groupService.groupBulkImportKickoff(tid, fid, gid).subscribe({
-      next: (status) => { this.importStatus.set(status); this.messageService.add({severity: 'success', summary: 'Import kicked off', life: 2500}); },
-      error: (err) => this.messageService.add({severity: 'error', summary: 'Kickoff failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
-  bulkStatus(): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.groupService.getGroupBulkImportStatus(tid, fid, gid).subscribe({
-      next: (status) => this.importStatus.set(status),
-      error: (err) => this.messageService.add({severity: 'error', summary: 'Status failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
-  bulkForceRefresh(): void {
-    const gid = this.groupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.groupService.groupBulkImportStatusForceRefresh(tid, fid, gid).subscribe({
-      next: (status) => this.importStatus.set(status),
-      error: (err) => this.messageService.add({severity: 'error', summary: 'Force refresh failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
-  bulkResult(): void {
-    const s = this.importStatus();
-    if (!s?.result) { this.messageService.add({severity: 'info', summary: 'No result available', life: 2500}); return; }
-    this.jsonText.set(s.result);
-    this.jsonOpen.set(true);
   }
 
   characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteristics']>[number]): string {
@@ -333,21 +434,27 @@ export class GroupDashboardComponent {
     return parts.join(' · ') + (c.exclude ? ' (exclude)' : '');
   }
 
-  back(): void {
-    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'groups']);
+  private groupsPath(groupId?: number): unknown[] {
+    const base = ['/t', this.tenantId(), 'f', this.facilityId(), 'groups'];
+    return groupId ? [...base, groupId] : base;
   }
 
-  onSaved(): void {
-    this.editOpen.set(false);
-    this.store.dispatch(GroupActions.refresh());
+  /** The route's ids, when a group of this facility is picked. */
+  private ids(): {tenantId: number; facilityId: number; groupId: number} | undefined {
+    const tenantId = this.tenantId();
+    const facilityId = this.facilityId();
+    const groupId = this.groupId();
+    return this.group() && tenantId > 0 && facilityId > 0 ? {tenantId, facilityId, groupId} : undefined;
   }
 
-  notImplemented(feature: string): void {
-    this.messageService.add({
-      severity: 'info',
-      summary: `${feature} is not available yet`,
-      detail: 'This action has not been migrated to the new UI yet.',
-      life: 3500
-    });
+  private showJson(title: string, text: string): void {
+    this.jsonTitle.set(title);
+    this.jsonText.set(text);
+    this.jsonOpen.set(true);
+  }
+
+  private fail(summary: string, err: unknown): void {
+    const detail = (err as {message?: string} | undefined)?.message ?? String(err);
+    this.messageService.add({severity: 'error', summary, detail, life: 3500});
   }
 }

@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject, input, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, input, signal} from '@angular/core';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
@@ -61,6 +61,15 @@ export class BulkImporterComponent {
   readonly importStatus = signal<BulkImportStatus | null>(null);
   readonly resultOpen = signal(false);
   readonly resultText = computed(() => this.importStatus()?.result ?? '');
+
+  constructor() {
+    // Another group: the status shown was the previous group's.
+    effect(() => {
+      this.groupId();
+      this.importStatus.set(null);
+      this.resultOpen.set(false);
+    });
+  }
 
   private ctx() {
     return {

@@ -28,6 +28,7 @@ export interface RouteContext {
   facilityId?: number;
   patientId?: number;
   vaccinationId?: number;
+  groupId?: number;
   url?: string;
 }
 
@@ -41,12 +42,14 @@ export function routerStateFactory(context: RouteContext = {}): RouterReducerSta
   if (context.facilityId !== undefined) params['facilityId'] = String(context.facilityId);
   if (context.patientId !== undefined) params['patientId'] = String(context.patientId);
   if (context.vaccinationId !== undefined) params['vaccinationId'] = String(context.vaccinationId);
+  if (context.groupId !== undefined) params['groupId'] = String(context.groupId);
 
   const derivedUrl =
     [
       context.tenantId !== undefined ? `/t/${context.tenantId}` : '',
       context.facilityId !== undefined ? `/f/${context.facilityId}` : '',
       context.patientId !== undefined ? `/patients/${context.patientId}` : '',
+      context.groupId !== undefined ? `/groups/${context.groupId}` : '',
     ].join('') || '/';
   const url = context.url ?? derivedUrl;
 

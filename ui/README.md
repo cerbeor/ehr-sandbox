@@ -353,6 +353,14 @@ bundle sends all the facility's patients and immunizations as a
 `$transaction` Bundle. Both open `shared/fhir-send/facility-fhir-send-dialog`.
 After a send, the page reloads the facility's issues.
 
+The groups page (`features/group/group-dashboard`) is one dashboard, like the
+old UI's: the facility's groups table (New group in its toolbar) beside the
+picked group's members, then that group's actions, details and bulk import.
+The picked group is in the url (`groups/:groupId`, read with
+`selectRouteGroupId`), so the page stays mounted while the pick changes and a
+link to a group opens the dashboard with it picked. Clicking the picked row
+again un-picks it. A group created from New group becomes the picked one.
+
 ## Status
 
 Models, services, stores, routing, theming and auth are in place, along with

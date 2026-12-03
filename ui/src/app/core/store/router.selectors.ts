@@ -24,6 +24,7 @@ export const selectRouteTenantId = numericParam('tenantId');
 export const selectRouteFacilityId = numericParam('facilityId');
 export const selectRoutePatientId = numericParam('patientId');
 export const selectRouteVaccinationId = numericParam('vaccinationId');
+export const selectRouteGroupId = numericParam('groupId');
 
 export const selectHasTenantContext = createSelector(selectRouteTenantId, (id) => id > 0);
 export const selectHasFacilityContext = createSelector(

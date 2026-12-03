@@ -1,4 +1,4 @@
-import {facilitySwitchCommands, tenantSwitchCommands} from './context-url';
+import {facilitySwitchCommands, patientSwitchCommands, tenantSwitchCommands} from './context-url';
 
 describe('context-url', () => {
   describe('tenantSwitchCommands', () => {
@@ -70,6 +70,25 @@ describe('context-url', () => {
     for (const [url, expected] of cases) {
       it(`goes from ${url} to ${expected.join('/')}`, () => {
         expect(facilitySwitchCommands(url, 1, 5)).toEqual(expected);
+      });
+    }
+  });
+
+  describe('patientSwitchCommands', () => {
+    const cases: [string, unknown[]][] = [
+      // The patient page is kept, minus what belongs to the old patient.
+      ['/t/1/f/2/patients/9', ['/t', 1, 'f', 2, 'patients', 12]],
+      ['/t/1/f/2/patients/9/vaccinations/3', ['/t', 1, 'f', 2, 'patients', 12]],
+      ['/t/1/f/2/dashboard/patients/9', ['/t', 1, 'f', 2, 'dashboard', 'patients', 12]],
+      ['/t/1/f/2/dashboard/patients/9?tab=history', ['/t', 1, 'f', 2, 'dashboard', 'patients', 12]],
+      // Without a patient in the url, the patient's own page opens.
+      ['/t/1/f/2/dashboard', ['/t', 1, 'f', 2, 'patients', 12]],
+      ['/home', ['/t', 1, 'f', 2, 'patients', 12]],
+    ];
+
+    for (const [url, expected] of cases) {
+      it(`goes from ${url} to ${expected.join('/')}`, () => {
+        expect(patientSwitchCommands(url, 1, 2, 12)).toEqual(expected);
       });
     }
   });

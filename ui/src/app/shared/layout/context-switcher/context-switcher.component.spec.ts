@@ -3,8 +3,11 @@ import {TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {Router} from '@angular/router';
 import {Select} from 'primeng/select';
-import {aFacility, aTenant, ComponentHarness, recordDispatches, renderComponent, RouteContext, setSelector} from '../../../../testing';
+import {aFacility, aPatient, aTenant, ComponentHarness, recordDispatches, renderComponent, RouteContext, setSelector} from '../../../../testing';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
+import {PatientActions} from '../../../core/store/patient/patient.actions';
+import {selectAllPatients, selectCurrentPatient} from '../../../core/store/patient/patient.selectors';
+import {selectRouteFacilityId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 import {LastFacilityService} from '../../../core/services/last-facility.service';
@@ -36,13 +39,13 @@ function selects(h: Harness): DebugElement[] {
   return h.fixture.debugElement.queryAll(By.directive(Select));
 }
 
-function selectFor(h: Harness, label: 'Tenant' | 'Facility'): DebugElement {
+function selectFor(h: Harness, label: 'Tenant' | 'Facility' | 'Patient'): DebugElement {
   const found = selects(h).find((de) => (de.componentInstance as Select).ariaLabel === label);
   if (!found) throw new Error(`no ${label} select`);
   return found;
 }
 
-function optionsOf(h: Harness, label: 'Tenant' | 'Facility'): {label: string; value: number; depth: number}[] {
+function optionsOf(h: Harness, label: 'Tenant' | 'Facility' | 'Patient'): {label: string; value: number; depth: number}[] {
   return (selectFor(h, label).componentInstance as Select).options as never;
 }
 
@@ -216,5 +219,71 @@ describe('ContextSwitcherComponent', () => {
     expect(dispatches.actions).toEqual([FacilityActions.refresh()]);
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 15, 'patients']);
     expect(h.fixture.debugElement.query(By.directive(FacilityFormComponent))).toBeNull();
+  });
+
+  describe('patient level', () => {
+    const ADA = aPatient({id: 9, names: [{nameFirst: 'Ada', nameLast: 'Lovelace'}]});
+    const ALAN = aPatient({id: 12, names: [{nameFirst: 'Alan', nameLast: 'Turing'}]});
+
+    async function renderPatient(route: RouteContext, patients = [ADA, ALAN], current: typeof ADA | null = ADA) {
+      const h = await render(route);
+      setSelector(h.store, selectAllPatients, patients);
+      setSelector(h.store, selectCurrentPatient, current ?? undefined);
+      h.detectChanges();
+      return h;
+    }
+
+    it('is absent without a patient in the url', async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2});
+
+      expect(selects(h).length).toBe(2);
+      expect(h.query('.scope-patient')).toBeNull();
+    });
+
+    it("shows the current patient and links to the patient's page", async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2, patientId: 9});
+
+      expect(h.text('.scope-patient .context-value')).toBe('Ada Lovelace');
+      expect(openHref(h, 'Open the patient')).toBe('/t/1/f/2/patients/9');
+      expect(optionsOf(h, 'Patient').map((o) => o.label)).toEqual(['Ada Lovelace', 'Alan Turing']);
+    });
+
+    it('offers the current patient before the list is loaded, by id until it is', async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2, patientId: 9}, [], null);
+
+      expect(optionsOf(h, 'Patient')).toEqual([{label: 'Patient 9', value: 9, depth: 0}]);
+    });
+
+    it("loads the facility's patients when the list is first opened", async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2, patientId: 9});
+      const dispatches = recordDispatches(h.store);
+
+      selectFor(h, 'Patient').triggerEventHandler('onShow', {});
+      selectFor(h, 'Patient').triggerEventHandler('onShow', {});
+
+      expect(dispatches.actions).toEqual([PatientActions.loadPatients({tenantId: 1, facilityId: 2})]);
+
+      // Another facility clears the patients: its list loads again.
+      setSelector(h.store, selectRouteFacilityId, 4);
+      h.detectChanges();
+      selectFor(h, 'Patient').triggerEventHandler('onShow', {});
+
+      expect(dispatches.actions).toEqual([
+        PatientActions.loadPatients({tenantId: 1, facilityId: 2}),
+        PatientActions.loadPatients({tenantId: 1, facilityId: 4}),
+      ]);
+    });
+
+    it('switching patient keeps the page', async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2, patientId: 9, url: '/t/1/f/2/dashboard/patients/9'});
+      const navigate = navigateSpy(h);
+
+      selectFor(h, 'Patient').triggerEventHandler('ngModelChange', 9);
+      selectFor(h, 'Patient').triggerEventHandler('ngModelChange', null);
+      expect(navigate).not.toHaveBeenCalled();
+
+      selectFor(h, 'Patient').triggerEventHandler('ngModelChange', 12);
+      expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'dashboard', 'patients', 12]);
+    });
   });
 });

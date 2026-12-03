@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router, RouterLink} from '@angular/router';
 import {Store} from '@ngrx/store';
@@ -8,14 +8,17 @@ import {Select, SelectModule} from 'primeng/select';
 import {TooltipModule} from 'primeng/tooltip';
 import {Facility, Tenant} from '../../../core/models/rest.model';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
-import {selectRouteFacilityId, selectRouteTenantId, selectUrl} from '../../../core/store/router.selectors';
+import {PatientActions} from '../../../core/store/patient/patient.actions';
+import {selectAllPatients, selectCurrentPatient, selectPatientsLoading} from '../../../core/store/patient/patient.selectors';
+import {selectRouteFacilityId, selectRoutePatientId, selectRouteTenantId, selectUrl} from '../../../core/store/router.selectors';
+import {patientDisplayName} from '../../pipes/patient-name.pipe';
 import {LastFacilityService} from '../../../core/services/last-facility.service';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {FacilityFormComponent} from '../../../features/facility/facility-form/facility-form.component';
 import {TenantFormComponent} from '../../../features/tenant/tenant-form/tenant-form.component';
-import {facilitySwitchCommands, tenantSwitchCommands} from './context-url';
+import {facilitySwitchCommands, patientSwitchCommands, tenantSwitchCommands} from './context-url';
 
 interface ContextOption {
   label: string;
@@ -53,7 +56,8 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
 /**
  * The top bar's context: a tenant dropdown and a facility dropdown, each
  * ending with a "New …" entry (as the old UI's menus did) and sitting next to
- * a button opening the current one's page. Picking an entry only navigates
+ * a button opening the current one's page; on a patient's page, a third
+ * level shows that patient, with a dropdown of the facility's patients. Picking an entry only navigates
  * (see context-url.ts): the url stays the source of truth for the context.
  */
 @Component({
@@ -167,6 +171,45 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
             ><i class="pi pi-arrow-right" pButtonIcon></i></a>
           }
         </div>
+
+        @if (facilityId() > 0 && patientId() > 0) {
+          <i class="pi pi-angle-right context-sep" aria-hidden="true"></i>
+          <div class="context scope-patient">
+            <!-- The facility's patients load when the list is first opened. -->
+            <p-select
+              class="context-select"
+              [options]="patientOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="patientId()"
+              (ngModelChange)="selectPatient($event)"
+              (onShow)="loadPatientList()"
+              [loading]="patientsLoading()"
+              [filter]="patientOptions().length > 8"
+              filterBy="label"
+              appendTo="body"
+              size="small"
+              ariaLabel="Patient"
+              emptyMessage="No patient in this facility"
+            >
+              <ng-template #selectedItem let-option>
+                @if (option) {
+                  <span class="context-value"><i class="pi pi-user"></i>{{ option.label }}</span>
+                }
+              </ng-template>
+            </p-select>
+            <a
+              pButton
+              class="context-open"
+              [routerLink]="['/t', tenantId(), 'f', facilityId(), 'patients', patientId()]"
+              [text]="true"
+              size="small"
+              pTooltip="Open the patient"
+              tooltipPosition="bottom"
+              aria-label="Open the patient"
+            ><i class="pi pi-arrow-right" pButtonIcon></i></a>
+          </div>
+        }
       }
     </nav>
 
@@ -283,6 +326,15 @@ export class ContextSwitcherComponent {
   private readonly url = this.store.selectSignal(selectUrl);
   private readonly tenants = this.store.selectSignal(selectAllTenants);
   private readonly facilities = this.store.selectSignal(selectAllFacilities);
+  protected readonly patientId = this.store.selectSignal(selectRoutePatientId);
+  private readonly currentPatient = this.store.selectSignal(selectCurrentPatient);
+  private readonly patients = this.store.selectSignal(selectAllPatients);
+  protected readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
+  /**
+   * The facility (tenant/facility ids) whose patient list was last requested.
+   * Reset on every facility change, since leaving a facility clears the patients.
+   */
+  private patientListFor = '';
 
   protected readonly tenantOptions = computed<ContextOption[]>(() =>
     this.tenants().map((t) => ({label: t.nameDisplay || `Tenant ${t.id}`, value: t.id, depth: 0})),
@@ -299,12 +351,28 @@ export class ContextSwitcherComponent {
     );
   });
 
+  /** The facility's patients; the current one is always offered, even before the list loads. */
+  protected readonly patientOptions = computed<ContextOption[]>(() => {
+    const options = this.patients()
+      .filter((p) => p.id !== undefined)
+      .map((p) => ({label: patientDisplayName(p) || `Patient ${p.id}`, value: p.id!, depth: 0}));
+    const patientId = this.patientId();
+    if (patientId > 0 && !options.some((o) => o.value === patientId)) {
+      options.unshift({label: patientDisplayName(this.currentPatient()) || `Patient ${patientId}`, value: patientId, depth: 0});
+    }
+    return options;
+  });
+
   protected readonly tenantFormOpen = signal(false);
   protected readonly facilityFormOpen = signal(false);
 
   constructor() {
     // The tenant guard only loads the current tenant; the dropdown lists them all.
     this.store.dispatch(TenantActions.loadTenants());
+    effect(() => {
+      this.facilityId();
+      this.patientListFor = '';
+    });
   }
 
   protected selectTenant(tenantId: number | null): void {
@@ -340,6 +408,18 @@ export class ContextSwitcherComponent {
     if (facility.id) {
       void this.router.navigate(facilitySwitchCommands(this.url() ?? '/', this.tenantId(), facility.id));
     }
+  }
+
+  protected loadPatientList(): void {
+    const key = `${this.tenantId()}/${this.facilityId()}`;
+    if (key === this.patientListFor) return;
+    this.patientListFor = key;
+    this.store.dispatch(PatientActions.loadPatients({tenantId: this.tenantId(), facilityId: this.facilityId()}));
+  }
+
+  protected selectPatient(patientId: number | null): void {
+    if (patientId == null || patientId === this.patientId()) return;
+    void this.router.navigate(patientSwitchCommands(this.url() ?? '/', this.tenantId(), this.facilityId(), patientId));
   }
 
   protected selectFacility(facilityId: number | null): void {

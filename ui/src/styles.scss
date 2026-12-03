@@ -77,6 +77,14 @@
     --scope-border: var(--ehr-facility-border);
   }
 
+  /* The patient level has no colour of its own: it takes the theme's primary. */
+  .scope-patient {
+    --scope-color: var(--p-primary-color);
+    --scope-ink: var(--p-text-color);
+    --scope-soft: color-mix(in srgb, var(--p-primary-color) 12%, transparent);
+    --scope-border: color-mix(in srgb, var(--p-primary-color) 35%, transparent);
+  }
+
   /** Level icon next to a page title; inside a .scope-* element. */
   .scope-badge {
     display: inline-flex;

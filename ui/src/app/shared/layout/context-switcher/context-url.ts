@@ -49,6 +49,19 @@ export function tenantSwitchCommands(url: string, tenantId: number, lastFacility
 }
 
 /**
+ * Router commands for switching to `patientId` of the current facility. The
+ * patient page is kept, minus what belongs to the old patient:
+ * /t/1/f/2/dashboard/patients/9 gives …/dashboard/patients/12, and
+ * /t/1/f/2/patients/9/vaccinations/3 gives …/patients/12.
+ */
+export function patientSwitchCommands(url: string, tenantId: number, facilityId: number, patientId: number): unknown[] {
+  const {tail, inFacility} = parse(url);
+  const at = tail.findIndex((segment, i) => segment === 'patients' && /^\d+$/.test(tail[i + 1] ?? ''));
+  const base = inFacility && at >= 0 ? tail.slice(0, at + 1) : ['patients'];
+  return ['/t', tenantId, 'f', facilityId, ...base, patientId];
+}
+
+/**
  * Router commands for switching to `facilityId` of `tenantId`. A facility page
  * is kept; from anywhere else the new facility's dashboard opens.
  */

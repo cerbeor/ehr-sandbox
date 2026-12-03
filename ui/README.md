@@ -283,7 +283,13 @@ and a facility page switched to another tenant goes to that tenant's last
 used facility (same page), else to its facility list. `LastFacilityService`
 keeps one facility per tenant in localStorage: `ContextEffects` records a
 facility once it loads and forgets it when it fails to load. The tenants page
-also opens the last used facility. EHR's `ShellContext.breadcrumbs` is empty, so the shared
+also opens the last used facility.
+
+On a patient's page (`…/patients/:patientId`, also under `dashboard/`), a
+third level shows that patient (`.scope-patient`, the theme's primary colour)
+with a button to the patient's page. Its dropdown lists the facility's
+patients, loaded the first time it opens (again after a facility change);
+picking one keeps the page, cut at the patient (`patientSwitchCommands`). EHR's `ShellContext.breadcrumbs` is empty, so the shared
 shell's breadcrumb stays hidden.
 
 Context-free pages (Home, Tenants) are mounted three times in `app.routes.ts`

@@ -2,7 +2,9 @@ import {ChangeDetectionStrategy, Component, computed, input, linkedSignal} from 
 import {ButtonModule} from 'primeng/button';
 
 /** The level of the data hierarchy a page is about; each has its own colour. */
-export type ScopeLevel = 'tenant' | 'facility';
+export type ScopeLevel = 'tenant' | 'facility' | 'group';
+
+const LEVEL_LABELS: Record<ScopeLevel, string> = {tenant: 'Tenant level', facility: 'Facility level', group: 'Group'};
 
 export interface ScopeFact {
   label: string;
@@ -159,7 +161,7 @@ export class ScopeIntroComponent {
   /** Remembers the folded state; unset means it always starts open. */
   readonly storageKey = input<string | undefined>(undefined);
 
-  readonly levelLabel = computed(() => (this.level() === 'tenant' ? 'Tenant level' : 'Facility level'));
+  readonly levelLabel = computed(() => LEVEL_LABELS[this.level()]);
   readonly open = linkedSignal(() => readFolded(this.storageKey()) !== true);
 
   setOpen(open: boolean): void {

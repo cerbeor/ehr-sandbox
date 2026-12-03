@@ -106,7 +106,9 @@ describe('DashboardComponent', () => {
 
     expect(h.component.messagingOpen()).toBeTrue();
     expect(h.component.messagingContext().patientId).toBe(1);
-    expect(h.component.messagingKind().label).toBe('QBP');
+    // The patient's dialog: QBP and VXU (all immunizations) tabs.
+    expect(h.component.messagingVaccinationId()).toBeUndefined();
+    expect(h.component.messagingTitle()).toBe('Send HL7v2 — QBP or VXU');
   });
 
   it('opens the HL7 messaging dialog for a vaccination VXU', async () => {
@@ -118,7 +120,7 @@ describe('DashboardComponent', () => {
 
     expect(h.component.messagingOpen()).toBeTrue();
     expect(h.component.messagingVaccinationId()).toBe(11);
-    expect(h.component.messagingKind().label).toBe('VXU');
+    expect(h.component.messagingTitle()).toBe('Send VXU — vaccination update');
   });
 
   it('still reports unmigrated dialogs instead of failing silently', async () => {

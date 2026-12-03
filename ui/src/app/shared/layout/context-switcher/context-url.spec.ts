@@ -107,5 +107,10 @@ describe('context-url', () => {
     it("opens the facility's groups dashboard with the group picked", () => {
       expect(groupSwitchCommands(1, 2, 5)).toEqual(['/t', 1, 'f', 2, 'groups', 5]);
     });
+
+    it("stays on a group's own page", () => {
+      expect(groupSwitchCommands(1, 2, 5, '/t/1/f/2/groups/4/details')).toEqual(['/t', 1, 'f', 2, 'groups', 5, 'details']);
+      expect(groupSwitchCommands(1, 2, 5, '/t/1/f/2/groups/4')).toEqual(['/t', 1, 'f', 2, 'groups', 5]);
+    });
   });
 });

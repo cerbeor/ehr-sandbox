@@ -366,7 +366,7 @@ describe('ContextSwitcherComponent', () => {
     it('shows the picked group and links to it', async () => {
       const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5});
       expect(h.text('.scope-group .context-value')).toBe('Flu cohort');
-      expect(openHref(h, 'Open the group')).toBe('/t/1/f/2/groups/5');
+      expect(openHref(h, 'Open the group')).toBe('/t/1/f/2/groups/5/details');
     });
 
     it('offers the picked group by id before the list is loaded', async () => {

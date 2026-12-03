@@ -1,12 +1,15 @@
 import {Router} from '@angular/router';
 import {
+  aGroup,
   aPatient,
   aVaccinationEvent,
   ComponentHarness,
   recordDispatches,
   renderComponent,
   resetFixtureIds,
+  setSelector,
 } from '../../../../testing';
+import {selectAllGroups} from '../../../core/store/group/group.selectors';
 import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {initialState as feedbackInitial} from '../../../core/store/feedback/feedback.reducer';
 import {adapter as patientAdapter, initialState as patientInitial,} from '../../../core/store/patient/patient.reducer';
@@ -15,6 +18,8 @@ import {
   initialState as vaccinationInitial,
 } from '../../../core/store/vaccination/vaccination.reducer';
 import {PatientDashboardComponent} from './patient-dashboard.component';
+import {By} from '@angular/platform-browser';
+import {PatientHl7Component} from '../../../shared/messaging/patient-hl7.component';
 
 const ROUTE = {tenantId: 1, facilityId: 5, patientId: 7};
 
@@ -74,6 +79,18 @@ describe('PatientDashboardComponent', () => {
     expect(groups).toEqual(['Cohort A', 'Study B']);
   });
 
+  it("links each group found in the facility to the group's page", async () => {
+    const h = await render();
+    setSelector(h.store, selectAllGroups, [aGroup({id: 4, name: 'Study B'})]);
+    h.detectChanges();
+
+    const link = h.query<HTMLAnchorElement>('.groups a.scope-chip');
+    expect(link?.textContent?.trim()).toBe('Study B');
+    expect(link?.getAttribute('href')).toBe('/t/1/f/5/groups/4/details');
+    // Not found in this facility: a plain tag.
+    expect(h.queryAll<HTMLElement>('.groups p-tag').map((t) => t.textContent?.trim())).toEqual(['Cohort A']);
+  });
+
   it('says so when the patient is in no group', async () => {
     resetFixtureIds();
     const h = await renderComponent(PatientDashboardComponent, {
@@ -114,7 +131,9 @@ describe('PatientDashboardComponent', () => {
     h.detectChanges();
 
     expect(h.component.messagingOpen()).toBeTrue();
-    expect(h.component.messagingKind().label).toBe('QBP');
+    // The patient's dialog: QBP and VXU (all immunizations) tabs.
+    expect(h.component.messagingVaccinationId()).toBeUndefined();
+    expect(h.component.messagingTitle()).toBe('Send HL7v2 — QBP or VXU');
     expect(h.component.messagingContext().patientId).toBe(7);
   });
 
@@ -127,7 +146,18 @@ describe('PatientDashboardComponent', () => {
 
     expect(h.component.messagingOpen()).toBeTrue();
     expect(h.component.messagingVaccinationId()).toBe(99);
-    expect(h.component.messagingKind().label).toBe('VXU');
+    expect(h.component.messagingTitle()).toBe('Send VXU — vaccination update');
+  });
+
+  it("reloads the patient's feedback after an HL7v2 send", async () => {
+    const h = await render();
+    h.component.onTool('hl7');
+    h.detectChanges();
+    const dispatches = recordDispatches(h.store);
+
+    h.fixture.debugElement.query(By.directive(PatientHl7Component)).triggerEventHandler('sent');
+
+    expect(dispatches.actions).toEqual([FeedbackActions.loadPatientFeedback({tenantId: 1, facilityId: 5, patientId: 7})]);
   });
 
   it('opens the FHIR send dialog for the patient, its IPS bundle, or a vaccination', async () => {

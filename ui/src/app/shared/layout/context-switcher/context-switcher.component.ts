@@ -287,7 +287,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
               <a
                 pButton
                 class="context-open"
-                [routerLink]="['/t', tenantId(), 'f', facilityId(), 'groups', groupId()]"
+                [routerLink]="['/t', tenantId(), 'f', facilityId(), 'groups', groupId(), 'details']"
                 [text]="true"
                 size="small"
                 pTooltip="Open the group"
@@ -620,7 +620,7 @@ export class ContextSwitcherComponent {
 
   protected selectGroup(groupId: number | null): void {
     if (groupId == null || groupId === this.groupId()) return;
-    void this.router.navigate(groupSwitchCommands(this.tenantId(), this.facilityId(), groupId));
+    void this.router.navigate(groupSwitchCommands(this.tenantId(), this.facilityId(), groupId, this.url() ?? ''));
   }
 
   protected selectFacility(facilityId: number | null): void {

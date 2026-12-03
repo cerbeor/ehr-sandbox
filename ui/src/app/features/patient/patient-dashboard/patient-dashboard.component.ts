@@ -1,5 +1,5 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
@@ -7,10 +7,8 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {VaccinationEvent} from '../../../core/models';
-import {Hl7Service} from '../../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../../core/services/fhir/messaging.service';
-import {qbpKind, vxuKind} from '../../../shared/messaging/hl7-kinds';
-import {MessageComposerComponent} from '../../../shared/messaging/message-composer.component';
+import {PatientHl7Component, patientHl7Title} from '../../../shared/messaging/patient-hl7.component';
 import {
   FhirSendDialogComponent,
   FhirSendMode,
@@ -23,6 +21,8 @@ import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectCurrentPatient, selectPatientHistory,} from '../../../core/store/patient/patient.selectors';
 import {selectRouteFacilityId, selectRoutePatientId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {VaccinationActions} from '../../../core/store/vaccination/vaccination.actions';
+import {GroupActions} from '../../../core/store/group/group.actions';
+import {selectAllGroups} from '../../../core/store/group/group.selectors';
 import {selectAllVaccinations, selectVaccinationsLoading,} from '../../../core/store/vaccination/vaccination.selectors';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 import {
@@ -51,11 +51,12 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
     DashboardPanelComponent,
     FeedbackTableComponent,
     HistoryTableComponent,
-    MessageComposerComponent,
+    PatientHl7Component,
     RecordToolsComponent,
     VaccinationSummaryTableComponent,
     PatientFormComponent,
     VaccinationFormComponent,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -87,8 +88,17 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
         <app-dashboard-panel class="panel panel--groups" title="Groups" icon="pi pi-clone">
           @if (groupNames().length) {
             <div class="groups">
-              @for (group of groupNames(); track group) {
-                <p-tag [value]="group" severity="info" [rounded]="true" />
+              <!-- As in the old UI, a group opens its page; one not found in this facility stays a plain tag. -->
+              @for (group of patientGroups(); track group.name) {
+                @if (group.id > 0) {
+                  <a
+                    class="scope-chip scope-group"
+                    [routerLink]="['/t', tenantId(), 'f', facilityId(), 'groups', group.id, 'details']"
+                    [attr.aria-label]="'Open the group ' + group.name"
+                  ><i class="pi pi-users" aria-hidden="true"></i>{{ group.name }}</a>
+                } @else {
+                  <p-tag [value]="group.name" severity="info" [rounded]="true" />
+                }
               }
             </div>
           } @else {
@@ -173,10 +183,11 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
         styleClass="messaging-dialog"
       >
         @if (messagingOpen()) {
-          <app-message-composer
+          <app-patient-hl7
             [context]="messagingContext()"
-            [kind]="messagingKind()"
             [vaccinationId]="messagingVaccinationId()"
+            [vaccinationCount]="vaccinations().length"
+            (sent)="onFhirSent()"
           />
         }
       </p-dialog>
@@ -231,7 +242,6 @@ export class PatientDashboardComponent {
   readonly feedbackLoading = this.store.selectSignal(selectFeedbackLoading);
   readonly history = this.store.selectSignal(selectPatientHistory);
 
-  private readonly hl7 = inject(Hl7Service);
 
   readonly editOpen = signal(false);
   readonly vaccinationFormOpen = signal(false);
@@ -243,10 +253,7 @@ export class PatientDashboardComponent {
   readonly fhirTitle = computed(() => fhirSendTitle(this.fhirTarget()));
   readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
   readonly messagingVaccinationId = signal<number | undefined>(undefined);
-  readonly messagingKind = signal(qbpKind(this.hl7));
-  readonly messagingTitle = computed(() =>
-    this.messagingKind().label === 'QBP' ? 'Send QBP — query by parameter' : 'Send VXU — vaccination update',
-  );
+  readonly messagingTitle = computed(() => patientHl7Title(this.messagingVaccinationId()));
 
   readonly patientTools = PATIENT_TOOLS.filter((tool) => tool.action !== 'open');
 
@@ -256,6 +263,11 @@ export class PatientDashboardComponent {
   });
 
   readonly groupNames = computed(() => (this.patient()?.groupNames ?? []).map(String));
+  private readonly facilityGroups = this.store.selectSignal(selectAllGroups);
+  /** The patient's groups by name (all the API gives), matched to the facility's groups for their ids. */
+  readonly patientGroups = computed(() =>
+    this.groupNames().map((name) => ({name, id: this.facilityGroups().find((g) => g.name === name)?.id ?? -1})),
+  );
   readonly issueCount = computed(() => this.feedbacks().length);
 
   constructor() {
@@ -272,6 +284,7 @@ export class PatientDashboardComponent {
         this.store.dispatch(
           FeedbackActions.loadPatientFeedback({tenantId, facilityId, patientId}),
         );
+        this.store.dispatch(GroupActions.loadGroups({tenantId, facilityId}));
       }
     });
   }
@@ -289,7 +302,6 @@ export class PatientDashboardComponent {
       this.openMessaging(
         {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.patientId()},
         undefined,
-        'qbp',
       );
       return;
     }
@@ -310,7 +322,6 @@ export class PatientDashboardComponent {
       this.openMessaging(
         {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.patientId()},
         vaccination.id,
-        'vxu',
       );
       return;
     }
@@ -342,10 +353,9 @@ export class PatientDashboardComponent {
     );
   }
 
-  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {
+  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined): void {
     this.messagingContext.set(ctx);
     this.messagingVaccinationId.set(vaccinationId);
-    this.messagingKind.set(kind === 'vxu' ? vxuKind(this.hl7) : qbpKind(this.hl7));
     this.messagingOpen.set(true);
   }
 

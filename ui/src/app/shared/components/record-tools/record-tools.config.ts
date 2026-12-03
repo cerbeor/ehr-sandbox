@@ -29,7 +29,7 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
     compact: true,
   },
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit patient', compact: true},
-  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 QBP message'},
+  {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send an HL7v2 QBP, or a VXU with all immunizations'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'Send FHIR resources'},
   {action: 'ips', label: 'IPS', icon: 'pi pi-file-export', tooltip: 'Send FHIR IPS bundle'},
   {
@@ -76,9 +76,10 @@ export const RECORD_TOOL_NAMES: Record<RecordToolAction, string> = {
 };
 
 /** Row tools of the groups table, for the picked group. */
-export type GroupToolAction = 'edit' | 'addPatient' | 'fhir' | 'refresh' | 'json';
+export type GroupToolAction = 'open' | 'edit' | 'addPatient' | 'fhir' | 'refresh' | 'json';
 
 export const GROUP_TOOLS: RecordTool<GroupToolAction>[] = [
+  {action: 'open', label: 'Open', icon: 'pi pi-external-link', tooltip: 'Open the group page', compact: true},
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit group', compact: true},
   {action: 'addPatient', label: 'Add patient', icon: 'pi pi-user-plus', tooltip: 'Add a patient of this facility to the group'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'View the group as a FHIR resource'},

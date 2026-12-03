@@ -77,7 +77,17 @@ export function isGroupsPage(url: string): boolean {
   return inFacility && tail[0] === 'groups';
 }
 
-/** Router commands for picking `groupId` of the current facility: its groups dashboard with it picked. */
-export function groupSwitchCommands(tenantId: number, facilityId: number, groupId: number): unknown[] {
-  return ['/t', tenantId, 'f', facilityId, 'groups', groupId];
+/**
+ * Router commands for picking `groupId` of the current facility: its groups
+ * dashboard with it picked, or its own page when `url` is a group's page.
+ */
+export function groupSwitchCommands(tenantId: number, facilityId: number, groupId: number, url = ''): unknown[] {
+  const commands = ['/t', tenantId, 'f', facilityId, 'groups', groupId];
+  return isGroupDetailsPage(url) ? [...commands, 'details'] : commands;
+}
+
+/** A group's own page: `/t/:t/f/:f/groups/:groupId/details`. */
+export function isGroupDetailsPage(url: string): boolean {
+  const {tail, inFacility} = parse(url);
+  return inFacility && tail[0] === 'groups' && tail[2] === 'details';
 }

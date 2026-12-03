@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {CodeEditorComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
@@ -110,6 +110,8 @@ export class MessageComposerComponent {
   readonly showRegistryControls = input(true);
   /** Registry to send to (e.g. the one picked in a wizard); unset sends to the default registry. */
   readonly registryId = input<number | null | undefined>(undefined);
+  /** After each send, answered or failed: the host may reload what the IIS's answer changed (feedback). */
+  readonly sent = output<void>();
 
   readonly hl7 = signal('');
   readonly sending = signal(false);
@@ -184,11 +186,13 @@ export class MessageComposerComponent {
       next: (a) => {
         this.ack.set(a);
         this.sending.set(false);
+        this.sent.emit();
       },
       error: (err) => {
         const msg = err?.error?.error ?? err?.error?.message ?? err?.message ?? 'Send failed';
         this.error.set(typeof err?.error === 'string' ? err.error : msg);
         this.sending.set(false);
+        this.sent.emit();
       },
     });
   }

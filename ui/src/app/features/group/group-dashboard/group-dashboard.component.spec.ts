@@ -110,7 +110,7 @@ describe('GroupDashboardComponent', () => {
     it("opens its row in the groups table on the group's tools", async () => {
       const h = await render(11);
       const tools = h.queryAll<HTMLButtonElement>('.panel--groups sui-record-tools button');
-      expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Edit', 'Add patient', 'FHIR', 'IIS refresh', 'JSON']);
+      expect(tools.map((b) => b.getAttribute('aria-label'))).toEqual(['Open', 'Edit', 'Add patient', 'FHIR', 'IIS refresh', 'JSON']);
       expect(tools.some((b) => b.disabled)).toBeFalse();
     });
 
@@ -129,6 +129,9 @@ describe('GroupDashboardComponent', () => {
       expect(groupService.refreshGroup).toHaveBeenCalledWith(1, 2, 11);
       h.component.onTool('json');
       expect(h.component.jsonTitle()).toBe('JSON');
+      const navigate = navigateSpy(h);
+      h.component.onTool('open');
+      expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'groups', 11, 'details']);
     });
 
     it('clicks through from a row tool button', async () => {

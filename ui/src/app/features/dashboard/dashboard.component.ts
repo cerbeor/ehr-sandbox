@@ -16,11 +16,9 @@ import {selectRouteFacilityId, selectRouteTenantId,} from '../../core/store/rout
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {selectAllVaccinations, selectVaccinationsLoading,} from '../../core/store/vaccination/vaccination.selectors';
 import {MessageService} from 'primeng/api';
-import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {RECORD_TOOL_NAMES} from '../../shared/components/record-tools/record-tools.config';
-import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
-import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
+import {PatientHl7Component, patientHl7Title} from '../../shared/messaging/patient-hl7.component';
 import {
   FhirSendDialogComponent,
   FhirSendMode,
@@ -57,7 +55,7 @@ import {
     PatientFormComponent,
     VaccinationFormComponent,
     DashboardPanelComponent,
-    MessageComposerComponent,
+    PatientHl7Component,
     PatientSummaryTableComponent,
     VaccinationSummaryTableComponent,
   ],
@@ -195,10 +193,11 @@ import {
         styleClass="messaging-dialog"
       >
         @if (messagingOpen()) {
-          <app-message-composer
+          <app-patient-hl7
             [context]="messagingContext()"
-            [kind]="messagingKind()"
             [vaccinationId]="messagingVaccinationId()"
+            [vaccinationCount]="undefined"
+            (sent)="onFhirSent()"
           />
         }
       </p-dialog>
@@ -233,7 +232,6 @@ export class DashboardComponent {
   readonly selectedPatientId = this.store.selectSignal(selectCurrentPatientId);
   readonly selectedPatient = this.store.selectSignal(selectCurrentPatient);
 
-  private readonly hl7 = inject(Hl7Service);
 
   readonly formOpen = signal(false);
   readonly editingPatient = signal<EhrPatient | undefined>(undefined);
@@ -247,10 +245,7 @@ export class DashboardComponent {
   readonly fhirTitle = computed(() => fhirSendTitle(this.fhirTarget()));
   readonly messagingContext = signal<MessagingContext>({tenantId: -1, facilityId: -1, patientId: -1});
   readonly messagingVaccinationId = signal<number | undefined>(undefined);
-  readonly messagingKind = signal(qbpKind(this.hl7));
-  readonly messagingTitle = computed(() =>
-    this.messagingKind().label === 'QBP' ? 'Send QBP — query by parameter' : 'Send VXU — vaccination update',
-  );
+  readonly messagingTitle = computed(() => patientHl7Title(this.messagingVaccinationId()));
 
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
@@ -342,7 +337,7 @@ export class DashboardComponent {
       return;
     }
     if (action === 'hl7') {
-      this.openMessaging({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: patient.id!}, undefined, 'qbp');
+      this.openMessaging({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: patient.id!}, undefined);
       return;
     }
     if (action === 'fhir' || action === 'ips') {
@@ -377,7 +372,6 @@ export class DashboardComponent {
       this.openMessaging(
         {tenantId: this.tenantId(), facilityId: this.facilityId(), patientId: this.selectedPatientId()},
         vaccination.id,
-        'vxu',
       );
       return;
     }
@@ -397,10 +391,9 @@ export class DashboardComponent {
     this.store.dispatch(PatientActions.refresh());
   }
 
-  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined, kind: 'vxu' | 'qbp'): void {
+  private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined): void {
     this.messagingContext.set(ctx);
     this.messagingVaccinationId.set(vaccinationId);
-    this.messagingKind.set(kind === 'vxu' ? vxuKind(this.hl7) : qbpKind(this.hl7));
     this.messagingOpen.set(true);
   }
 

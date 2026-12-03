@@ -1,6 +1,6 @@
 import {HttpTestingController} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
-import {of} from 'rxjs';
+import {of, throwError} from 'rxjs';
 import {anAcknowledgement, aRegistry, renderComponent} from '../../../testing';
 import {MessageComposerComponent} from './message-composer.component';
 import {MessageKindConfig} from './message-kind.config';
@@ -31,6 +31,19 @@ describe('MessageComposerComponent', () => {
 
     expect(h.send.calls.mostRecent().args[3]).toBe(4);
     expect(h.component.hl7()).toContain('|NEWIIS|');
+  });
+
+  it('tells the host after each send, answered or failed', async () => {
+    const h = await render({registryId: 4});
+    let sent = 0;
+    h.component.sent.subscribe(() => (sent += 1));
+
+    h.component.send();
+    h.send.and.returnValue(throwError(() => ({error: 'IIS down'})));
+    h.component.send();
+
+    expect(sent).toBe(2);
+    expect(h.component.error()).toBe('IIS down');
   });
 
   it('shows the generated message in the HL7 editor', async () => {

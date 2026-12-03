@@ -146,9 +146,13 @@ published as code systems, not codemap entries — binding them to a
 
 A form wraps its content in `.form-dialog-body`, which scrolls, and places
 `app-form-footer` outside it so the save actions stay visible however long
-the form is. The footer also carries the form-wide options (lift required
-rules, fill random); a form opts out of either with `allowLift` /
-`allowRandom`.
+the form is. The footer also carries the lift-required-rules option, which a
+form opts out of with `allowLift`. "Fill random" sits at the right end of
+the entity form's Form / JSON tab row. A form shows it with `allowRandom`
+on `app-entity-form` (off by default) and handles `(fillRandom)`. It is drawn
+over that row rather than inside PrimeNG's tab list, which may only hold
+tabs. Its height is Aura's 54px tab row, measured in the app. It comes after
+the tabs in the DOM, so a dialog still focuses the Form tab on open.
 
 **No `::ng-deep`.** Styles that must reach inside a PrimeNG template, or a
 class projected into one, live in the `app` layer of `src/styles.scss` and

@@ -41,7 +41,7 @@ import {TENANT_FORM_CONFIG} from './tenant-form.config';
     <form class="tenant-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body tenant-layout">
         <div class="tenant-form-side">
-          <app-entity-form [config]="config" [form]="form()" [allowLift]="false" [allowRandom]="false" (jsonChange)="applyJson($event)" />
+          <app-entity-form [allowRandom]="isCreating()" (fillRandom)="fillRandom()" [config]="config" [form]="form()" [allowLift]="false" (jsonChange)="applyJson($event)" />
           @if (saveError(); as error) {
             <p-message severity="error" [text]="error" styleClass="full-width" />
           }
@@ -81,7 +81,7 @@ import {TENANT_FORM_CONFIG} from './tenant-form.config';
         }
       </div>
 
-      <app-form-footer [allowLift]="false" [allowRandom]="isCreating()" [(liftRequired)]="liftRequired" (fillRandom)="fillRandom()">
+      <app-form-footer [allowLift]="false" [(liftRequired)]="liftRequired">
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
           <p-button type="submit" label="Create tenant" icon="pi pi-check" [loading]="saving()" [disabled]="form().invalid" />

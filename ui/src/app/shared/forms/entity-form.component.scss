@@ -1,9 +1,23 @@
 @use 'variables' as v;
 
 .entity-form {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: v.$spacing-md;
+}
+
+// Right end of the Form / JSON tab row, vertically centred on it. The row's
+// height is the Aura tab's (padding, label and border: 54px, measured in the
+// app); unit tests do not load the theme.
+.fill-random {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 3.375rem;
 }
 
 .form-toolbar {

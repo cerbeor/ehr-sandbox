@@ -45,7 +45,7 @@ import {REGISTRY_FORM_CONFIG} from './registry-form.config';
 
       </div>
 
-      <app-form-footer [allowLift]="false" [allowRandom]="false">
+      <app-form-footer [allowLift]="false">
         <ng-container actions>
         <p-checkbox
           inputId="default-registry"

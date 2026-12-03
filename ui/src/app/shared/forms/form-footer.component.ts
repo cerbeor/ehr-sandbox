@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, input, model, output} from '@angular/core';
+import {ChangeDetectionStrategy, Component, input, model} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ButtonModule} from 'primeng/button';
 import {CheckboxModule} from 'primeng/checkbox';
@@ -6,10 +6,10 @@ import {ToggleSwitchModule} from 'primeng/toggleswitch';
 import {TooltipModule} from 'primeng/tooltip';
 
 /**
- * Sticky action bar for a form dialog. Holds the form-wide options (lifting
- * required rules, generating a record) on the left and the host's save
- * actions, projected into `[actions]`, on the right — so the primary button
- * stays reachable however long the form is.
+ * Sticky action bar for a form dialog. Holds the form-wide option (lifting
+ * required rules) on the left and the host's save actions, projected into
+ * `[actions]`, on the right — so the primary button stays reachable however
+ * long the form is. "Fill random" lives in the entity form's tab row.
  */
 @Component({
   selector: 'app-form-footer',
@@ -31,19 +31,6 @@ import {TooltipModule} from 'primeng/tooltip';
             <small>Save incomplete data to test how the registry responds</small>
           </label>
         </div>
-      }
-
-      @if (allowRandom()) {
-        <p-button
-          icon="pi pi-sparkles"
-          label="Fill random"
-          size="small"
-          [outlined]="true"
-          severity="secondary"
-          pTooltip="Replace the form with a generated record"
-          tooltipPosition="top"
-          (onClick)="fillRandom.emit()"
-        />
       }
 
       <span class="footer-spacer"></span>
@@ -68,7 +55,6 @@ import {TooltipModule} from 'primeng/tooltip';
 })
 export class FormFooterComponent {
   readonly allowLift = input(true);
-  readonly allowRandom = input(true);
   /**
    * Label of the "populate" option shown beside the save actions, for
    * entities the API can seed with random children on creation (a facility
@@ -78,5 +64,4 @@ export class FormFooterComponent {
 
   readonly liftRequired = model(false);
   readonly populate = model(false);
-  readonly fillRandom = output<void>();
 }

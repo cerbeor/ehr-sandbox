@@ -45,6 +45,8 @@ import {VACCINATION_FORM_CONFIG} from './vaccination-form.config';
     <form class="vaccination-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
         <app-entity-form
+        [allowRandom]="isCreating()"
+        (fillRandom)="fillRandom()"
         [config]="config"
         [form]="form()"
         [warnings]="warnings()"
@@ -66,11 +68,7 @@ import {VACCINATION_FORM_CONFIG} from './vaccination-form.config';
 
       </div>
 
-      <app-form-footer
-        [allowRandom]="isCreating()"
-        [(liftRequired)]="liftRequired"
-        (fillRandom)="fillRandom()"
-      >
+      <app-form-footer [(liftRequired)]="liftRequired">
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
           <p-button

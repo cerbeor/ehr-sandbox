@@ -32,12 +32,12 @@ import {GROUP_FORM_CONFIG} from './group-form.config';
   template: `
     <form class="group-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
-        <app-entity-form [config]="resolvedConfig()" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
+        <app-entity-form [allowRandom]="isCreating()" (fillRandom)="fillRandom()" [config]="resolvedConfig()" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
         @if (saveError(); as error) {
           <p-message severity="error" [text]="error" styleClass="full-width" />
         }
       </div>
-      <app-form-footer [allowRandom]="isCreating()" [(liftRequired)]="liftRequired" (fillRandom)="fillRandom()">
+      <app-form-footer [(liftRequired)]="liftRequired">
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
           <p-button type="submit" [label]="group() ? 'Save changes' : 'Create group'" icon="pi pi-check" [loading]="saving()" />

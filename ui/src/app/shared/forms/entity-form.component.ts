@@ -23,7 +23,8 @@ import {FormEngineService} from './form-engine.service';
 
 /**
  * Reusable shell for any entity form: renders the configured cards, offers
- * the raw JSON view, and owns the "lift required rules" switch.
+ * the raw JSON view, and owns the "lift required rules" switch. "Fill
+ * random" sits at the right end of the Form / JSON tab row.
  *
  * The host supplies the config and the FormGroup, and handles saving.
  */
@@ -81,6 +82,23 @@ import {FormEngineService} from './form-engine.service';
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
+      @if (allowRandom()) {
+        <!--
+          Drawn over the right end of the tab row (the tab list itself only holds tabs).
+          After the tabs in the DOM, so a dialog still focuses the first tab or field on open.
+        -->
+        <p-button
+          class="fill-random"
+          icon="pi pi-sparkles"
+          label="Fill random"
+          size="small"
+          [outlined]="true"
+          severity="secondary"
+          pTooltip="Replace the form with a generated record"
+          tooltipPosition="left"
+          (onClick)="fillRandom.emit()"
+        />
+      }
     </div>
   `,
   styleUrl: './entity-form.component.scss',
@@ -93,7 +111,8 @@ export class EntityFormComponent {
   readonly form = input.required<FormGroup>();
   readonly comparison = input<Record<string, unknown> | undefined>(undefined);
   readonly warnings = input<FormWarnings>({});
-  readonly allowRandom = input(true);
+  /** Shows "Fill random"; the host fills the form on `fillRandom`. */
+  readonly allowRandom = input(false);
   /**
    * Whether relaxing required rules makes sense. Settings forms describe
    * local configuration, not data sent to a registry, so they opt out.

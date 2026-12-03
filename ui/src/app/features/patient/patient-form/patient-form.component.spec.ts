@@ -324,7 +324,7 @@ describe('PatientFormComponent dialog layout', () => {
     expect(body?.contains(footer!)).toBeFalse();
   });
 
-  it('puts the form-wide options in the footer, not a header toolbar', async () => {
+  it('puts the lift option and save actions in the footer, Fill random on the tab row', async () => {
     const h = await renderComponent(PatientFormComponent, {
       state: {route: {tenantId: 1, facilityId: 2}},
     });
@@ -332,8 +332,20 @@ describe('PatientFormComponent dialog layout', () => {
     expect(h.query('.form-toolbar')).toBeNull();
     const footerText = h.query<HTMLElement>('app-form-footer')?.textContent ?? '';
     expect(footerText).toContain('Lift required-field rules');
-    expect(footerText).toContain('Fill random');
+    expect(footerText).not.toContain('Fill random');
     expect(footerText).toContain('Create patient');
+    expect(h.query<HTMLElement>('app-entity-form .fill-random')?.textContent).toContain('Fill random');
+  });
+
+  it('fills the form from the tab row button', async () => {
+    const h = await renderComponent(PatientFormComponent, {
+      state: {route: {tenantId: 1, facilityId: 2}},
+    });
+    const fill = spyOn(h.component, 'fillRandom');
+
+    h.query<HTMLButtonElement>('app-entity-form .fill-random button')!.click();
+
+    expect(fill).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -169,6 +169,11 @@
   }
 
   /* The host's save actions, projected into the form footer. */
+  /* Fill random sits at the right edge of a dialog's scrolling body: keep its focus ring inside. */
+  app-entity-form .fill-random .p-button:focus-visible {
+    outline-offset: -3px;
+  }
+
   app-form-footer [actions] {
     display: flex;
     align-items: center;

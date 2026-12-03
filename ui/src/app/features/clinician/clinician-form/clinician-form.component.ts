@@ -38,6 +38,8 @@ import {CLINICIAN_FORM_CONFIG} from './clinician-form.config';
     <form class="clinician-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
         <app-entity-form
+        [allowRandom]="isCreating()"
+        (fillRandom)="fillRandom()"
         [config]="config"
         [form]="form()"
         [liftRequired]="liftRequired()"
@@ -50,11 +52,7 @@ import {CLINICIAN_FORM_CONFIG} from './clinician-form.config';
 
       </div>
 
-      <app-form-footer
-        [allowRandom]="isCreating()"
-        [(liftRequired)]="liftRequired"
-        (fillRandom)="fillRandom()"
-      >
+      <app-form-footer [(liftRequired)]="liftRequired">
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
           <p-button

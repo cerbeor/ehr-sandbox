@@ -47,6 +47,8 @@ import {PATIENT_FORM_CONFIG} from './patient-form.config';
     <form class="patient-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
         <app-entity-form
+        [allowRandom]="isCreating()"
+        (fillRandom)="fillRandom()"
         [config]="config()"
         [form]="form()"
         [comparison]="comparison()"
@@ -62,11 +64,9 @@ import {PATIENT_FORM_CONFIG} from './patient-form.config';
       </div>
 
       <app-form-footer
-        [allowRandom]="isCreating()"
         [populateLabel]="isCreating() ? 'Populate with random vaccinations' : undefined"
         [(populate)]="populate"
         [(liftRequired)]="liftRequired"
-        (fillRandom)="fillRandom()"
       >
         <ng-container actions>
           <p-button

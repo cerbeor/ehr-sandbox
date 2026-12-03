@@ -7,7 +7,7 @@ import {FormFooterComponent} from './form-footer.component';
   standalone: true,
   imports: [FormFooterComponent],
   template: `
-    <app-form-footer [allowLift]="lift" [allowRandom]="random">
+    <app-form-footer [allowLift]="lift">
       <ng-container actions>
         <button type="button">Save</button>
       </ng-container>
@@ -16,7 +16,6 @@ import {FormFooterComponent} from './form-footer.component';
 })
 class HostComponent {
   lift = true;
-  random = true;
 }
 
 describe('FormFooterComponent', () => {
@@ -24,8 +23,9 @@ describe('FormFooterComponent', () => {
     const h = await renderComponent(HostComponent);
 
     expect(h.query('p-toggleswitch')).not.toBeNull();
+    // Fill random moved to the entity form's tab row.
     expect(h.queryAll<HTMLElement>('button').some((b) => b.textContent?.includes('Fill random')))
-      .toBeTrue();
+      .toBeFalse();
     expect(h.queryAll<HTMLElement>('button').some((b) => b.textContent?.includes('Save')))
       .toBeTrue();
   });
@@ -38,19 +38,9 @@ describe('FormFooterComponent', () => {
     expect(h.query('p-toggleswitch')).toBeNull();
   });
 
-  it('hides fill random when the form opts out', async () => {
-    const h = await renderComponent(HostComponent);
-    h.component.random = false;
-    h.detectChanges();
-
-    expect(h.queryAll<HTMLElement>('button').some((b) => b.textContent?.includes('Fill random')))
-      .toBeFalse();
-  });
-
-  it('keeps the projected actions when both options are hidden', async () => {
+  it('keeps the projected actions when the option is hidden', async () => {
     const h = await renderComponent(HostComponent);
     h.component.lift = false;
-    h.component.random = false;
     h.detectChanges();
 
     expect(h.queryAll<HTMLElement>('button').some((b) => b.textContent?.includes('Save')))

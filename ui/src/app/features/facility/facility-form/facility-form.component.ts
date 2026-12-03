@@ -44,6 +44,8 @@ import {FACILITY_FORM_CONFIG} from './facility-form.config';
     <form class="facility-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
         <app-entity-form
+          [allowRandom]="isCreating()"
+          (fillRandom)="fillRandom()"
           [config]="resolvedConfig()"
           [form]="form()"
           [liftRequired]="liftRequired()"
@@ -56,11 +58,9 @@ import {FACILITY_FORM_CONFIG} from './facility-form.config';
       </div>
 
       <app-form-footer
-        [allowRandom]="isCreating()"
         [populateLabel]="isCreating() ? 'Populate with random patients' : undefined"
         [(populate)]="populate"
         [(liftRequired)]="liftRequired"
-        (fillRandom)="fillRandom()"
       >
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />

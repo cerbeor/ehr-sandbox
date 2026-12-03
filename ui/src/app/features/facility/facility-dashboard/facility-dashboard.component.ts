@@ -1,4 +1,6 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {Actions, ofType} from '@ngrx/effects';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
@@ -22,6 +24,12 @@ import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {FeedbackTableComponent} from '../../../shared/components/feedback-table/feedback-table.component';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
+import {
+  FacilityFhirSendDialogComponent,
+  FacilityFhirSendMode,
+  FacilityFhirSendTarget,
+  facilityFhirSendTitle,
+} from '../../../shared/fhir-send/facility-fhir-send-dialog.component';
 
 interface ChildRow extends DataRow {
   facility: Facility;
@@ -46,6 +54,7 @@ interface ChildRow extends DataRow {
     DataTableComponent,
     FeedbackTableComponent,
     FacilityFormComponent,
+    FacilityFhirSendDialogComponent,
     ScopeIntroComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,15 +118,28 @@ interface ChildRow extends DataRow {
               severity="secondary"
               pTooltip="Fill this facility with random patients"
               tooltipPosition="top"
+              [loading]="populating()"
               (onClick)="populate()"
             />
             <p-button
-              label="FHIR resource"
-              icon="pi pi-share-alt"
+              label="FHIR"
+              icon="pi pi-send"
               size="small"
               [outlined]="true"
               severity="secondary"
-              (onClick)="notImplemented('FHIR resource')"
+              pTooltip="Send this facility to an IIS as a FHIR Organization"
+              tooltipPosition="top"
+              (onClick)="openFhir('organization')"
+            />
+            <p-button
+              label="FHIR bundle"
+              icon="pi pi-send"
+              size="small"
+              [outlined]="true"
+              severity="secondary"
+              pTooltip="Send all its patients and immunizations to an IIS in a transaction Bundle"
+              tooltipPosition="top"
+              (onClick)="openFhir('bundle')"
             />
           </div>
         </app-dashboard-panel>
@@ -207,6 +229,20 @@ interface ChildRow extends DataRow {
           <app-facility-form [facility]="facility()" (saved)="onSaved()" (cancelled)="formOpen.set(false)" />
         }
       </p-dialog>
+
+      <p-dialog
+        [header]="fhirTitle()"
+        [visible]="!!fhirTarget()"
+        (visibleChange)="$event || fhirTarget.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="form-dialog"
+      >
+        @if (fhirTarget(); as target) {
+          <app-facility-fhir-send-dialog [target]="target" (sent)="onFhirSent()" />
+        }
+      </p-dialog>
     </div>
   `,
   styleUrl: './facility-dashboard.component.scss',
@@ -226,6 +262,10 @@ export class FacilityDashboardComponent {
   readonly feedbackLoading = this.store.selectSignal(selectFeedbackLoading);
 
   readonly formOpen = signal(false);
+  /** While a Populate request runs. */
+  readonly populating = signal(false);
+  readonly fhirTarget = signal<FacilityFhirSendTarget | null>(null);
+  readonly fhirTitle = computed(() => facilityFhirSendTitle(this.fhirTarget()));
 
   readonly childColumns: DataColumn[] = [
     {field: 'name', header: 'Name'},
@@ -266,6 +306,32 @@ export class FacilityDashboardComponent {
   ]);
 
   constructor() {
+    // The populate effect does the work; this page reports how it went.
+    inject(Actions)
+      .pipe(
+        ofType(PatientActions.populateFacilitySuccess, PatientActions.populateFacilityFailure),
+        takeUntilDestroyed(),
+      )
+      .subscribe((action) => {
+        if (!this.populating()) return;
+        this.populating.set(false);
+        this.messageService.add(
+          action.type === PatientActions.populateFacilitySuccess.type
+            ? {
+                severity: 'success',
+                summary: 'Random patients added',
+                detail: `${this.facility()?.nameDisplay ?? 'The facility'} has new patients: open Patients to see them.`,
+                life: 3500,
+              }
+            : {
+                severity: 'error',
+                summary: 'Populate failed',
+                detail: 'error' in action ? action.error : undefined,
+                life: 5000,
+              },
+        );
+      });
+
     effect(() => {
       const tenantId = this.tenantId();
       const facilityId = this.facilityId();
@@ -290,6 +356,8 @@ export class FacilityDashboardComponent {
 
   /** Seeds the facility with random patients. */
   populate(): void {
+    if (this.populating()) return;
+    this.populating.set(true);
     this.store.dispatch(
       PatientActions.populateFacility({
         tenantId: this.tenantId(),
@@ -303,12 +371,14 @@ export class FacilityDashboardComponent {
     this.store.dispatch(FacilityActions.refresh());
   }
 
-  notImplemented(feature: string): void {
-    this.messageService.add({
-      severity: 'info',
-      summary: `${feature} is not available yet`,
-      detail: 'This dialog has not been migrated to the new UI yet.',
-      life: 3500,
-    });
+  openFhir(mode: FacilityFhirSendMode): void {
+    this.fhirTarget.set({tenantId: this.tenantId(), facilityId: this.facilityId(), mode});
+  }
+
+  /** A registry's answer can report issues against this facility. */
+  onFhirSent(): void {
+    this.store.dispatch(
+      FeedbackActions.loadFacilityFeedback({tenantId: this.tenantId(), facilityId: this.facilityId()}),
+    );
   }
 }

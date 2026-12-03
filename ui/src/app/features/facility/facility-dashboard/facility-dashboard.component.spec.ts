@@ -1,10 +1,16 @@
 import {Router} from '@angular/router';
-import {aFacility, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
+import {Action} from '@ngrx/store';
+import {provideMockActions} from '@ngrx/effects/testing';
+import {MessageService, ToastMessageOptions} from 'primeng/api';
+import {Subject} from 'rxjs';
+import {aFacility, ComponentHarness, recordDispatches, renderComponent, resetFixtureIds} from '../../../../testing';
 import {
   adapter as facilityAdapter,
   initialState as facilityInitial,
 } from '../../../core/store/facility/facility.reducer';
+import {FeedbackActions} from '../../../core/store/feedback/feedback.actions';
 import {initialState as feedbackInitial} from '../../../core/store/feedback/feedback.reducer';
+import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {FacilityDashboardComponent} from './facility-dashboard.component';
 
 describe('FacilityDashboardComponent', () => {
@@ -15,9 +21,13 @@ describe('FacilityDashboardComponent', () => {
     aFacility({id: 8, nameDisplay: 'South Clinic'}),
   ];
 
+  let actions$: Subject<Action>;
+
   async function render(facilityId = 5) {
     resetFixtureIds();
+    actions$ = new Subject<Action>();
     return renderComponent(FacilityDashboardComponent, {
+      providers: [provideMockActions(() => actions$)],
       state: {
         route: {tenantId: 1, facilityId},
         facility: facilityAdapter.setAll(facilities, facilityInitial),
@@ -86,5 +96,85 @@ describe('FacilityDashboardComponent', () => {
     const h = await render();
 
     expect(h.queryAll('.panel--issues tbody tr').length).toBe(1);
+  });
+
+  describe('populate', () => {
+    function toasts(h: ComponentHarness<FacilityDashboardComponent>): ToastMessageOptions[] {
+      const messages: ToastMessageOptions[] = [];
+      spyOn(h.fixture.debugElement.injector.get(MessageService), 'add').and.callFake((m: ToastMessageOptions) => {
+        messages.push(m);
+      });
+      return messages;
+    }
+
+    it('populates once, shows it is busy, and says when it is done', async () => {
+      const h = await render();
+      const dispatches = recordDispatches(h.store);
+      const messages = toasts(h);
+
+      h.component.populate();
+      h.component.populate();
+      h.detectChanges();
+
+      expect(dispatches.actions.filter((action) => action.type === PatientActions.populateFacility.type)).toEqual([
+        PatientActions.populateFacility({tenantId: 1, facilityId: 5}),
+      ]);
+      expect(h.component.populating()).toBeTrue();
+
+      actions$.next(PatientActions.populateFacilitySuccess());
+
+      expect(h.component.populating()).toBeFalse();
+      expect(messages.map((m) => m.severity)).toEqual(['success']);
+      expect(messages[0].detail).toContain('North Clinic');
+    });
+
+    it('reports a failure', async () => {
+      const h = await render();
+      const messages = toasts(h);
+
+      h.component.populate();
+      actions$.next(PatientActions.populateFacilityFailure({error: 'Http failure response: 500'}));
+
+      expect(h.component.populating()).toBeFalse();
+      expect(messages).toEqual([jasmine.objectContaining({severity: 'error', detail: 'Http failure response: 500'})]);
+    });
+
+    it('ignores populates started elsewhere', async () => {
+      const h = await render();
+      const messages = toasts(h);
+
+      actions$.next(PatientActions.populateFacilitySuccess());
+
+      expect(messages).toEqual([]);
+    });
+  });
+
+  describe('FHIR', () => {
+    it('opens the send dialog for the Organization or the bundle', async () => {
+      const h = await render();
+
+      h.component.openFhir('organization');
+      expect(h.component.fhirTarget()).toEqual({tenantId: 1, facilityId: 5, mode: 'organization'});
+      expect(h.component.fhirTitle()).toContain('Organization');
+
+      h.component.openFhir('bundle');
+      expect(h.component.fhirTarget()).toEqual({tenantId: 1, facilityId: 5, mode: 'bundle'});
+    });
+
+    it("reloads the facility's issues after a send", async () => {
+      const h = await render();
+      const dispatches = recordDispatches(h.store);
+
+      h.component.onFhirSent();
+
+      expect(dispatches.actions).toEqual([FeedbackActions.loadFacilityFeedback({tenantId: 1, facilityId: 5})]);
+    });
+
+    it('has a button for each, as in the old UI', async () => {
+      const h = await render();
+
+      const labels = h.queryAll<HTMLElement>('.tools p-button').map((b) => b.textContent?.trim());
+      expect(labels).toEqual(['Edit facility', 'Populate', 'FHIR', 'FHIR bundle']);
+    });
   });
 });

@@ -19,15 +19,15 @@ function render(route: RouteContext = {}) {
 }
 
 function labels(h: ComponentHarness<MainLayoutComponent>): string[] {
-  // Pinned top links are PanelMenu headers; every other link is a group item.
+  // Pinned top links are plain links; every other link is a group item.
   return h
-    .queryAll<HTMLElement>('.nav-menu--top .p-panelmenu-header-label, .p-panelmenu-item-label')
+    .queryAll<HTMLElement>('.nav-links-label, .p-panelmenu-item-label')
     .map((el) => (el.textContent ?? '').trim());
 }
 
 function hrefs(h: ComponentHarness<MainLayoutComponent>): (string | null)[] {
   return h
-    .queryAll<HTMLAnchorElement>('a.p-panelmenu-header-link[href], a.p-panelmenu-item-link')
+    .queryAll<HTMLAnchorElement>('a.nav-links-link, a.p-panelmenu-item-link')
     .map((a) => a.getAttribute('href'));
 }
 
@@ -42,7 +42,7 @@ describe('MainLayoutComponent sidebar', () => {
     const h = await render({tenantId: 3, facilityId: 8});
     const texts = (selector: string) => h.queryAll<HTMLElement>(selector).map((el) => (el.textContent ?? '').trim());
 
-    expect(texts('.sidebar-main .nav-menu--top .p-panelmenu-header-label')).toEqual(['Home', 'All Tenants', 'IIS Settings']);
+    expect(texts('.sidebar-main .nav-links-label')).toEqual(['Home', 'All Tenants', 'IIS Settings']);
     expect(texts('.sidebar-main .nav-group .p-panelmenu-header-label')).toEqual(['Tenant', 'Facility', 'Messaging', 'Quality']);
     expect(texts('.sidebar-bottom .nav-group .p-panelmenu-header-label')).toEqual(['Tutorials']);
     expect(texts('.sidebar-bottom .p-panelmenu-item-label')).toEqual(['First steps', 'VXU Step by step']);

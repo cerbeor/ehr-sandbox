@@ -10,3 +10,21 @@
   overflow: auto;
   padding: v.$spacing-md;
 }
+
+// Between Cancel and the save button: wide enough for an IIS name.
+.registry-select {
+  width: 14rem;
+}
+
+// An edited group's IIS: shown, not picked.
+.registry-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: v.$spacing-xs;
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+
+  i {
+    font-size: 0.8rem;
+  }
+}

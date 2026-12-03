@@ -361,6 +361,16 @@ The picked group is in the url (`groups/:groupId`, read with
 link to a group opens the dashboard with it picked. Clicking the picked row
 again un-picks it. A group created from New group becomes the picked one.
 
+The group form picks the remote IIS in its footer, between Cancel and Create
+group, as the old UI did, with no default. Only a new group gets the selector:
+the backend's update cannot move a group to another IIS (the EHR's copy stays
+on the old one, or a duplicate is created), so an edited group shows its IIS
+and always sends it back. The backend creates or updates the group on that IIS
+using the registry from the request body, so the form sends the whole registry
+from the store, not its id: with an id alone the backend posts to a bare
+`/Group` and the save fails. A failed IIS call comes back as plain text, which
+the form shows as is.
+
 ## Status
 
 Models, services, stores, routing, theming and auth are in place, along with

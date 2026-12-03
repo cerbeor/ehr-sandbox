@@ -25,21 +25,37 @@ describe('GroupFormComponent', () => {
     });
   }
 
-  it('offers the IIS connections in its IIS select', async () => {
+  function footerOrder(h: ComponentHarness<GroupFormComponent>): string[] {
+    return [...h.fixture.nativeElement.querySelectorAll('app-form-footer p-button, app-form-footer p-select')].map(
+      (e: HTMLElement) => (e.tagName === 'P-SELECT' ? 'IIS select' : (e.textContent?.trim() ?? '')),
+    );
+  }
+
+  it('picks the remote IIS between Cancel and the save button, not in the form cards', async () => {
     const h = await render();
-    const field = h.component.resolvedConfig().find((c) => c.title === 'Group definition')?.fields.find((f) => f.attributeName === 'immunizationRegistry');
-    expect(field?.options).toEqual([
-      {code: '2', display: 'IIS A'},
-      {code: '4', display: 'IIS B'},
+    expect(footerOrder(h)).toEqual(['Cancel', 'IIS select', 'Create group']);
+    expect(h.queryAll<HTMLElement>('app-form-card h3').map((e) => e.textContent?.trim())).toEqual([
+      'Group definition',
+      'Identifiers',
+      'Characteristics',
+    ]);
+    expect(h.component.registryOptions()).toEqual([
+      {id: 2, name: 'IIS A'},
+      {id: 4, name: 'IIS B'},
     ]);
     expect(h.component.isCreating()).toBeTrue();
   });
 
-  it('shows the edited group, with its IIS picked by id', async () => {
+  it('shows the edited group, with its own IIS picked', async () => {
     const h = await render(aGroup({id: 3, name: 'Flu cohort', immunizationRegistry: registries[1]}));
     expect(h.component.form().get('name')?.value).toBe('Flu cohort');
-    expect(h.component.form().get('immunizationRegistry')?.value).toBe('4');
+    expect(h.component.registryId()).toBe(4);
     expect(h.component.isCreating()).toBeFalse();
+  });
+
+  it('starts a new group with no IIS, even with a current one', async () => {
+    const h = await render(undefined, 4);
+    expect(h.component.registryId()).toBeNull();
   });
 
   it('creates a group and answers its new id', async () => {
@@ -47,13 +63,15 @@ describe('GroupFormComponent', () => {
     groupService.postGroup.and.returnValue(of(new HttpResponse({body: '13'})));
     let saved: EhrGroup | number | undefined;
     h.component.saved.subscribe((value) => (saved = value));
-    h.component.form().patchValue({name: 'New cohort', immunizationRegistry: '2'});
+    h.component.form().patchValue({name: 'New cohort'});
+    h.component.registryId.set(2);
 
     h.component.submit();
 
     const [, , posted] = groupService.postGroup.calls.mostRecent().args;
     expect(posted.name).toBe('New cohort');
-    expect(posted.immunizationRegistry).toEqual({id: 2} as ImmunizationRegistry);
+    // The whole registry: the backend sends the group to its url with its credentials.
+    expect(posted.immunizationRegistry).toEqual(registries[0]);
     expect(saved).toBe(13);
     expect(h.component.saving()).toBeFalse();
   });
@@ -82,21 +100,90 @@ describe('GroupFormComponent', () => {
     expect(h.text('p-message')).toContain('Name taken');
   });
 
-  it('fills a random group, keeping the current IIS', async () => {
-    const h = await render(undefined, 4);
+  it('sends only the id of an IIS the store does not know', async () => {
+    const h = await render();
+    groupService.postGroup.and.returnValue(of(new HttpResponse({body: '13'})));
+    h.component.applyJson({name: 'Unknown IIS', immunizationRegistry: {id: 9}});
+    expect(h.component.registryId()).toBe(9);
+
+    h.component.submit();
+
+    expect(groupService.postGroup.calls.mostRecent().args[2].immunizationRegistry).toEqual({id: 9} as ImmunizationRegistry);
+  });
+
+  it("shows the backend's plain-text reason, such as an unreachable IIS", async () => {
+    const h = await render();
+    groupService.postGroup.and.returnValue(
+      throwError(() => ({error: 'HAPI-1361: Connect to localhost:8080 refused', message: 'Http failure response: 500'})),
+    );
+    h.component.submit();
+    expect(h.component.saveError()).toBe('HAPI-1361: Connect to localhost:8080 refused');
+  });
+
+  it('falls back to the HTTP message without a backend reason', async () => {
+    const h = await render();
+    groupService.postGroup.and.returnValue(throwError(() => ({error: '', message: 'Http failure response: 500'})));
+    h.component.submit();
+    expect(h.component.saveError()).toBe('Http failure response: 500');
+  });
+
+  it('fills a random group, keeping the IIS picked', async () => {
+    const h = await render();
+    h.component.registryId.set(4);
     groupService.getRandom.and.returnValue(of(aGroup({id: undefined, name: 'Random cohort'})));
 
     h.component.fillRandom();
 
     expect(groupService.getRandom).toHaveBeenCalledWith(1, 2);
     expect(h.component.form().get('name')?.value).toBe('Random cohort');
-    expect(h.component.form().get('immunizationRegistry')?.value).toBe('4');
+    expect(h.component.registryId()).toBe(4);
+  });
+
+  it("shows an edited group's IIS instead of a selector, and keeps it", async () => {
+    const group = aGroup({id: 3, name: 'Flu cohort', immunizationRegistry: registries[1]});
+    const h = await render(group);
+    groupService.putGroup.and.returnValue(of(group));
+
+    expect(footerOrder(h)).toEqual(['Cancel', 'Save changes']);
+    expect(h.text('.registry-fixed')).toBe('IIS B');
+
+    h.component.applyJson({name: 'Renamed', immunizationRegistry: {id: 2}});
+    h.component.submit();
+
+    const put = groupService.putGroup.calls.mostRecent().args[2];
+    expect([put.name, put.immunizationRegistry]).toEqual(['Renamed', registries[1]]);
+  });
+
+  it('says an edited group has no remote IIS, and sends none', async () => {
+    const group = aGroup({id: 3, name: 'Local only'});
+    const h = await render(group);
+    groupService.putGroup.and.returnValue(of(group));
+
+    expect(h.text('.registry-fixed')).toBe('No remote IIS');
+    h.component.submit();
+
+    expect(groupService.putGroup.calls.mostRecent().args[2].immunizationRegistry).toBeUndefined();
+  });
+
+  it("keeps an edited group's IIS the store does not know", async () => {
+    const elsewhere = aRegistry({id: 9, name: 'Other user IIS'});
+    const group = aGroup({id: 3, immunizationRegistry: elsewhere});
+    const h = await render(group);
+    groupService.putGroup.and.returnValue(of(group));
+
+    expect(h.text('.registry-fixed')).toBe('Other user IIS');
+    h.component.submit();
+
+    expect(groupService.putGroup.calls.mostRecent().args[2].immunizationRegistry).toEqual(elsewhere);
   });
 
   it('applies edited JSON to the form', async () => {
     const h = await render();
+    h.component.registryId.set(2);
     h.component.applyJson({name: 'From JSON'});
     expect(h.component.form().get('name')?.value).toBe('From JSON');
+    // JSON without an IIS leaves the pick alone.
+    expect(h.component.registryId()).toBe(2);
   });
 
   it('loads the IIS connections', async () => {

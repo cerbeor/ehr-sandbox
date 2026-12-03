@@ -189,15 +189,6 @@
     outline-offset: -3px;
   }
 
-  /*
-   * The top bar's right side (test-data badge, refresh, theme, user) keeps its
-   * width: the context levels on the left shrink instead, rather than the badge
-   * wrapping under the icons when a third level shows.
-   */
-  sui-topbar .topbar-right {
-    flex-shrink: 0;
-  }
-
   /* A top-bar list's "New …" button spans the list, label at the left like the options above it. */
   .p-select-overlay .context-footer .p-button {
     justify-content: flex-start;

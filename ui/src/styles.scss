@@ -198,6 +198,11 @@
     flex-shrink: 0;
   }
 
+  /* A top-bar list's "New …" button spans the list, label at the left like the options above it. */
+  .p-select-overlay .context-footer .p-button {
+    justify-content: flex-start;
+  }
+
   /* The host's save actions, projected into the form footer. */
 
   app-form-footer [actions] {

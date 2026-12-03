@@ -16,6 +16,8 @@ import {LastFacilityService} from '../../../core/services/last-facility.service'
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {FacilityFormComponent} from '../../../features/facility/facility-form/facility-form.component';
 import {TenantFormComponent} from '../../../features/tenant/tenant-form/tenant-form.component';
+import {PatientFormComponent} from '../../../features/patient/patient-form/patient-form.component';
+import {GroupFormComponent} from '../../../features/group/group-form/group-form.component';
 import {ContextSwitcherComponent} from './context-switcher.component';
 
 type Harness = ComponentHarness<ContextSwitcherComponent>;
@@ -58,7 +60,7 @@ function navigateSpy(h: Harness): jasmine.Spy {
 }
 
 /** Opens a dropdown (its panel is appended to the body) and clicks its "New …" footer button. */
-async function openCreateForm(h: Harness, label: 'Tenant' | 'Facility'): Promise<void> {
+async function openCreateForm(h: Harness, label: 'Tenant' | 'Facility' | 'Patient' | 'Group'): Promise<void> {
   (selectFor(h, label).componentInstance as Select).show();
   h.detectChanges();
   await h.fixture.whenStable();
@@ -237,6 +239,24 @@ describe('ContextSwitcherComponent', () => {
       return h;
     }
 
+    it('ends the patient list with "New patient", for this facility, and opens the created patient', async () => {
+      const h = await renderPatient({tenantId: 1, facilityId: 2, patientId: 9});
+      await openCreateForm(h, 'Patient');
+      const dispatches = recordDispatches(h.store);
+      const navigate = navigateSpy(h);
+
+      const form = h.fixture.debugElement.query(By.directive(PatientFormComponent));
+      const instance = form.componentInstance as PatientFormComponent;
+      expect([instance.patient(), instance.tenantId(), instance.facilityId()]).toEqual([undefined, 1, 2]);
+      // The backend answers a create with the new id.
+      form.triggerEventHandler('saved', 14);
+      h.detectChanges();
+
+      expect(dispatches.actions).toEqual([PatientActions.refresh()]);
+      expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'patients', 14]);
+      expect(h.fixture.debugElement.query(By.directive(PatientFormComponent))).toBeNull();
+    });
+
     it('is absent without a patient in the url', async () => {
       const h = await renderPatient({tenantId: 1, facilityId: 2});
 
@@ -301,6 +321,34 @@ describe('ContextSwitcherComponent', () => {
       h.detectChanges();
       return h;
     }
+
+    it('ends the group list with "New group", and picks the created group', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5});
+      await openCreateForm(h, 'Group');
+      const dispatches = recordDispatches(h.store);
+      const navigate = navigateSpy(h);
+
+      const form = h.fixture.debugElement.query(By.directive(GroupFormComponent));
+      expect((form.componentInstance as GroupFormComponent).group()).toBeUndefined();
+      form.triggerEventHandler('saved', aGroup({id: 8}));
+      h.detectChanges();
+
+      expect(dispatches.actions).toEqual([GroupActions.refresh()]);
+      expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'groups', 8]);
+      expect(h.fixture.debugElement.query(By.directive(GroupFormComponent))).toBeNull();
+    });
+
+    it('closes the new group form on cancel, without navigating', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, url: '/t/1/f/2/groups'});
+      await openCreateForm(h, 'Group');
+      const navigate = navigateSpy(h);
+
+      h.fixture.debugElement.query(By.directive(GroupFormComponent)).triggerEventHandler('cancelled');
+      h.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(h.fixture.debugElement.query(By.directive(GroupFormComponent))).toBeNull();
+    });
 
     it('is absent outside the groups pages', async () => {
       const h = await renderGroup({tenantId: 1, facilityId: 2, url: '/t/1/f/2/dashboard'});

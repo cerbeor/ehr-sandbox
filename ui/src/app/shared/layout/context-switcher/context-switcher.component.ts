@@ -6,7 +6,7 @@ import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {Select, SelectModule} from 'primeng/select';
 import {TooltipModule} from 'primeng/tooltip';
-import {Facility, Tenant} from '../../../core/models/rest.model';
+import {EhrGroup, EhrPatient, Facility, Tenant} from '../../../core/models/rest.model';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectAllPatients, selectCurrentPatient, selectPatientsLoading} from '../../../core/store/patient/patient.selectors';
@@ -24,6 +24,8 @@ import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {FacilityFormComponent} from '../../../features/facility/facility-form/facility-form.component';
 import {TenantFormComponent} from '../../../features/tenant/tenant-form/tenant-form.component';
+import {PatientFormComponent} from '../../../features/patient/patient-form/patient-form.component';
+import {GroupFormComponent} from '../../../features/group/group-form/group-form.component';
 import {
   facilitySwitchCommands,
   groupSwitchCommands,
@@ -77,7 +79,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
  */
 @Component({
   selector: 'app-context-switcher',
-  imports: [FormsModule, RouterLink, ButtonModule, DialogModule, SelectModule, TooltipModule, TenantFormComponent, FacilityFormComponent],
+  imports: [FormsModule, RouterLink, ButtonModule, DialogModule, SelectModule, TooltipModule, TenantFormComponent, FacilityFormComponent, PatientFormComponent, GroupFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="context-switcher" aria-label="Current context">
@@ -110,6 +112,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
                 icon="pi pi-plus"
                 [text]="true"
                 size="small"
+                [fluid]="true"
                 (onClick)="openTenantForm(tenantSelect)"
               />
             </div>
@@ -168,6 +171,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
                   icon="pi pi-plus"
                   [text]="true"
                   size="small"
+                  [fluid]="true"
                   (onClick)="openFacilityForm(facilitySelect)"
                 />
               </div>
@@ -192,6 +196,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
           <div class="context scope-patient">
             <!-- The facility's patients load when the list is first opened. -->
             <p-select
+              #patientSelect
               class="context-select"
               [options]="patientOptions()"
               optionLabel="label"
@@ -212,6 +217,18 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
                   <span class="context-value"><i class="pi pi-user"></i>{{ option.label }}</span>
                 }
               </ng-template>
+              <ng-template #footer>
+                <div class="context-footer">
+                  <p-button
+                    label="New patient"
+                    icon="pi pi-plus"
+                    [text]="true"
+                    size="small"
+                    [fluid]="true"
+                    (onClick)="openPatientForm(patientSelect)"
+                  />
+                </div>
+              </ng-template>
             </p-select>
             <a
               pButton
@@ -231,6 +248,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
           <div class="context scope-group">
             <!-- The facility's groups load when the list is first opened. -->
             <p-select
+              #groupSelect
               class="context-select"
               [options]="groupOptions()"
               optionLabel="label"
@@ -251,6 +269,18 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
                 @if (option) {
                   <span class="context-value"><i class="pi pi-users"></i>{{ option.label }}</span>
                 }
+              </ng-template>
+              <ng-template #footer>
+                <div class="context-footer">
+                  <p-button
+                    label="New group"
+                    icon="pi pi-plus"
+                    [text]="true"
+                    size="small"
+                    [fluid]="true"
+                    (onClick)="openGroupForm(groupSelect)"
+                  />
+                </div>
               </ng-template>
             </p-select>
             @if (groupId() > 0) {
@@ -305,6 +335,48 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
             (saved)="onFacilitySaved($event)"
             (cancelled)="facilityFormOpen.set(false)"
           />
+        } @loading {
+          <i class="pi pi-spin pi-spinner" aria-label="Loading"></i>
+        }
+      }
+    </p-dialog>
+
+    <p-dialog
+      header="New patient"
+      [visible]="patientFormOpen()"
+      (visibleChange)="patientFormOpen.set($event)"
+      [modal]="true"
+      [draggable]="false"
+      [dismissableMask]="false"
+      appendTo="body"
+      styleClass="form-dialog"
+    >
+      @if (patientFormOpen()) {
+        @defer (on immediate) {
+          <app-patient-form
+            [tenantId]="tenantId()"
+            [facilityId]="facilityId()"
+            (saved)="onPatientSaved($event)"
+            (cancelled)="patientFormOpen.set(false)"
+          />
+        } @loading {
+          <i class="pi pi-spin pi-spinner" aria-label="Loading"></i>
+        }
+      }
+    </p-dialog>
+
+    <p-dialog
+      header="New group"
+      [visible]="groupFormOpen()"
+      (visibleChange)="groupFormOpen.set($event)"
+      [modal]="true"
+      [draggable]="false"
+      appendTo="body"
+      styleClass="form-dialog"
+    >
+      @if (groupFormOpen()) {
+        @defer (on immediate) {
+          <app-group-form (saved)="onGroupSaved($event)" (cancelled)="groupFormOpen.set(false)" />
         } @loading {
           <i class="pi pi-spin pi-spinner" aria-label="Loading"></i>
         }
@@ -449,6 +521,8 @@ export class ContextSwitcherComponent {
 
   protected readonly tenantFormOpen = signal(false);
   protected readonly facilityFormOpen = signal(false);
+  protected readonly patientFormOpen = signal(false);
+  protected readonly groupFormOpen = signal(false);
 
   constructor() {
     // The tenant guard only loads the current tenant; the dropdown lists them all.
@@ -492,6 +566,36 @@ export class ContextSwitcherComponent {
     this.store.dispatch(FacilityActions.refresh());
     if (facility.id) {
       void this.router.navigate(facilitySwitchCommands(this.url() ?? '/', this.tenantId(), facility.id));
+    }
+  }
+
+  protected openPatientForm(select: Select): void {
+    select.hide();
+    this.patientFormOpen.set(true);
+  }
+
+  /** The new patient becomes the context, on their page. */
+  protected onPatientSaved(saved: EhrPatient | number): void {
+    this.patientFormOpen.set(false);
+    this.store.dispatch(PatientActions.refresh());
+    const id = typeof saved === 'number' ? saved : saved?.id;
+    if (id && id > 0) {
+      void this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients', id]);
+    }
+  }
+
+  protected openGroupForm(select: Select): void {
+    select.hide();
+    this.groupFormOpen.set(true);
+  }
+
+  /** The new group becomes the picked one on the groups page. */
+  protected onGroupSaved(saved: EhrGroup | number): void {
+    this.groupFormOpen.set(false);
+    this.store.dispatch(GroupActions.refresh());
+    const id = typeof saved === 'number' ? saved : saved?.id;
+    if (id && id > 0) {
+      void this.router.navigate(groupSwitchCommands(this.tenantId(), this.facilityId(), id));
     }
   }
 

@@ -277,9 +277,11 @@ deep links and the browser's back button, and two tabs can sit in different
 tenants. The topbar's `ContextSwitcherComponent` (`shared/layout/context-switcher`)
 shows it as a tenant dropdown and a facility dropdown, each next to a button
 opening the current one's page (tenant: its facility list; facility: its
-dashboard). Each list ends with "New tenant" / "New facility", which opens
-the same form as the list pages (loaded through `@defer`, to keep the forms
-out of the initial bundle) and makes the created entry the context. Picking
+dashboard). Each list, including the patient and group levels, ends with a
+"New …" entry spanning the list (New tenant, New facility, New patient, New
+group), which opens the same form as the list pages (loaded through `@defer`,
+to keep the forms out of the initial bundle) and makes the created entry the
+context. Picking
 an entry only **navigates**; there is no "current
 selection" state. `context-url.ts` decides where: the current page is kept,
 cut at its first id (`/t/1/f/2/patients/9` → facility 5 → `/t/1/f/5/patients`),

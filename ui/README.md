@@ -355,11 +355,33 @@ After a send, the page reloads the facility's issues.
 
 The groups page (`features/group/group-dashboard`) is one dashboard, like the
 old UI's: the facility's groups table (New group in its toolbar) beside the
-picked group's members, then that group's actions, details and bulk import.
-The picked group is in the url (`groups/:groupId`, read with
-`selectRouteGroupId`), so the page stays mounted while the pick changes and a
-link to a group opens the dashboard with it picked. Clicking the picked row
-again un-picks it. A group created from New group becomes the picked one.
+picked group's members (Add patient in their toolbar), then that group's
+details and bulk import. The picked group's row opens on its tools (Edit, Add
+patient, FHIR, IIS refresh, JSON: `GROUP_TOOLS` in `record-tools.config.ts`),
+as the patients table does. The picked group is in the url
+(`groups/:groupId`, read with `selectRouteGroupId`), so the page stays mounted
+while the pick changes and a link to a group opens the dashboard with it
+picked. Clicking the picked row again un-picks it. A group created from New
+group becomes the picked one.
+
+The Add patient dialog (`group-picker`) adds several patients in one go and
+stays open until Done; each add updates the group in the store, which turns
+that patient's Add off. A member's row also has Force add, which sends the add
+request anyway, to test how the backend and the IIS answer a duplicate.
+When the IIS refuses an add because it does not know the patient
+(`Patient with identifier … is unknown`, `isUnknownPatientError`), the dialog
+offers to send the patient first (`unknown-patient`): Send FHIR Patient and
+Send VXU open the usual send dialogs, starting on the group's IIS, then Add to
+group again retries. A note warns that the IIS may take a while after
+accepting the patient before they can be added. Add failures are reported by the dialog itself, so
+`$add` is in `SILENT_ERROR_PATTERNS` (no global error toast).
+
+On the groups pages the top bar has a Groups level after the facility (amber,
+`.scope-group`, apart from the patient level's primary colour): the facility's
+groups, loaded when the list first opens, and an open button once a group is
+picked. With three levels the context selects shrink (down to 7rem) while the
+top bar's right side keeps its width (`sui-topbar .topbar-right` in the
+`app` layer).
 
 The group form picks the remote IIS in its footer, between Cancel and Create
 group, as the old UI did, with no default. Only a new group gets the selector:

@@ -1,4 +1,4 @@
-import {facilitySwitchCommands, patientSwitchCommands, tenantSwitchCommands} from './context-url';
+import {facilitySwitchCommands, groupSwitchCommands, isGroupsPage, patientSwitchCommands, tenantSwitchCommands} from './context-url';
 
 describe('context-url', () => {
   describe('tenantSwitchCommands', () => {
@@ -91,5 +91,21 @@ describe('context-url', () => {
         expect(patientSwitchCommands(url, 1, 2, 12)).toEqual(expected);
       });
     }
+  });
+
+  describe('isGroupsPage', () => {
+    it("is true on a facility's groups pages only", () => {
+      expect(isGroupsPage('/t/1/f/2/groups')).toBeTrue();
+      expect(isGroupsPage('/t/1/f/2/groups/5?tab=x')).toBeTrue();
+      expect(isGroupsPage('/t/1/f/2/patients/5')).toBeFalse();
+      expect(isGroupsPage('/t/1/groups')).toBeFalse();
+      expect(isGroupsPage('/groups')).toBeFalse();
+    });
+  });
+
+  describe('groupSwitchCommands', () => {
+    it("opens the facility's groups dashboard with the group picked", () => {
+      expect(groupSwitchCommands(1, 2, 5)).toEqual(['/t', 1, 'f', 2, 'groups', 5]);
+    });
   });
 });

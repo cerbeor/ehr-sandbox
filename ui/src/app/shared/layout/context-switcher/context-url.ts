@@ -70,3 +70,14 @@ export function facilitySwitchCommands(url: string, tenantId: number, facilityId
   const kept = inFacility ? upToFirstId(tail) : [];
   return ['/t', tenantId, 'f', facilityId, ...(kept.length > 0 ? kept : ['dashboard'])];
 }
+
+/** Whether `url` is a facility's groups page (`/t/:t/f/:f/groups[/:groupId]`). */
+export function isGroupsPage(url: string): boolean {
+  const {tail, inFacility} = parse(url);
+  return inFacility && tail[0] === 'groups';
+}
+
+/** Router commands for picking `groupId` of the current facility: its groups dashboard with it picked. */
+export function groupSwitchCommands(tenantId: number, facilityId: number, groupId: number): unknown[] {
+  return ['/t', tenantId, 'f', facilityId, 'groups', groupId];
+}

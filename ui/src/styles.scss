@@ -38,7 +38,8 @@
 @layer app {
   /**
    * Hierarchy levels. Pages about tenants are purple, pages about a facility
-   * teal, so pages that share a layout still read as different levels.
+   * teal, so pages that share a layout still read as different levels. Groups
+   * are amber, apart from the patient level's primary colour.
    * `color` is for borders and icons, `ink` for text on `soft`.
    */
   :root {
@@ -50,6 +51,10 @@
     --ehr-facility-ink: #0f766e;
     --ehr-facility-soft: #f0fdfa;
     --ehr-facility-border: #99f6e4;
+    --ehr-group-color: #d97706;
+    --ehr-group-ink: #b45309;
+    --ehr-group-soft: #fffbeb;
+    --ehr-group-border: #fde68a;
   }
 
   :root.app-dark {
@@ -61,6 +66,10 @@
     --ehr-facility-ink: #5eead4;
     --ehr-facility-soft: rgb(20 184 166 / 12%);
     --ehr-facility-border: rgb(45 212 191 / 35%);
+    --ehr-group-color: #fbbf24;
+    --ehr-group-ink: #fcd34d;
+    --ehr-group-soft: rgb(245 158 11 / 12%);
+    --ehr-group-border: rgb(251 191 36 / 35%);
   }
 
   .scope-tenant {
@@ -75,6 +84,13 @@
     --scope-ink: var(--ehr-facility-ink);
     --scope-soft: var(--ehr-facility-soft);
     --scope-border: var(--ehr-facility-border);
+  }
+
+  .scope-group {
+    --scope-color: var(--ehr-group-color);
+    --scope-ink: var(--ehr-group-ink);
+    --scope-soft: var(--ehr-group-soft);
+    --scope-border: var(--ehr-group-border);
   }
 
   /* The patient level has no colour of its own: it takes the theme's primary. */
@@ -168,11 +184,21 @@
     border-color: var(--app-danger);
   }
 
-  /* The host's save actions, projected into the form footer. */
   /* Fill random sits at the right edge of a dialog's scrolling body: keep its focus ring inside. */
   app-entity-form .fill-random .p-button:focus-visible {
     outline-offset: -3px;
   }
+
+  /*
+   * The top bar's right side (test-data badge, refresh, theme, user) keeps its
+   * width: the context levels on the left shrink instead, rather than the badge
+   * wrapping under the icons when a third level shows.
+   */
+  sui-topbar .topbar-right {
+    flex-shrink: 0;
+  }
+
+  /* The host's save actions, projected into the form footer. */
 
   app-form-footer [actions] {
     display: flex;

@@ -3,8 +3,10 @@ import {TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {Router} from '@angular/router';
 import {Select} from 'primeng/select';
-import {aFacility, aPatient, aTenant, ComponentHarness, recordDispatches, renderComponent, RouteContext, setSelector} from '../../../../testing';
+import {aFacility, aGroup, aPatient, aTenant, ComponentHarness, recordDispatches, renderComponent, RouteContext, setSelector} from '../../../../testing';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
+import {GroupActions} from '../../../core/store/group/group.actions';
+import {selectAllGroups} from '../../../core/store/group/group.selectors';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectAllPatients, selectCurrentPatient} from '../../../core/store/patient/patient.selectors';
 import {selectRouteFacilityId} from '../../../core/store/router.selectors';
@@ -39,13 +41,15 @@ function selects(h: Harness): DebugElement[] {
   return h.fixture.debugElement.queryAll(By.directive(Select));
 }
 
-function selectFor(h: Harness, label: 'Tenant' | 'Facility' | 'Patient'): DebugElement {
+type Level = 'Tenant' | 'Facility' | 'Patient' | 'Group';
+
+function selectFor(h: Harness, label: Level): DebugElement {
   const found = selects(h).find((de) => (de.componentInstance as Select).ariaLabel === label);
   if (!found) throw new Error(`no ${label} select`);
   return found;
 }
 
-function optionsOf(h: Harness, label: 'Tenant' | 'Facility' | 'Patient'): {label: string; value: number; depth: number}[] {
+function optionsOf(h: Harness, label: Level): {label: string; value: number; depth: number}[] {
   return (selectFor(h, label).componentInstance as Select).options as never;
 }
 
@@ -284,6 +288,71 @@ describe('ContextSwitcherComponent', () => {
 
       selectFor(h, 'Patient').triggerEventHandler('ngModelChange', 12);
       expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'dashboard', 'patients', 12]);
+    });
+  });
+
+  describe('group level', () => {
+    const FLU = aGroup({id: 5, name: 'Flu cohort'});
+    const ASTHMA = aGroup({id: 6, name: 'Asthma cohort'});
+
+    async function renderGroup(route: RouteContext, groups = [FLU, ASTHMA]) {
+      const h = await render(route);
+      setSelector(h.store, selectAllGroups, groups);
+      h.detectChanges();
+      return h;
+    }
+
+    it('is absent outside the groups pages', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, url: '/t/1/f/2/dashboard'});
+      expect(h.query('.scope-group')).toBeNull();
+    });
+
+    it('asks for a pick on the groups page, with no open button', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, url: '/t/1/f/2/groups'});
+      expect(h.query('.scope-group')).not.toBeNull();
+      expect((selectFor(h, 'Group').componentInstance as Select).placeholder()).toBe('Pick a group');
+      expect(openHref(h, 'Open the group')).toBeNull();
+      expect(optionsOf(h, 'Group').map((o) => o.label)).toEqual(['Flu cohort', 'Asthma cohort']);
+    });
+
+    it('shows the picked group and links to it', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5});
+      expect(h.text('.scope-group .context-value')).toBe('Flu cohort');
+      expect(openHref(h, 'Open the group')).toBe('/t/1/f/2/groups/5');
+    });
+
+    it('offers the picked group by id before the list is loaded', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5}, []);
+      expect(optionsOf(h, 'Group')).toEqual([{label: 'Group 5', value: 5, depth: 0}]);
+    });
+
+    it("loads the facility's groups when the list is first opened, again for another facility", async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5});
+      const dispatches = recordDispatches(h.store);
+
+      selectFor(h, 'Group').triggerEventHandler('onShow', {});
+      selectFor(h, 'Group').triggerEventHandler('onShow', {});
+      expect(dispatches.actions).toEqual([GroupActions.loadGroups({tenantId: 1, facilityId: 2})]);
+
+      setSelector(h.store, selectRouteFacilityId, 4);
+      h.detectChanges();
+      selectFor(h, 'Group').triggerEventHandler('onShow', {});
+      expect(dispatches.actions).toEqual([
+        GroupActions.loadGroups({tenantId: 1, facilityId: 2}),
+        GroupActions.loadGroups({tenantId: 1, facilityId: 4}),
+      ]);
+    });
+
+    it('picking a group opens it on the groups dashboard', async () => {
+      const h = await renderGroup({tenantId: 1, facilityId: 2, groupId: 5});
+      const navigate = navigateSpy(h);
+
+      selectFor(h, 'Group').triggerEventHandler('ngModelChange', 5);
+      selectFor(h, 'Group').triggerEventHandler('ngModelChange', null);
+      expect(navigate).not.toHaveBeenCalled();
+
+      selectFor(h, 'Group').triggerEventHandler('ngModelChange', 6);
+      expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'groups', 6]);
     });
   });
 });

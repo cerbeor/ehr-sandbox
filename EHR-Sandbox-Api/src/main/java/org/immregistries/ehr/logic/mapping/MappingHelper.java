@@ -6,8 +6,34 @@ import org.hl7.fhir.r5.model.Coding;
 import org.hl7.fhir.r5.model.Extension;
 
 import java.text.SimpleDateFormat;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MappingHelper {
+
+    /** How an older FHIR import stored a birth order: HAPI's toString() of the IntegerType. */
+    private static final Pattern LEGACY_BIRTH_ORDER = Pattern.compile("IntegerType\\[(-?\\d+)]");
+
+    /**
+     * A stored birth order (PID-25, FHIR multipleBirthInteger) as a number, or null when
+     * it is not one. Never throws: the sandbox keeps whatever was entered, and HL7v2 still
+     * sends it as is. Also reads "IntegerType[3]", which imports stored before the fix.
+     */
+    public static Integer birthOrderNumber(String birthOrder) {
+        if (birthOrder == null) {
+            return null;
+        }
+        String value = birthOrder.trim();
+        Matcher legacy = LEGACY_BIRTH_ORDER.matcher(value);
+        if (legacy.matches()) {
+            value = legacy.group(1);
+        }
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     public static final String MALE_SEX = "M";
     public static final String FEMALE_SEX = "F";

@@ -77,10 +77,17 @@ public class PatientMapperR5 implements IPatientMapper<Patient> {
                 .setSystem(ContactPointSystem.EMAIL);
 
         p.setBirthDate(ehrPatient.getBirthDate());
-        if (ehrPatient.getBirthOrder() != null && !ehrPatient.getBirthOrder().equals("")) {
-            p.setMultipleBirth(new IntegerType().setValue(Integer.parseInt(ehrPatient.getBirthOrder())));
-        } else if (ehrPatient.getBirthFlag().equals(YES)) {
-            p.setMultipleBirth(new BooleanType(true));
+        Integer birthOrder = MappingHelper.birthOrderNumber(ehrPatient.getBirthOrder());
+        if (birthOrder != null) {
+            p.setMultipleBirth(new IntegerType(birthOrder));
+        } else {
+            if (StringUtils.isNotBlank(ehrPatient.getBirthOrder())) {
+                // FHIR can only carry a number here; HL7v2 (PID-25) still sends the value as is.
+                logger.warn("Birth order '{}' of patient {} is not a number: left out of multipleBirth", ehrPatient.getBirthOrder(), ehrPatient.getId());
+            }
+            if (YES.equals(ehrPatient.getBirthFlag())) {
+                p.setMultipleBirth(new BooleanType(true));
+            }
         }
         p.setGender(mappingHelperR5.toFhirGender(ehrPatient.getSex()));
 
@@ -258,7 +265,7 @@ public class PatientMapperR5 implements IPatientMapper<Patient> {
                     ehrPatient.setBirthFlag(NO);
                 }
             } else {
-                ehrPatient.setBirthOrder(String.valueOf(p.getMultipleBirthIntegerType()));
+                ehrPatient.setBirthOrder(p.getMultipleBirthIntegerType().getValueAsString());
             }
         }
 

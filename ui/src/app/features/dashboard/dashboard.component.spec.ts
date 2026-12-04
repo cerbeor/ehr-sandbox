@@ -2,7 +2,6 @@ import {Router} from '@angular/router';
 import {MessageService, ToastMessageOptions} from 'primeng/api';
 import {PatientActions} from '../../core/store/patient/patient.actions';
 import {adapter as patientAdapter, initialState as patientInitial} from '../../core/store/patient/patient.reducer';
-import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {aPatient, aVaccinationEvent, ComponentHarness, recordDispatches, renderComponent,} from '../../../testing';
 import {DashboardComponent} from './dashboard.component';
 
@@ -18,13 +17,10 @@ describe('DashboardComponent', () => {
     });
   }
 
-  it('loads the facility patients from the route context', async () => {
-    const h = await render({tenantId: 4, facilityId: 9});
-    const dispatches = recordDispatches(h.store);
+  it('has no refresh buttons in its cards: the top bar refreshes, and the search boxes get the room', async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
 
-    h.component.refreshPatients();
-
-    expect(dispatches.actions).toEqual([PatientActions.refresh()]);
+    expect(h.queryAll('.panel-header [aria-label^="Refresh"]').length).toBe(0);
   });
 
   it('renders a row per patient', async () => {
@@ -160,14 +156,5 @@ describe('DashboardComponent', () => {
     h.component.onFhirSent();
 
     expect(dispatches.actions).toEqual([PatientActions.refresh()]);
-  });
-
-  it('dispatches a vaccination refresh', async () => {
-    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
-    const dispatches = recordDispatches(h.store);
-
-    h.component.refreshVaccinations();
-
-    expect(dispatches.actions).toEqual([VaccinationActions.refresh()]);
   });
 });

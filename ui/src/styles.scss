@@ -168,6 +168,11 @@
     white-space: nowrap;
   }
 
+  /* With a table's toolbar in the header, the toolbar takes the free room (its search box grows into it), not the spacer. */
+  app-dashboard-panel .panel-header:has(.table-toolbar) .panel-spacer {
+    display: none;
+  }
+
   @container dashboard-panel (max-width: 46rem) {
     app-dashboard-panel .panel-header .table-toolbar .p-button-label {
       display: none;

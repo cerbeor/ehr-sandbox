@@ -383,7 +383,10 @@ field). Keys are left out, so "lot" does not match every row.
 A data table inside a dashboard card (`app-dashboard-panel`) shows its
 toolbar buttons and search box in the card's header, at the right, before the
 card's own actions: the card is the table's `DataTableToolbarHost`
-(sandbox-ui 0.15.0), so the pages need nothing. In a card narrower than 46rem
+(sandbox-ui 0.15.0), so the pages need nothing. The toolbar takes the room
+left in the header (the spacer hides, `styles.scss`) and its search box grows
+into it, up to 32rem (0.15.1). The dashboard's cards have no refresh buttons:
+the top bar's refresh reloads. In a card narrower than 46rem
 the header buttons show only their icon (container query in `styles.scss`;
 their tooltips name them).
 

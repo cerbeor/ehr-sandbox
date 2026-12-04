@@ -1,7 +1,6 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
-import {ButtonModule} from 'primeng/button';
 import {CardModule} from 'primeng/card';
 import {DialogModule} from 'primeng/dialog';
 import {EhrPatient, VaccinationEvent} from '../../core/models';
@@ -49,7 +48,6 @@ import {
   standalone: true,
   imports: [
     FhirSendDialogComponent,
-    ButtonModule,
     CardModule,
     DialogModule,
     PatientFormComponent,
@@ -69,17 +67,6 @@ import {
         [count]="patients().length"
         [loading]="patientsLoading()"
       >
-        <ng-container actions>
-          <p-button
-            icon="pi pi-refresh"
-            [text]="true"
-            size="small"
-            severity="secondary"
-            ariaLabel="Refresh patients"
-            (onClick)="refreshPatients()"
-          />
-        </ng-container>
-
         <app-patient-summary-table
           [patients]="patients()"
           [loading]="patientsLoading()"
@@ -109,17 +96,6 @@ import {
         [count]="vaccinations().length"
         [loading]="vaccinationsLoading()"
       >
-        <ng-container actions>
-          <p-button
-            icon="pi pi-refresh"
-            [text]="true"
-            size="small"
-            severity="secondary"
-            ariaLabel="Refresh vaccinations"
-            (onClick)="refreshVaccinations()"
-          />
-        </ng-container>
-
         @if (selectedPatientId() > 0) {
           <app-vaccination-summary-table
             [vaccinations]="vaccinations()"
@@ -291,14 +267,6 @@ export class DashboardComponent {
       'patients',
       patient.id,
     ]);
-  }
-
-  refreshPatients(): void {
-    this.store.dispatch(PatientActions.refresh());
-  }
-
-  refreshVaccinations(): void {
-    this.store.dispatch(VaccinationActions.refresh());
   }
 
   populateFacility(): void {

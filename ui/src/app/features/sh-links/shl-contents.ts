@@ -13,6 +13,63 @@ export interface ShlDocument {
   /** Resources in its bundle, per type, in order of first appearance. */
   resources: {type: string; count: number}[];
   narratives: ShlNarrative[];
+  /**
+   * What its clinical entries say, for a bundle sent without narratives (an
+   * IIS Sandbox sends its IPS in summary mode, its texts stripped).
+   */
+  summary: ShlSummarySection[];
+}
+
+/** One line of a summary: the entry's code, as its display or its code. */
+export interface ShlSummaryItem {
+  text: string;
+  date?: string;
+  /** The CVX code of an immunization, for the page to name the vaccine. */
+  cvx?: string;
+}
+
+export interface ShlSummarySection {
+  title: string;
+  items: ShlSummaryItem[];
+}
+
+/** The IPS sections, in the IPS order, with the element that holds each entry's code. */
+const SUMMARY_SECTIONS: {type: string; title: string; code: string; date: string[]}[] = [
+  {type: 'AllergyIntolerance', title: 'Allergies and intolerances', code: 'code', date: ['onsetDateTime', 'recordedDate']},
+  {type: 'MedicationStatement', title: 'Medications', code: 'medicationCodeableConcept', date: ['effectiveDateTime']},
+  {type: 'MedicationRequest', title: 'Medications', code: 'medicationCodeableConcept', date: ['authoredOn']},
+  {type: 'Condition', title: 'Problems', code: 'code', date: ['onsetDateTime', 'recordedDate']},
+  {type: 'Immunization', title: 'Immunizations', code: 'vaccineCode', date: ['occurrenceDateTime', 'occurrenceString']},
+  {type: 'Procedure', title: 'Procedures', code: 'code', date: ['performedDateTime']},
+  {type: 'Observation', title: 'Results', code: 'code', date: ['effectiveDateTime']},
+];
+
+const CVX_SYSTEM = 'http://hl7.org/fhir/sid/cvx';
+
+function codeText(concept: Json | undefined, reference?: Json): {text: string; cvx?: string} {
+  const codings: Json[] = Array.isArray(concept?.['coding']) ? concept['coding'] : [];
+  const cvx = codings.find((coding) => coding?.['system'] === CVX_SYSTEM)?.['code'];
+  const named = concept?.['text'] ?? codings.find((coding) => coding?.['display'])?.['display'] ?? reference?.['display'];
+  if (named) return {text: String(named), cvx};
+  const first = codings.find((coding) => coding?.['code']);
+  if (cvx) return {text: `CVX ${cvx}`, cvx};
+  if (first) return {text: `${String(first['system'] ?? '').split('/').pop() || 'Code'} ${first['code']}`};
+  return {text: 'No code'};
+}
+
+function summaryOf(bundle: Json | undefined): ShlSummarySection[] {
+  const resources: Json[] = (Array.isArray(bundle?.['entry']) ? bundle['entry'] : []).map((e: Json) => e?.['resource']).filter(isObject);
+  const sections = new Map<string, ShlSummaryItem[]>();
+  for (const {type, title, code, date} of SUMMARY_SECTIONS) {
+    for (const resource of resources.filter((r) => r['resourceType'] === type)) {
+      const {text, cvx} = codeText(resource[code], resource['medicationReference']);
+      const when = date.map((field) => resource[field]).find((value) => typeof value === 'string');
+      const items = sections.get(title) ?? [];
+      items.push({text, ...(when ? {date: when} : {}), ...(cvx ? {cvx} : {})});
+      sections.set(title, items);
+    }
+  }
+  return [...sections].map(([title, items]) => ({title, items}));
 }
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -63,6 +120,7 @@ export function readShlDocument(raw: string): ShlDocument {
       isJson: false,
       resources: [],
       narratives: [],
+      summary: [],
     };
   }
   const credential = isObject(value['vc']) ? value['vc'] : value;
@@ -82,12 +140,14 @@ export function readShlDocument(raw: string): ShlDocument {
     const type = entry?.['resource']?.['resourceType'];
     if (type) counts.set(type, (counts.get(type) ?? 0) + 1);
   }
+  const narratives = narrativesOf(bundle, bundle ? undefined : value);
   return {
     kind,
     text: JSON.stringify(value, null, 2),
     isJson: true,
     resources: [...counts].map(([type, count]) => ({type, count})),
-    narratives: narrativesOf(bundle, bundle ? undefined : value),
+    narratives,
+    summary: narratives.length ? [] : summaryOf(bundle),
   };
 }
 

@@ -1,21 +1,28 @@
-import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, inject, LOCALE_ID, signal} from '@angular/core';
+import {DatePipe, formatDate} from '@angular/common';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, LOCALE_ID, signal} from '@angular/core';
 import {Store} from '@ngrx/store';
 import {CodeEditorComponent, DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
+import {DialogModule} from 'primeng/dialog';
 import {MessageModule} from 'primeng/message';
 import {TabsModule} from 'primeng/tabs';
 import {TagModule} from 'primeng/tag';
-import {ReceivedHistoryDTO} from '../../core/models';
+import {TooltipModule} from 'primeng/tooltip';
+import {EhrPatient, ReceivedHistoryDTO} from '../../core/models';
 import {SmartHealthLinkService} from '../../core/services/fhir/smart-health-link.service';
 import {selectCodeSet} from '../../core/store/code-maps/code-maps.selectors';
 import {selectCurrentFacility} from '../../core/store/facility/facility.selectors';
-import {selectRouteTenantId} from '../../core/store/router.selectors';
+import {PatientActions} from '../../core/store/patient/patient.actions';
+import {selectAllPatients, selectPatientsLoading} from '../../core/store/patient/patient.selectors';
+import {selectRouteFacilityId, selectRouteTenantId} from '../../core/store/router.selectors';
 import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
 import {parseApiDate} from '../../shared/util/date';
 import {dateSearchText, recordSearchText} from '../../shared/util/search-text';
 import {DashboardPanelComponent} from '../dashboard/dashboard-panel/dashboard-panel.component';
-import {cleanShlLink, readShlDocument, shlErrorText} from './shl-contents';
+import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
+import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../patient/remote-history/remote-history-dialog.component';
+import {PATIENT_MATCH_TAGS, PatientMatch, patientMatch} from './patient-match';
+import {cleanShlLink, readShlDocument, shlErrorText, ShlSummaryItem} from './shl-contents';
 import {ShlLinkFormComponent} from './shl-link-form.component';
 
 interface ImmunizationRow extends DataRow {
@@ -29,14 +36,34 @@ interface ImmunizationRow extends DataRow {
   status: string;
 }
 
+interface LocalPatientRow extends DataRow {
+  searchText: string;
+  patient: EhrPatient;
+  name: string;
+  birthDate: Date | undefined;
+  mrn: string;
+  match: PatientMatch | null;
+}
+
 type ResultTab = 'contents' | 'history';
+
+const MATCH_ORDER: Record<string, number> = {identifier: 0, demographics: 1, none: 2};
+
+/** The identifier a person would call the MRN: the MR one, else the first. */
+function mrnOf(patient: EhrPatient): string {
+  const identifiers = patient.identifiers ?? [];
+  return (identifiers.find((identifier) => identifier.type === 'MR') ?? identifiers[0])?.value ?? '';
+}
 
 /**
  * The old UI's SMART Health Links page: paste a link (with its passcode and,
  * to check the cards' signatures, the issuer's public key), then see what it
  * holds, file by file with any IPS narrative, or as the patient and
  * immunizations the EHR reads from it. The backend fetches the link from
- * wherever it points; nothing is saved.
+ * wherever it points and saves nothing: the received patient is imported as
+ * a new one or merged into a local one through the patient form, and its
+ * immunizations through the Remote history dialog, as the old UI's IPS
+ * display did.
  */
 @Component({
   selector: 'app-sh-links-page',
@@ -44,13 +71,17 @@ type ResultTab = 'contents' | 'history';
   imports: [
     DatePipe,
     ButtonModule,
+    DialogModule,
     MessageModule,
     TabsModule,
     TagModule,
+    TooltipModule,
     CodeEditorComponent,
     DataTableComponent,
     DashboardPanelComponent,
     ShlLinkFormComponent,
+    PatientFormComponent,
+    RemoteHistoryDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -66,7 +97,8 @@ type ResultTab = 'contents' | 'history';
       <p class="intro">
         A SMART Health Link shares health records, such as an International Patient Summary or SMART
         Health Cards, behind a single link. Paste one to see what it holds. The backend fetches the link
-        from the server it points to and decrypts it. Nothing is saved.
+        from the server it points to and decrypts it. Nothing is saved until you import or merge the
+        patient or its immunizations, through their forms.
       </p>
 
       <app-dashboard-panel title="Link" icon="pi pi-link">
@@ -108,7 +140,7 @@ type ResultTab = 'contents' | 'history';
                           }
                         </div>
                       }
-                      <div class="document-body" [class.split]="document.narratives.length">
+                      <div class="document-body" [class.split]="document.narratives.length || document.summary.length">
                         @if (document.narratives.length) {
                           <div class="narratives">
                             @for (narrative of document.narratives; track $index) {
@@ -116,6 +148,25 @@ type ResultTab = 'contents' | 'history';
                                 <h3>{{ narrative.title }}</h3>
                                 <!-- Angular sanitizes this: a link's narrative can't run scripts here. -->
                                 <div class="narrative" [innerHTML]="narrative.html"></div>
+                              </section>
+                            }
+                          </div>
+                        } @else if (document.summary.length) {
+                          <div class="narratives summary">
+                            <p class="hint">The document carries no narrative. Its entries say:</p>
+                            @for (section of document.summary; track section.title) {
+                              <section>
+                                <h3>{{ section.title }}</h3>
+                                <ul>
+                                  @for (item of section.items; track $index) {
+                                    <li>
+                                      {{ vaccineName(item) }}
+                                      @if (item.date) {
+                                        <span class="muted"> · {{ summaryDate(item.date) }}</span>
+                                      }
+                                    </li>
+                                  }
+                                </ul>
                               </section>
                             }
                           </div>
@@ -132,24 +183,77 @@ type ResultTab = 'contents' | 'history';
             <p-tabpanel value="history">
               @if (history(); as received) {
                 <div class="history">
-                  <app-dashboard-panel title="Patient" icon="pi pi-user">
-                    @if (received.patient; as patient) {
-                      <dl class="facts">
-                        <dt>Name</dt>
-                        <dd>{{ patientName() || '—' }}</dd>
-                        <dt>Birth date</dt>
-                        <dd>{{ birthDate() ? (birthDate() | date: 'mediumDate') : '—' }}</dd>
-                        <dt>Sex</dt>
-                        <dd>{{ patient.sex || '—' }}</dd>
-                        @for (identifier of patient.identifiers ?? []; track $index) {
-                          <dt>{{ identifier.type || 'Identifier' }}</dt>
-                          <dd class="mono">{{ identifier.value }}@if (identifier.system) {<span class="muted"> · {{ identifier.system }}</span>}</dd>
-                        }
-                      </dl>
-                    } @else {
-                      <p class="panel-note hint">The link names no patient.</p>
-                    }
-                  </app-dashboard-panel>
+                  <div class="patients">
+                    <app-dashboard-panel title="Received patient" icon="pi pi-user">
+                      @if (received.patient; as patient) {
+                        <dl class="facts">
+                          <dt>Name</dt>
+                          <dd>{{ patientName() || '—' }}</dd>
+                          <dt>Birth date</dt>
+                          <dd>{{ birthDate() ? (birthDate() | date: 'mediumDate') : '—' }}</dd>
+                          <dt>Sex</dt>
+                          <dd>{{ patient.sex || '—' }}</dd>
+                          @for (identifier of patient.identifiers ?? []; track $index) {
+                            <dt>{{ identifier.type || 'Identifier' }}</dt>
+                            <dd class="mono">{{ identifier.value }}@if (identifier.system) {<span class="muted"> · {{ identifier.system }}</span>}</dd>
+                          }
+                        </dl>
+                      } @else {
+                        <p class="panel-note hint">The link names no patient.</p>
+                      }
+                      @if (received.patient) {
+                        <div class="patient-actions">
+                          <p-button
+                            label="Import as a new patient"
+                            icon="pi pi-user-plus"
+                            size="small"
+                            [outlined]="true"
+                            (onClick)="openPatientImport()"
+                          />
+                          <p-button
+                            label="Merge into the selected patient"
+                            icon="pi pi-arrow-right-arrow-left"
+                            size="small"
+                            [outlined]="true"
+                            [disabled]="!selectedLocal()"
+                            [pTooltip]="patientMergeTooltip()"
+                            tooltipPosition="bottom"
+                            (onClick)="openPatientMerge()"
+                          />
+                        </div>
+                      }
+                    </app-dashboard-panel>
+                    <app-dashboard-panel title="Local patients" icon="pi pi-users" [count]="localRows().length" [loading]="patientsLoading()">
+                      <sui-data-table
+                        [rows]="localRows()"
+                        [columns]="localColumns"
+                        [paginated]="false"
+                        [scrollable]="true"
+                        [clickable]="true"
+                        [activeId]="selectedLocalId() ?? -1"
+                        [searchFields]="['searchText']"
+                        searchPlaceholder="Search local patients"
+                        emptyMessage="No patient in this facility yet: import the received one."
+                        (rowSelect)="toggleLocal($event.id)"
+                      >
+                        <ng-template #cell let-row let-column="column">
+                          @switch (column.field) {
+                            @case ('birthDate') {
+                              {{ row.birthDate ? (row.birthDate | date: 'mediumDate') : '—' }}
+                            }
+                            @case ('match') {
+                              @if (matchTag(row); as tag) {
+                                <p-tag [value]="tag.text" [severity]="tag.severity" [rounded]="true" />
+                              }
+                            }
+                            @default {
+                              {{ row[column.field] || '—' }}
+                            }
+                          }
+                        </ng-template>
+                      </sui-data-table>
+                    </app-dashboard-panel>
+                  </div>
                   <app-dashboard-panel title="Immunizations" icon="pi pi-shield" [count]="immunizations().length">
                     <sui-data-table
                       [rows]="immunizations()"
@@ -160,6 +264,16 @@ type ResultTab = 'contents' | 'history';
                       searchPlaceholder="Search immunizations"
                       emptyMessage="The link holds no immunization."
                     >
+                      <p-button
+                        toolbar
+                        label="Merge the immunizations"
+                        icon="pi pi-arrow-right-arrow-left"
+                        size="small"
+                        [disabled]="!selectedLocal() || !immunizations().length"
+                        [pTooltip]="immunizationMergeTooltip()"
+                        tooltipPosition="bottom"
+                        (onClick)="openImmunizationMerge()"
+                      />
                       <ng-template #cell let-row let-column="column">
                         @switch (column.field) {
                           @case ('administeredDate') {
@@ -178,6 +292,28 @@ type ResultTab = 'contents' | 'history';
           </p-tabpanels>
         </p-tabs>
       }
+
+      <p-dialog
+        [header]="patientDraftTitle()"
+        [visible]="!!patientDraft()"
+        (visibleChange)="$event || patientDraft.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        appendTo="body"
+        styleClass="form-dialog"
+      >
+        @if (patientDraft(); as draft) {
+          <app-patient-form
+            [patient]="draft"
+            [comparedPatient]="draft.id ? (selectedLocal() ?? undefined) : undefined"
+            (saved)="onPatientSaved($event)"
+            (cancelled)="patientDraft.set(null)"
+          />
+        }
+      </p-dialog>
+
+      <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" />
     </div>
   `,
   styleUrl: './sh-links-page.component.scss',
@@ -188,6 +324,9 @@ export class ShLinksPageComponent {
   private readonly locale = inject(LOCALE_ID);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
+  readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly patients = this.store.selectSignal(selectAllPatients);
+  readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
   readonly facility = this.store.selectSignal(selectCurrentFacility);
   private readonly cvxCodes = this.store.selectSignal(selectCodeSet('VACCINATION_CVX_CODE'));
 
@@ -237,6 +376,114 @@ export class ShLinksPageComponent {
       };
     });
   });
+
+  readonly localColumns: DataColumn[] = [
+    {field: 'name', header: 'Name'},
+    {field: 'birthDate', header: 'Birth date'},
+    {field: 'mrn', header: 'MRN', mono: true},
+    {field: 'match', header: 'Match', width: '13rem'},
+  ];
+
+  /** The facility's patients, the ones that look like the received patient first. */
+  readonly localRows = computed<LocalPatientRow[]>(() => {
+    const received = this.history()?.patient;
+    return this.patients()
+      .map((patient) => {
+        const birthDate = parseApiDate(patient.birthDate);
+        const name = patientDisplayName(patient) || `Patient ${patient.id}`;
+        return {
+          id: patient.id ?? -1,
+          searchText: recordSearchText(patient, name, dateSearchText(birthDate, 'mediumDate', this.locale)),
+          patient,
+          name,
+          birthDate,
+          mrn: mrnOf(patient),
+          match: received ? patientMatch(received, patient) : null,
+        };
+      })
+      .sort((a, b) => MATCH_ORDER[a.match ?? 'none'] - MATCH_ORDER[b.match ?? 'none']);
+  });
+
+  /** The local patient the received one is imported into: the single identifier match, until the user picks. */
+  readonly selectedLocalId = linkedSignal<number | null>(() => {
+    const matches = this.localRows().filter((row) => row.match === 'identifier');
+    return matches.length === 1 ? matches[0].id : null;
+  });
+  readonly selectedLocal = computed(() => this.localRows().find((row) => row.id === this.selectedLocalId())?.patient ?? null);
+
+  /** What the patient form opens on: the received patient, with the local id when merging. */
+  readonly patientDraft = signal<EhrPatient | null>(null);
+  readonly patientDraftTitle = computed(() =>
+    this.patientDraft()?.id ? `Merge into ${patientDisplayName(this.selectedLocal()) || 'the local patient'}` : 'Import the patient',
+  );
+  readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
+  readonly patientMergeTooltip = computed(() =>
+    this.selectedLocal() ? 'Open the selected local patient with the received values' : 'Select a local patient first',
+  );
+  readonly immunizationMergeTooltip = computed(() =>
+    this.selectedLocal()
+      ? "Compare them with the selected local patient's history, then import or merge them"
+      : 'Select or import the local patient first',
+  );
+
+  constructor() {
+    // The local patients the received one may be.
+    effect(() => {
+      const tenantId = this.tenantId();
+      const facilityId = this.facilityId();
+      if (tenantId > 0 && facilityId > 0) this.store.dispatch(PatientActions.loadPatients({tenantId, facilityId}));
+    });
+  }
+
+  matchTag(row: LocalPatientRow): (typeof PATIENT_MATCH_TAGS)[PatientMatch] | null {
+    return row.match ? PATIENT_MATCH_TAGS[row.match] : null;
+  }
+
+  toggleLocal(id: number): void {
+    this.selectedLocalId.set(this.selectedLocalId() === id ? null : id);
+  }
+
+  openPatientImport(): void {
+    const received = this.history()?.patient;
+    if (received) this.patientDraft.set({...structuredClone(received), id: undefined});
+  }
+
+  openPatientMerge(): void {
+    const received = this.history()?.patient;
+    const local = this.selectedLocal();
+    if (received && local) this.patientDraft.set({...structuredClone(received), id: local.id});
+  }
+
+  /** A created patient (the API answers its id) becomes the selected one. */
+  onPatientSaved(result: EhrPatient | number): void {
+    this.patientDraft.set(null);
+    const id = typeof result === 'number' ? result : result?.id;
+    if (id) this.selectedLocalId.set(id);
+    this.store.dispatch(PatientActions.loadPatients({tenantId: this.tenantId(), facilityId: this.facilityId()}));
+  }
+
+  openImmunizationMerge(): void {
+    const local = this.selectedLocal();
+    if (!local?.id) return;
+    this.remoteHistoryTarget.set({
+      tenantId: this.tenantId(),
+      facilityId: this.facilityId(),
+      patientId: local.id,
+      label: patientDisplayName(local) || `Patient ${local.id}`,
+      received: {from: 'the SMART Health Link', vaccinations: this.history()?.vaccinationEvents ?? []},
+    });
+  }
+
+  /** A summary line, with the vaccine's name when the code set knows its CVX code. */
+  vaccineName(item: ShlSummaryItem): string {
+    const label = item.cvx ? this.cvxCodes()?.[item.cvx]?.label : undefined;
+    return label ? `${label} (CVX ${item.cvx})` : item.text;
+  }
+
+  summaryDate(value: string): string {
+    const date = parseApiDate(value);
+    return date ? formatDate(date, 'mediumDate', this.locale) : value;
+  }
 
   read(): void {
     const url = cleanShlLink(this.url());

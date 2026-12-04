@@ -57,6 +57,49 @@ describe('readShlDocument', () => {
     expect(document.narratives).toEqual([{title: 'Summary', html: '<div>Jane</div>'}]);
   });
 
+  it("summarizes the entries of a summary-mode IPS, which carries no narrative, as an IIS Sandbox sends it", () => {
+    const absent = (code: string, display: string) => ({coding: [{system: 'http://hl7.org/fhir/uv/ips/CodeSystem/absent-unknown-uv-ips', code, display}]});
+    const bundle = {
+      resourceType: 'Bundle',
+      entry: [
+        {resource: {resourceType: 'Composition', title: 'Patient Summary as of 12/04/2026'}},
+        {resource: {resourceType: 'Patient'}},
+        {resource: {resourceType: 'Immunization', vaccineCode: {coding: [{system: 'http://hl7.org/fhir/sid/cvx', code: '94'}]}, occurrenceDateTime: '2026-12-04T00:00:00-05:00'}},
+        {resource: {resourceType: 'Immunization', vaccineCode: {text: 'Flu', coding: [{system: 'http://hl7.org/fhir/sid/cvx', code: '140'}]}}},
+        {resource: {resourceType: 'Immunization', vaccineCode: {coding: [{system: 'urn:oid:1.2.3', code: 'X1'}]}}},
+        {resource: {resourceType: 'Immunization'}},
+        {resource: {resourceType: 'AllergyIntolerance', code: absent('no-allergy-info', 'No information about allergies')}},
+        {resource: {resourceType: 'MedicationStatement', medicationCodeableConcept: absent('no-medication-info', 'No information about medications')}},
+        {resource: {resourceType: 'MedicationRequest', medicationReference: {display: 'Aspirin'}, authoredOn: '2026-01-02'}},
+        {resource: {resourceType: 'Condition', code: absent('no-problem-info', 'No information about problems')}},
+        {resource: {resourceType: 'Organization', name: 'o'}},
+      ],
+    };
+    const document = readShlDocument(JSON.stringify({credentialSubject: {fhirBundle: bundle}}));
+
+    expect(document.narratives).toEqual([]);
+    expect(document.summary).toEqual([
+      {title: 'Allergies and intolerances', items: [{text: 'No information about allergies'}]},
+      {title: 'Medications', items: [{text: 'No information about medications'}, {text: 'Aspirin', date: '2026-01-02'}]},
+      {title: 'Problems', items: [{text: 'No information about problems'}]},
+      {
+        title: 'Immunizations',
+        items: [
+          {text: 'CVX 94', date: '2026-12-04T00:00:00-05:00', cvx: '94'},
+          {text: 'Flu', cvx: '140'},
+          {text: 'urn:oid:1.2.3 X1'},
+          {text: 'No code'},
+        ],
+      },
+    ]);
+  });
+
+  it('summarizes nothing when the document has its narratives, or no bundle', () => {
+    expect(readShlDocument(JSON.stringify(IPS)).summary).toEqual([]);
+    expect(readShlDocument('{"resourceType":"Immunization","vaccineCode":{"text":"Flu"}}').summary).toEqual([]);
+    expect(readShlDocument('https://shl.example/file/1').summary).toEqual([]);
+  });
+
   it('keeps what is not a JSON object as text: a file location, anything else', () => {
     expect(readShlDocument('https://shl.example/file/1')).toEqual(
       jasmine.objectContaining({kind: 'File location', text: 'https://shl.example/file/1', isJson: false}),

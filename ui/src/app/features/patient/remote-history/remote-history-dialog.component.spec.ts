@@ -28,9 +28,9 @@ describe('RemoteHistoryDialogComponent', () => {
     vaccinations.readVaccinations.and.returnValue(of(local));
   });
 
-  async function render(): Promise<ComponentHarness<RemoteHistoryDialogComponent>> {
+  async function render(target: RemoteHistoryTarget = TARGET): Promise<ComponentHarness<RemoteHistoryDialogComponent>> {
     return renderComponent(RemoteHistoryDialogComponent, {
-      inputs: {target: TARGET},
+      inputs: {target},
       state: {
         registry: {...registryAdapter.setAll([aRegistry({id: 4, name: 'State IIS'})], registryInitial), selectedId: 4},
         codeMaps: {
@@ -110,6 +110,21 @@ describe('RemoteHistoryDialogComponent', () => {
     expect(links.importShlinkForPatient).toHaveBeenCalledWith(1, 2, 3, 'shlink:/eyJ1cmwi', 'p', '');
     expect(h.component.receivedRows().map((r) => r.lot)).toEqual(['X']);
     expect(vaccinations.postVaccination).not.toHaveBeenCalled();
+  });
+
+  it('starts on immunizations already received, offering no source to fetch from', async () => {
+    const given = [flu(undefined, '2025-10-01', 'LOT-1'), flu(undefined, '2023-01-02', 'Y')];
+    const h = await render({...TARGET, received: {from: 'the SMART Health Link', vaccinations: given}});
+    h.detectChanges();
+
+    expect(h.component.receivedRows().map((r) => [r.lot, h.component.matchTag(r).text])).toEqual([
+      ['LOT-1', 'In local history'],
+      ['Y', 'New'],
+    ]);
+    expect(document.body.textContent).toContain('Received from the SMART Health Link');
+    expect(document.querySelector('.remote-history p-tabs')).toBeNull();
+    expect(remote.fetchFromIis).not.toHaveBeenCalled();
+    expect(links.importShlinkForPatient).not.toHaveBeenCalled();
   });
 
   it('shows why nothing came, and asks for nothing without an IIS or a link', async () => {

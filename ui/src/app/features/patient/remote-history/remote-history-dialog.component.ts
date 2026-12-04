@@ -46,6 +46,11 @@ export interface RemoteHistoryTarget {
   facilityId: number;
   patientId: number;
   label: string;
+  /**
+   * Immunizations already received elsewhere (the SH Links page): the dialog
+   * starts on them, says where they came from, and offers no source to fetch.
+   */
+  received?: {from: string; vaccinations: VaccinationEvent[]};
 }
 
 type Source = 'iis' | 'shl';
@@ -115,52 +120,59 @@ const MATCH_TAGS: Record<MatchStatus, {text: string; severity: 'success' | 'info
     >
       @if (target()) {
         <div class="remote-history">
-          <p class="hint">
-            Fetch this patient's immunizations from an IIS or a SMART Health Link, compare them with the
-            local history, then import or merge them. Nothing is saved until you save the form.
-          </p>
-          <p-tabs [value]="source()" (valueChange)="source.set($any($event))">
-            <p-tablist>
-              <p-tab value="iis">From an IIS</p-tab>
-              <p-tab value="shl">From a SMART Health Link</p-tab>
-            </p-tablist>
-            <p-tabpanels>
-              <p-tabpanel value="iis">
-                <div class="source">
-                  <div class="field">
-                    <label for="remote-history-registry">IIS</label>
-                    <p-select
-                      inputId="remote-history-registry"
-                      [options]="registryOptions()"
-                      optionLabel="name"
-                      optionValue="id"
-                      [ngModel]="registryId()"
-                      (ngModelChange)="registryId.set($event ?? undefined)"
-                      placeholder="Pick an IIS"
-                      emptyMessage="No IIS connection: add one in Settings"
-                      appendTo="body"
+          @if (target()?.received; as given) {
+            <p class="hint">
+              Received from {{ given.from }}. Compare them with the local history, then import or merge them.
+              Nothing is saved until you save the form.
+            </p>
+          } @else {
+            <p class="hint">
+              Fetch this patient's immunizations from an IIS or a SMART Health Link, compare them with the
+              local history, then import or merge them. Nothing is saved until you save the form.
+            </p>
+            <p-tabs [value]="source()" (valueChange)="source.set($any($event))">
+              <p-tablist>
+                <p-tab value="iis">From an IIS</p-tab>
+                <p-tab value="shl">From a SMART Health Link</p-tab>
+              </p-tablist>
+              <p-tabpanels>
+                <p-tabpanel value="iis">
+                  <div class="source">
+                    <div class="field">
+                      <label for="remote-history-registry">IIS</label>
+                      <p-select
+                        inputId="remote-history-registry"
+                        [options]="registryOptions()"
+                        optionLabel="name"
+                        optionValue="id"
+                        [ngModel]="registryId()"
+                        (ngModelChange)="registryId.set($event ?? undefined)"
+                        placeholder="Pick an IIS"
+                        emptyMessage="No IIS connection: add one in Settings"
+                        appendTo="body"
+                      />
+                    </div>
+                    <p-button
+                      label="Fetch the history"
+                      icon="pi pi-cloud-download"
+                      [loading]="fetching()"
+                      [disabled]="!registryId() || busy()"
+                      (onClick)="fetchFromIis()"
                     />
                   </div>
-                  <p-button
-                    label="Fetch the history"
-                    icon="pi pi-cloud-download"
-                    [loading]="fetching()"
-                    [disabled]="!registryId() || busy()"
-                    (onClick)="fetchFromIis()"
-                  />
-                </div>
-                <small class="hint">
-                  Finds the patient on the IIS with Patient/$match, then reads its immunizations with
-                  Patient/$everything. The backend also keeps the IIS's recommendations.
-                </small>
-              </p-tabpanel>
-              <p-tabpanel value="shl">
-                <app-shl-link-form idPrefix="remote-history-shl" [(url)]="url" [(passcode)]="passcode" [(jwk)]="jwk" (submitted)="readLink()">
-                  <p-button type="submit" label="Read the link" icon="pi pi-link" [loading]="reading()" [disabled]="!url().trim() || busy()" />
-                </app-shl-link-form>
-              </p-tabpanel>
-            </p-tabpanels>
-          </p-tabs>
+                  <small class="hint">
+                    Finds the patient on the IIS with Patient/$match, then reads its immunizations with
+                    Patient/$everything. The backend also keeps the IIS's recommendations.
+                  </small>
+                </p-tabpanel>
+                <p-tabpanel value="shl">
+                  <app-shl-link-form idPrefix="remote-history-shl" [(url)]="url" [(passcode)]="passcode" [(jwk)]="jwk" (submitted)="readLink()">
+                    <p-button type="submit" label="Read the link" icon="pi pi-link" [loading]="reading()" [disabled]="!url().trim() || busy()" />
+                  </app-shl-link-form>
+                </p-tabpanel>
+              </p-tabpanels>
+            </p-tabs>
+          }
 
           @if (error(); as message) {
             <p-message severity="error" [text]="message" />
@@ -356,11 +368,11 @@ export class RemoteHistoryDialogComponent {
   constructor() {
     this.store.dispatch(RegistryActions.loadRegistries());
 
-    // A new patient starts over: its local history, nothing received, nothing picked.
+    // A new patient starts over: its local history, nothing received (unless given), nothing picked.
     effect(() => {
       const target = this.target();
       untracked(() => {
-        this.received.set(null);
+        this.received.set(target?.received?.vaccinations ?? null);
         this.selectedLocalId.set(null);
         this.error.set(undefined);
         this.draft.set(null);

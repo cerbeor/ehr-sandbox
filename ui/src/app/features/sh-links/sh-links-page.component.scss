@@ -83,6 +83,21 @@
   }
 }
 
+.summary {
+  .hint {
+    margin: 0 0 v.$spacing-sm;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -100,6 +115,20 @@
   }
 }
 
+.patients {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: v.$spacing-md;
+  align-items: start;
+}
+
+.patient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: v.$spacing-sm;
+  padding: 0 v.$spacing-md v.$spacing-md;
+}
+
 .panel-note {
   margin: 0;
   padding: v.$spacing-md;
@@ -110,7 +139,8 @@
 }
 
 @media (max-width: v.$breakpoint-lg) {
-  .document-body.split {
+  .document-body.split,
+  .patients {
     grid-template-columns: 1fr;
   }
 }

@@ -30,8 +30,8 @@ module.exports = function (config) {
       check: {
         global: {
           statements: 87,
-          branches: 74,
-          functions: 77,
+          branches: 75,
+          functions: 78,
           lines: 87,
         },
       },

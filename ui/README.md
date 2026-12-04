@@ -421,8 +421,25 @@ link is the request body, passcode and key are parameters; the service in
 this UI used GETs with the link as a parameter, so it was rewritten. The
 backend fetches the link from wherever it points, and answers failures as
 a 500 with the reason as text: these calls are in `SILENT_ERROR_PATTERNS`,
-the page shows the reason. Merging the history into a local patient waits
-for the patients' Remote history tool.
+the page shows the reason.
+
+A document with no narrative gets a summary of its clinical entries instead
+(`readShlDocument`'s `summary`: allergies, medications, problems,
+immunizations, procedures, results, each entry's code display or code, CVX
+codes named from the code maps): an IIS Sandbox sends its IPS in summary
+mode, its narratives stripped. The patient history is the old IPS display:
+the received patient beside the facility's patients (loaded by the page),
+`patient-match.ts` tagging the look-alikes (same identifier value, and
+system when both name one; else same first name, last name and birth day)
+and listing them first; the single identifier match is selected until the
+user picks. Import as a new patient opens the patient form on the received
+values, Merge into the selected patient on them with the local id and the
+local values as "Previously:" hints; a saved patient becomes the selected
+one. Merge the immunizations opens the Remote history dialog on the
+selected patient with the received immunizations (`RemoteHistoryTarget.received`:
+no source to fetch from, the same compare, import and merge). A link to an
+IIS Sandbox's stored manifest needs its public key (its `kid` is in the
+card) to read.
 
 The Remote history tool (a patient's record tool, on the patient page and
 the facility dashboard) is the old fetch-and-load dialog:

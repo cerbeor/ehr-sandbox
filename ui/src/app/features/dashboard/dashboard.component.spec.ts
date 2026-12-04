@@ -121,7 +121,7 @@ describe('DashboardComponent', () => {
     expect(h.component.messagingTitle()).toBe('Send VXU — vaccination update');
   });
 
-  it('still reports unmigrated dialogs instead of failing silently', async () => {
+  it('reports a tool it does not handle instead of failing silently', async () => {
     const h = await render({tenantId: 4, facilityId: 9});
     const messageService = h.fixture.debugElement.injector.get(MessageService);
     const messages: ToastMessageOptions[] = [];
@@ -129,10 +129,11 @@ describe('DashboardComponent', () => {
       messages.push(message);
     });
 
-    h.component.onPatientTool({action: 'json', patient: patients[0]});
+    // No immunization tool offers an IPS bundle: a request for one still says so.
+    h.component.onVaccinationTool({action: 'ips', vaccination: aVaccinationEvent({id: 11})});
 
     expect(messages.length).toBe(1);
-    expect(messages[0].summary).toContain('Raw record inspection');
+    expect(messages[0].summary).toContain('IPS bundle');
   });
 
   it('opens the FHIR send dialog for a patient, its IPS bundle, or an immunization', async () => {
@@ -176,6 +177,18 @@ describe('DashboardComponent', () => {
     const vaccination = aVaccinationEvent({id: 11});
     h.component.onVaccinationTool({action: 'localCopy', vaccination});
     expect(h.component.localCopyTarget()).toEqual(jasmine.objectContaining({patientId: 1, vaccination}));
+  });
+
+  it('shows a patient, or an immunization, in the JSON viewer', async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
+    const open = spyOn(h.component.jsonViewer(), 'open');
+
+    h.component.onPatientTool({action: 'json', patient: patients[1]});
+    expect(JSON.parse(open.calls.mostRecent().args[0]).id).toBe(2);
+
+    h.component.onVaccinationTool({action: 'json', vaccination: aVaccinationEvent({id: 11})});
+    expect(JSON.parse(open.calls.mostRecent().args[0]).id).toBe(11);
+    expect(h.component.jsonTitle()).toBe('JSON — Immunization #11');
   });
 
   it('refreshes the patients (feedback counts) and the acknowledgements after a send', async () => {

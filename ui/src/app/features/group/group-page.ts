@@ -1,4 +1,5 @@
-import {computed, Directive, effect, inject, signal} from '@angular/core';
+import {computed, Directive, effect, inject, signal, viewChild} from '@angular/core';
+import {JsonViewerDialogComponent} from '@cerbeor/sandbox-ui/ui';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
@@ -48,8 +49,10 @@ export abstract class GroupPage {
   readonly formOpen = signal(false);
   readonly editingGroup = signal<EhrGroup | undefined>(undefined);
   readonly pickerOpen = signal(false);
-  readonly jsonOpen = signal(false);
+  /** The library's JSON viewer, placed once in each page's template. */
+  readonly jsonViewer = viewChild(JsonViewerDialogComponent);
   readonly jsonTitle = signal('JSON');
+  /** The text last shown in the viewer. */
   readonly jsonText = signal('');
 
   constructor() {
@@ -161,7 +164,7 @@ export abstract class GroupPage {
   private showJson(title: string, text: string): void {
     this.jsonTitle.set(title);
     this.jsonText.set(text);
-    this.jsonOpen.set(true);
+    this.jsonViewer()?.open(text);
   }
 
   private fail(summary: string, err: unknown): void {

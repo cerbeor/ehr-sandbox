@@ -28,7 +28,6 @@
 
 .placeholder { margin: 0; padding: v.$spacing-lg v.$spacing-sm; text-align: center; font-size: 0.82rem; color: var(--app-text-muted); }
 
-.json-view { max-height: 60vh; overflow: auto; font-size: 0.82rem; white-space: pre-wrap; word-break: break-all; margin: 0; }
 
 @media (max-width: v.$breakpoint-lg) {
   .grid { grid-template-columns: 1fr; grid-template-areas: 'tools' 'identity' 'members' 'bulk'; }

@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, Component, computed} from '@angular/core';
+import {JsonViewerDialogComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
@@ -22,6 +23,7 @@ import {GroupInfoComponent, GroupMembersComponent} from '../group-view';
   selector: 'app-group-details',
   standalone: true,
   imports: [
+    JsonViewerDialogComponent,
     ButtonModule,
     DialogModule,
     TagModule,
@@ -137,17 +139,7 @@ import {GroupInfoComponent, GroupMembersComponent} from '../group-view';
         }
       </p-dialog>
 
-      <p-dialog
-        [header]="jsonTitle()"
-        [visible]="jsonOpen()"
-        (visibleChange)="jsonOpen.set($event)"
-        [modal]="true"
-        [draggable]="false"
-        styleClass="form-dialog"
-        [style]="{width: 'min(900px, 96vw)'}"
-      >
-        <pre class="json-view">{{ jsonText() }}</pre>
-      </p-dialog>
+      <sui-json-viewer-dialog [header]="jsonTitle()" />
     </div>
   `,
   styleUrl: './group-details.component.scss',

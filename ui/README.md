@@ -461,6 +461,15 @@ dropped them). The old UI sent the patient's id as the immunization's
 `copied_entity_id` (an `HttpParams.set` result it discarded); this sends
 the immunization's.
 
+The JSON record tool (patients, immunizations and groups) opens the
+library's `sui-json-viewer-dialog` (`JsonViewerDialogComponent`, the IIS
+Sandbox's JSON viewer: a collapsible tree), placed once per page and opened
+with `open(text)` through a `viewChild`; the group pages also show a
+group's FHIR resource in it. The old UI's JSON dialog had a "Copy to
+clipboard" button the library viewer has not (yet). With it, every record
+tool is converted: `notImplemented` only remains for a request no tool list
+offers.
+
 The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
 Data Quality Issues lists the facility's feedback with `app-feedback-table`
 `[references]` (patient, immunization, IIS columns) and `[details]` (a row

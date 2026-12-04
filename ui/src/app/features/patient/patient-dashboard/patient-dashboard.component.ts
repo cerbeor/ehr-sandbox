@@ -1,11 +1,11 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
-import {RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
+import {JsonViewerDialogComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {VaccinationEvent} from '../../../core/models';
 import {MessagingContext} from '../../../core/services/fhir/messaging.service';
 import {PatientHl7Component, patientHl7Title} from '../../../shared/messaging/patient-hl7.component';
@@ -49,6 +49,7 @@ import {TooltipModule} from 'primeng/tooltip';
   selector: 'app-patient-dashboard',
   standalone: true,
   imports: [
+    JsonViewerDialogComponent,
     FhirSendDialogComponent,
     ButtonModule,
     DialogModule,
@@ -262,6 +263,7 @@ import {TooltipModule} from 'primeng/tooltip';
       </p-dialog>
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
       <app-local-copy-dialog [target]="localCopyTarget()" (closed)="localCopyTarget.set(null)" />
+      <sui-json-viewer-dialog [header]="jsonTitle()" />
     </div>
   `,
   styleUrl: './patient-dashboard.component.scss',
@@ -279,6 +281,9 @@ export class PatientDashboardComponent {
   /** The patient whose remote history is open. */
   readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
   readonly localCopyTarget = signal<LocalCopyTarget | null>(null);
+  /** The library's JSON viewer, as on the group pages (the old UI's JSON tool). */
+  readonly jsonViewer = viewChild.required(JsonViewerDialogComponent);
+  readonly jsonTitle = signal('JSON');
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
   readonly feedbacks = this.store.selectSignal(selectFeedbacks);
@@ -377,6 +382,10 @@ export class PatientDashboardComponent {
       this.openLocalCopy();
       return;
     }
+    if (action === 'json') {
+      this.showJson(patientDisplayName(this.patient()) || `Patient ${this.patientId()}`, this.patient());
+      return;
+    }
     this.notImplemented(action);
   }
 
@@ -401,7 +410,16 @@ export class PatientDashboardComponent {
       this.openLocalCopy(vaccination);
       return;
     }
+    if (action === 'json') {
+      this.showJson(`Immunization #${vaccination.id}`, vaccination);
+      return;
+    }
     this.notImplemented(action);
+  }
+
+  private showJson(label: string, record: unknown): void {
+    this.jsonTitle.set(`JSON — ${label}`);
+    this.jsonViewer().open(JSON.stringify(record ?? null, null, 2));
   }
 
   private openLocalCopy(vaccination?: VaccinationEvent): void {

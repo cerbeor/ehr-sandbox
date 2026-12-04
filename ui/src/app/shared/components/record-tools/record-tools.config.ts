@@ -6,9 +6,8 @@ import {RecordTool} from '@cerbeor/sandbox-ui/ui';
  */
 
 /**
- * Action identifiers shared by the patient and vaccination row tools.
- * Each maps to a dialog in the old UI; the dialogs themselves are not built
- * yet, so the host decides what a request does.
+ * Action identifiers shared by the patient and vaccination row tools. Each
+ * maps to a dialog of the old UI; the host page decides what a request does.
  */
 export type RecordToolAction =
   | 'edit'
@@ -44,7 +43,7 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
     icon: 'pi pi-cloud-download',
     tooltip: 'Fetch a remote immunization history and merge it',
   },
-  {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
+  {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record'},
 ];
 
 export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
@@ -57,7 +56,7 @@ export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
     icon: 'pi pi-copy',
     tooltip: 'Copy the immunization, with its patient, to another of your facilities',
   },
-  {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
+  {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record'},
 ];
 
 /** What each action is called in the "… is not available yet" toast. */

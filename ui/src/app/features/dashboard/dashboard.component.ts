@@ -1,4 +1,5 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild} from '@angular/core';
+import {JsonViewerDialogComponent} from '@cerbeor/sandbox-ui/ui';
 import {Router} from '@angular/router';
 import {Store} from '@ngrx/store';
 import {CardModule} from 'primeng/card';
@@ -53,6 +54,7 @@ import {
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    JsonViewerDialogComponent,
     FhirSendDialogComponent,
     CardModule,
     DialogModule,
@@ -208,6 +210,7 @@ import {
       </p-dialog>
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
       <app-local-copy-dialog [target]="localCopyTarget()" (closed)="localCopyTarget.set(null)" />
+      <sui-json-viewer-dialog [header]="jsonTitle()" />
     </div>
   `,
   styleUrl: './dashboard.component.scss',
@@ -224,6 +227,9 @@ export class DashboardComponent {
   /** The patient whose remote history is open. */
   readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
   readonly localCopyTarget = signal<LocalCopyTarget | null>(null);
+  /** The library's JSON viewer, as on the group pages (the old UI's JSON tool). */
+  readonly jsonViewer = viewChild.required(JsonViewerDialogComponent);
+  readonly jsonTitle = signal('JSON');
   readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
   readonly selectedPatientId = this.store.selectSignal(selectCurrentPatientId);
   readonly selectedPatient = this.store.selectSignal(selectCurrentPatient);
@@ -349,6 +355,10 @@ export class DashboardComponent {
       this.openLocalCopy(patient);
       return;
     }
+    if (action === 'json') {
+      this.showJson(patientDisplayName(patient) || `Patient ${patient.id}`, patient);
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
@@ -389,7 +399,16 @@ export class DashboardComponent {
       if (patient) this.openLocalCopy(patient, vaccination);
       return;
     }
+    if (action === 'json') {
+      this.showJson(`Immunization #${vaccination.id}`, vaccination);
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
+  }
+
+  private showJson(label: string, record: unknown): void {
+    this.jsonTitle.set(`JSON — ${label}`);
+    this.jsonViewer().open(JSON.stringify(record ?? null, null, 2));
   }
 
   private openLocalCopy(patient: EhrPatient, vaccination?: VaccinationEvent): void {

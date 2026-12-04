@@ -197,6 +197,20 @@ describe('PatientDashboardComponent', () => {
     expect(h.component.localCopyTarget()?.label).toBeTruthy();
   });
 
+  it('shows the patient, or one of its immunizations, in the JSON viewer', async () => {
+    const h = await render();
+    const open = spyOn(h.component.jsonViewer(), 'open').and.callThrough();
+
+    h.component.onTool('json');
+    expect(JSON.parse(open.calls.mostRecent().args[0]).id).toBe(7);
+    expect(h.component.jsonTitle()).toMatch(/^JSON — /);
+    expect(h.component.jsonViewer().visible()).toBeTrue();
+
+    h.component.onVaccinationTool({action: 'json', vaccination: aVaccinationEvent({id: 99})});
+    expect(JSON.parse(open.calls.mostRecent().args[0]).id).toBe(99);
+    expect(h.component.jsonTitle()).toBe('JSON — Immunization #99');
+  });
+
   it("reloads the patient's feedback after a FHIR send", async () => {
     const h = await render();
     const dispatches = recordDispatches(h.store);

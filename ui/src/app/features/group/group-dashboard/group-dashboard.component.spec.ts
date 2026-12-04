@@ -197,7 +197,7 @@ describe('GroupDashboardComponent', () => {
 
       h.component.viewFhirResource();
       expect(fhirResources.getGroupResource).toHaveBeenCalledWith(1, 2, 11);
-      expect([h.component.jsonTitle(), h.component.jsonText(), h.component.jsonOpen()]).toEqual([
+      expect([h.component.jsonTitle(), h.component.jsonText(), h.component.jsonViewer()?.visible()]).toEqual([
         'FHIR resource',
         '{"resourceType":"Group"}',
         true,
@@ -264,7 +264,7 @@ describe('GroupDashboardComponent', () => {
     h.component.refreshGroup();
     h.component.viewFhirResource();
     h.component.viewJson();
-    expect([h.component.formOpen(), h.component.pickerOpen(), h.component.jsonOpen()]).toEqual([false, false, false]);
+    expect([h.component.formOpen(), h.component.pickerOpen(), h.component.jsonViewer()?.visible()]).toEqual([false, false, false]);
     expect(groupService.refreshGroup).not.toHaveBeenCalled();
     expect(fhirResources.getGroupResource).not.toHaveBeenCalled();
   });

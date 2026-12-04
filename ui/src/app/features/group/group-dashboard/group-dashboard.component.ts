@@ -5,7 +5,7 @@ import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {EhrGroup} from '../../../core/models';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
-import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
+import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent, JsonViewerDialogComponent} from '@cerbeor/sandbox-ui/ui';
 import {GROUP_TOOLS} from '../../../shared/components/record-tools/record-tools.config';
 import {BulkImporterComponent} from '../bulk-import/bulk-importer.component';
 import {GroupFormComponent} from '../group-form/group-form.component';
@@ -36,6 +36,7 @@ interface GroupRow extends DataRow {
   selector: 'app-group-dashboard',
   standalone: true,
   imports: [
+    JsonViewerDialogComponent,
     ButtonModule,
     DialogModule,
     TagModule,
@@ -172,17 +173,7 @@ interface GroupRow extends DataRow {
         }
       </p-dialog>
 
-      <p-dialog
-        [header]="jsonTitle()"
-        [visible]="jsonOpen()"
-        (visibleChange)="jsonOpen.set($event)"
-        [modal]="true"
-        [draggable]="false"
-        styleClass="form-dialog"
-        [style]="{width: 'min(900px, 96vw)'}"
-      >
-        <pre class="json-view">{{ jsonText() }}</pre>
-      </p-dialog>
+      <sui-json-viewer-dialog [header]="jsonTitle()" />
     </div>
   `,
   styleUrl: './group-dashboard.component.scss',

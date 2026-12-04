@@ -433,7 +433,8 @@ no immunization) or a SMART Health Link (`POST …/patients/:p/$import-sh-link`,
 the link form shared with the SH Links page), beside the local history it
 reads itself. `vaccination-compare.ts` compares field by field as the
 immunization form shows them (dates by day, clinicians by name, empty =
-missing; ids, record nature, action code and update dates left out): a
+missing; ids, record nature, action code, update dates and information
+source left out): a
 received row is "In local history" when some local one says the same,
 "Same as selected" against the picked one, else "New", and expands to its
 differences. Import opens the form on a new record, Merge on the picked one

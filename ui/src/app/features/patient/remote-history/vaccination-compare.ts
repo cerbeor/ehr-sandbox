@@ -15,9 +15,12 @@ export interface FieldDifference {
 /**
  * Left out of the comparison: what the record is rather than what it says.
  * A received record is historical by nature, and the old UI ignored the
- * action code and the update dates too.
+ * action code and the update dates too. The information source says who
+ * reported it, which differs between an EHR and an IIS for the same
+ * immunization (the user's call, 2026-12-04; finer criteria are planned).
+ * None of these is listed among the differences either.
  */
-const IGNORED = new Set(['primarySource', 'actionCode', 'createdDate', 'updatedDate']);
+const IGNORED = new Set(['primarySource', 'actionCode', 'createdDate', 'updatedDate', 'informationSource']);
 
 function clinicianText(clinician: Clinician | undefined): string {
   if (!clinician) return '';

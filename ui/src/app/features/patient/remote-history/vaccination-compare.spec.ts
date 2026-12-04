@@ -28,6 +28,13 @@ describe('vaccinationDifferences', () => {
     expect(vaccinationDifferences(local, received)).toEqual([]);
   });
 
+  it('does not count the information source: an EHR and an IIS report the same immunization differently', () => {
+    const received = {...local, vaccine: {...local.vaccine, informationSource: '01'}};
+    const own = {...local, vaccine: {...local.vaccine, informationSource: '00'}};
+
+    expect(vaccinationDifferences(own, received)).toEqual([]);
+  });
+
   it('lists the fields that differ, as the form names them', () => {
     const received = {
       ...local,

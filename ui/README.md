@@ -400,6 +400,16 @@ location, a tenant's flavors) and dates as shown and as ISO
 hidden `searchText` field per row). Keys are left out, so "lot" does not match
 every row. A search that hides every row says "No match for this search."
 rather than the table's empty message (sandbox-ui 0.15.2).
+The Subscriptions page (`features/subscription`, `…/subscription`) is the
+old Subscription dashboard: a target-IIS picker, then Manage subscriptions
+(subscribe to a topic: `POST …/fhir-client/subscription?topic=&registryId=`
+with no body, the topic select editable; the facility's stored subscription,
+`GET …/subscription`, null when none) and Write a subscription (the backend's
+sample, `GET …/subscription/sample?registryId=&topic=`, in `app-fhir-post`
+with a custom sender, Create = POST or Update or create = PUT). Every send
+needs a `registryId`; the old service in this UI sent none and subscribed
+with a GET, so it was rewritten.
+
 The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
 Data Quality Issues lists the facility's feedback with `app-feedback-table`
 `[references]` (patient, immunization, IIS columns) and `[details]` (a row

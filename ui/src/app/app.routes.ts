@@ -99,6 +99,11 @@ export const routes: Routes = [
                 loadChildren: () => import('./features/fhir/fhir.routes').then(m => m.FHIR_ROUTES),
               },
               {
+                path: 'subscription',
+                loadChildren: () =>
+                  import('./features/subscription/subscription.routes').then((m) => m.SUBSCRIPTION_ROUTES),
+              },
+              {
                 path: 'feedback',
                 loadComponent: () =>
                   import('./features/quality/feedback-page.component').then((m) => m.FeedbackPageComponent),

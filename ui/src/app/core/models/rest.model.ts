@@ -9,7 +9,8 @@ export interface ObjectWithID {
 }
 
 export interface EhrSubscription {
-  identifier?: number;
+  /** The facility's id, as the backend generates it. */
+  identifier?: string | number;
   name?: string;
   status?: string;
   topic?: string;
@@ -23,9 +24,11 @@ export interface EhrSubscription {
   content?: string;
   notificationUrlLocation?: string;
   maxCount?: number;
-  subscriptionInfo: {
+  /** The IIS it was sent to. */
+  immunizationRegistry?: ImmunizationRegistry | number;
+  subscriptionInfo?: {
     eventsSinceSubscriptionStart: number;
-  }
+  };
 }
 
 export interface Feedback {

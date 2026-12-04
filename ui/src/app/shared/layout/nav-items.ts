@@ -135,9 +135,8 @@ export const NAV_SECTIONS: EhrNavSection[] = [
         label: 'Subscriptions',
         icon: 'pi pi-bell',
         path: ['subscription'],
-        tooltip: 'Subscription dashboard',
+        tooltip: 'FHIR Subscriptions to an IIS',
         scope: 'facility',
-        pending: true,
       },
       {
         label: 'SH Links',

@@ -9,7 +9,8 @@ import {AckDisplayComponent, ackStatusLabel} from '../../messaging/ack-display.c
 import {patientDisplayName} from '../../pipes/patient-name.pipe';
 import {parseApiDate} from '../../util/date';
 import {dateSearchText, recordSearchText} from '../../util/search-text';
-import {AckSummaryComponent} from './ack-summary.component';
+import {SummaryBarsComponent} from '../summary-bars/summary-bars.component';
+import {ackSummary} from './ack-summary';
 
 interface AckRow extends DataRow {
   ack: AcknowledgementObject<Feedback>;
@@ -48,11 +49,11 @@ function vaccinationsLabel(vaccinations: (VaccinationEvent | number)[], locale: 
 @Component({
   selector: 'app-ack-table',
   standalone: true,
-  imports: [DatePipe, RouterLink, DialogModule, TagModule, DataTableComponent, AckDisplayComponent, AckSummaryComponent],
+  imports: [DatePipe, RouterLink, DialogModule, TagModule, DataTableComponent, AckDisplayComponent, SummaryBarsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (acks().length) {
-      <app-ack-summary [acks]="acks()" />
+      <app-summary-bars [bars]="summary()" />
     }
     <sui-data-table
       [rows]="rows()"
@@ -129,6 +130,8 @@ export class AckTableComponent {
   readonly facilityId = input.required<number>();
   /** The facility's patients: the API sends an acknowledgement's patient as an id, named from these. */
   readonly patients = input<EhrPatient[]>([]);
+
+  readonly summary = computed(() => ackSummary(this.acks()));
 
   readonly selected = signal<AcknowledgementObject<Feedback> | undefined>(undefined);
 

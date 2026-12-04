@@ -77,7 +77,7 @@ describe('AckTableComponent', () => {
   it('shows the summary only once there are acknowledgements', async () => {
     const h = await renderComponent(AckTableComponent, {inputs: {acks: [], tenantId: 1, facilityId: 2}});
 
-    expect(h.query('app-ack-summary')).toBeNull();
+    expect(h.query('app-summary-bars')).toBeNull();
     expect(h.text('td.empty')).toContain('No acknowledgements yet');
   });
 });

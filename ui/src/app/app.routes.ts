@@ -99,6 +99,16 @@ export const routes: Routes = [
                 loadChildren: () => import('./features/fhir/fhir.routes').then(m => m.FHIR_ROUTES),
               },
               {
+                path: 'feedback',
+                loadComponent: () =>
+                  import('./features/quality/feedback-page.component').then((m) => m.FeedbackPageComponent),
+              },
+              {
+                path: 'ack',
+                loadComponent: () =>
+                  import('./features/quality/ack-page.component').then((m) => m.AckPageComponent),
+              },
+              {
                 path: 'bulk',
                 loadChildren: () => import('./features/bulk-data/bulk-data.routes').then(m => m.BULK_DATA_ROUTES),
               },

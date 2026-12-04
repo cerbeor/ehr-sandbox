@@ -1,0 +1,46 @@
+@use 'variables' as v;
+
+/* The Data Quality Issues and Acknowledgments pages. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: v.$spacing-md;
+}
+
+.page-title {
+  display: flex;
+  align-items: baseline;
+  gap: v.$spacing-sm;
+
+  h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+}
+
+.subtitle,
+.intro {
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+.intro {
+  margin: 0;
+  max-width: 70rem;
+}
+
+/* A table panel scrolls inside itself rather than growing past the screen. */
+.table-panel {
+  max-height: max(24rem, calc(100vh - 14rem));
+}

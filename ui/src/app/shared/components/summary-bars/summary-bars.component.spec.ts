@@ -1,5 +1,6 @@
 import {anAcknowledgement, aFeedback, renderComponent} from '../../../../testing';
-import {ackSummary, AckSummaryComponent} from './ack-summary.component';
+import {ackSummary} from '../ack-table/ack-summary';
+import {SummaryBarsComponent} from './summary-bars.component';
 
 const ACKS = [
   anAcknowledgement({msa_2: 'AA', sortedResult: {errors: [], warnings: [aFeedback()], notices: [], infos: [aFeedback()]}}),
@@ -28,9 +29,9 @@ describe('ackSummary', () => {
   });
 });
 
-describe('AckSummaryComponent', () => {
+describe('SummaryBarsComponent', () => {
   it('draws a bar per summary, a block per part, and names each part in a legend with its icon', async () => {
-    const h = await renderComponent(AckSummaryComponent, {inputs: {acks: ACKS}});
+    const h = await renderComponent(SummaryBarsComponent, {inputs: {bars: ackSummary(ACKS)}});
 
     expect(h.queryAll('.summary-bar').length).toBe(2);
     expect(h.queryAll('.summary-bar:first-child .segment').length).toBe(3);
@@ -40,8 +41,8 @@ describe('AckSummaryComponent', () => {
     expect(h.queryAll('.summary-bar:first-child .legend i.pi').length).toBe(3);
   });
 
-  it('draws no issues bar when the messages had none', async () => {
-    const h = await renderComponent(AckSummaryComponent, {inputs: {acks: [anAcknowledgement({msa_2: 'AA'})]}});
+  it('leaves out a bar with nothing to count (no issues)', async () => {
+    const h = await renderComponent(SummaryBarsComponent, {inputs: {bars: ackSummary([anAcknowledgement({msa_2: 'AA'})])}});
 
     expect(h.queryAll('.bar-title').map((t) => t.textContent)).toEqual(['Messages']);
   });

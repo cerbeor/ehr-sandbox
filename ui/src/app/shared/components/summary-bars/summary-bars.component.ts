@@ -1,6 +1,5 @@
-import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
+import {ChangeDetectionStrategy, Component, input} from '@angular/core';
 import {TooltipModule} from 'primeng/tooltip';
-import {AcknowledgementObject, Feedback} from '../../../core/models';
 
 /** A state's colour role: the fixed status palette, or a neutral grey for states that are not a verdict. */
 export type SegmentTone = 'good' | 'warning' | 'serious' | 'critical' | 'neutral' | 'faint';
@@ -21,43 +20,35 @@ export interface SummaryBar {
   segments: SummarySegment[];
 }
 
-/** The old UI's two charts: messages by status (MSA-1) and their issues by severity. */
-export function ackSummary(acks: AcknowledgementObject<Feedback>[]): SummaryBar[] {
-  const status = (codes: string[]) => acks.filter((a) => codes.includes(a.msa_2 ?? '')).length;
-  const known = ['AA', 'CA', 'AW', 'AE', 'CE', 'AR', 'CR'];
-  const messages: SummarySegment[] = [
-    {key: 'accepted', label: 'Accepted', icon: 'pi pi-check-circle', tone: 'good', count: status(['AA', 'CA'])},
-    {key: 'warning', label: 'Warnings', icon: 'pi pi-exclamation-triangle', tone: 'warning', count: status(['AW'])},
-    {key: 'error', label: 'Errors', icon: 'pi pi-exclamation-circle', tone: 'serious', count: status(['AE', 'CE'])},
-    {key: 'rejected', label: 'Rejected', icon: 'pi pi-times-circle', tone: 'critical', count: status(['AR', 'CR'])},
-    {key: 'other', label: 'Other', icon: 'pi pi-question-circle', tone: 'neutral', count: acks.filter((a) => !known.includes(a.msa_2 ?? '')).length},
-  ];
-  const sum = (pick: (a: AcknowledgementObject<Feedback>) => unknown[] | undefined) =>
-    acks.reduce((total, a) => total + (pick(a)?.length ?? 0), 0);
-  const issues: SummarySegment[] = [
-    {key: 'errors', label: 'Errors', icon: 'pi pi-times-circle', tone: 'critical', count: sum((a) => a.sortedResult?.errors)},
-    {key: 'warnings', label: 'Warnings', icon: 'pi pi-exclamation-triangle', tone: 'warning', count: sum((a) => a.sortedResult?.warnings)},
-    {key: 'notices', label: 'Notices', icon: 'pi pi-info-circle', tone: 'neutral', count: sum((a) => a.sortedResult?.notices)},
-    {key: 'infos', label: 'Informational', icon: 'pi pi-info', tone: 'faint', count: sum((a) => a.sortedResult?.infos)},
-  ];
-  const bar = (title: string, unit: string, segments: SummarySegment[]): SummaryBar => ({
+/** A bar from its parts: the total counts them all, the bar shows only those with a count. */
+export function summaryBar(title: string, unit: string, segments: SummarySegment[]): SummaryBar {
+  return {
     title,
     unit,
     total: segments.reduce((total, s) => total + s.count, 0),
     segments: segments.filter((s) => s.count > 0),
-  });
-  return [bar('Messages', 'messages', messages), bar('Issues', 'issues', issues)];
+  };
+}
+
+/** Issues by severity, in the status colours for errors and warnings, greys for the rest. */
+export function issuesBar(counts: {errors: number; warnings: number; notices: number; infos: number; other?: number}): SummaryBar {
+  return summaryBar('Issues', 'issues', [
+    {key: 'errors', label: 'Errors', icon: 'pi pi-times-circle', tone: 'critical', count: counts.errors},
+    {key: 'warnings', label: 'Warnings', icon: 'pi pi-exclamation-triangle', tone: 'warning', count: counts.warnings},
+    {key: 'notices', label: 'Notices', icon: 'pi pi-info-circle', tone: 'neutral', count: counts.notices},
+    {key: 'infos', label: 'Informational', icon: 'pi pi-info', tone: 'faint', count: counts.infos},
+    {key: 'other', label: 'Other', icon: 'pi pi-question-circle', tone: 'faint', count: counts.other ?? 0},
+  ]);
 }
 
 /**
- * The old Data quality card's two pie charts as segmented bars: how the
- * facility's acknowledged messages split by status, and their issues by
- * severity. Each part is a block sized by its share, its count on it where it
- * fits, and a legend that names it with an icon (colour never alone). The
- * table under it is the table view.
+ * Counts split into parts, as segmented bars (the old UI's pie charts): each
+ * part a block sized by its share, its count on it where it fits, and a legend
+ * that names it with an icon (colour never alone). The table under it is the
+ * table view. Bars with nothing to count are left out.
  */
 @Component({
-  selector: 'app-ack-summary',
+  selector: 'app-summary-bars',
   standalone: true,
   imports: [TooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -111,6 +102,7 @@ export function ackSummary(acks: AcknowledgementObject<Feedback>[]): SummaryBar[
       --status-faint: var(--p-surface-300);
     }
     .summary-bar { min-width: 0; }
+    .summary-bar:only-child { grid-column: 1 / -1; }
     .bar-head { display: flex; align-items: baseline; gap: 0.4rem; margin-bottom: 0.3rem; }
     .bar-title { font-size: 0.75rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--app-text-muted); }
     .bar-total { font-size: 0.75rem; color: var(--app-text-muted); }
@@ -151,9 +143,8 @@ export function ackSummary(acks: AcknowledgementObject<Feedback>[]): SummaryBar[
     }
   `,
 })
-export class AckSummaryComponent {
-  readonly acks = input.required<AcknowledgementObject<Feedback>[]>();
-  readonly bars = computed(() => ackSummary(this.acks()));
+export class SummaryBarsComponent {
+  readonly bars = input.required<SummaryBar[]>();
 
   ariaLabel(bar: SummaryBar): string {
     return `${bar.title}: ` + bar.segments.map((s) => `${s.count} ${s.label.toLowerCase()}`).join(', ');

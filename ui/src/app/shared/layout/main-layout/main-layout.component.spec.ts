@@ -105,6 +105,16 @@ describe('MainLayoutComponent sidebar', () => {
     expect(link?.closest('.nav-item--pending')).toBeNull();
   });
 
+  it('offers the Data Quality Issues and Acknowledgments pages for the facility', async () => {
+    const h = await render({tenantId: 3, facilityId: 5});
+
+    for (const [label, href] of [['Data Quality Issues', '/t/3/f/5/feedback'], ['Acknowledgments', '/t/3/f/5/ack']]) {
+      const link = h.queryAll<HTMLAnchorElement>('a.p-panelmenu-item-link').find((a) => a.textContent?.includes(label));
+      expect(link?.getAttribute('href')).withContext(label).toBe(href);
+      expect(link?.closest('.nav-item--pending')).withContext(label).toBeNull();
+    }
+  });
+
   it('hides labels when collapsed from the menu button', async () => {
     const h = await render({tenantId: 3});
 

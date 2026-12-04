@@ -384,6 +384,18 @@ location, a tenant's flavors) and dates as shown and as ISO
 hidden `searchText` field per row). Keys are left out, so "lot" does not match
 every row. A search that hides every row says "No match for this search."
 rather than the table's empty message (sandbox-ui 0.15.2).
+The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
+Data Quality Issues lists the facility's feedback with `app-feedback-table`
+`[references]` (patient, immunization, IIS columns) and `[details]` (a row
+opens the issue and its raw form), and an issues-by-severity bar;
+Acknowledgments reads a pasted ACK through `$extract-ack` (parsed only, not
+sent or stored; newlines become HL7 segment ends) above the stored list.
+Severities come as ERR-4 letters (E, W, N, I) or FHIR words:
+`feedback-severity.ts` reads both. Stored HL7 locations carry an empty
+padding entry and zero positions: `hl7LocationDisplay` shows the registry's
+`abbreviated` form. The bars are `shared/components/summary-bars`
+(`summaryBar`, `issuesBar`), fed by `ackSummary` or a page's own counts.
+
 The dashboard's Data quality card is the old UI's acknowledgements card: the
 facility's stored HL7v2 ACKs (`ack` store slice, `GET …/facilities/:id/acks`,
 reloaded after a send) in `shared/components/ack-table`, a row opening the

@@ -380,6 +380,12 @@ tables did (they searched its JSON): every value, nested ones included, plus
 the CVX name from the code maps and the date as shown and as ISO
 (`shared/util/search-text.ts#recordSearchText`, one hidden `searchText`
 field). Keys are left out, so "lot" does not match every row.
+A data table inside a dashboard card (`app-dashboard-panel`) shows its
+toolbar buttons and search box in the card's header, at the right, before the
+card's own actions: the card is the table's `DataTableToolbarHost`
+(sandbox-ui 0.15.0), so the pages need nothing. In a card narrower than 46rem
+the header buttons show only their icon (container query in `styles.scss`;
+their tooltips name them).
 
 The patient HL7v2 dialog (`shared/messaging/patient-hl7.component.ts`) is the
 old UI's: a Send QBP tab and a Send VXU tab, whose VXU carries all the

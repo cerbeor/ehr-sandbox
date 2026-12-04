@@ -160,6 +160,21 @@
   }
 
   /**
+   * A dashboard panel's header holds its table's buttons and search box
+   * (DataTableToolbarHost). Labels never wrap; in a narrow panel the buttons
+   * show only their icon (their tooltips still name them).
+   */
+  app-dashboard-panel .panel-header .p-button-label {
+    white-space: nowrap;
+  }
+
+  @container dashboard-panel (max-width: 46rem) {
+    app-dashboard-panel .panel-header .table-toolbar .p-button-label {
+      display: none;
+    }
+  }
+
+  /**
    * HL7v2 dialogs get a set width. Sized to their content, they followed the
    * widest line the code editor had drawn, and CodeMirror draws only the lines
    * in view: scrolling the message resized the whole dialog.

@@ -9,6 +9,9 @@
 .panel {
   @include mixins.surface-card;
 
+  // Narrow panels show their header buttons as icons (styles.scss).
+  container: dashboard-panel / inline-size;
+
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -33,6 +36,9 @@
   h2 {
     @include mixins.truncate;
 
+    flex-shrink: 1;
+    min-width: 3rem;
+
     margin: 0;
     font-size: 0.88rem;
     font-weight: 600;
@@ -51,6 +57,12 @@
 
 .panel-spacer {
   flex: 1;
+}
+
+// The header holds the table's small buttons and search box: keep it one compact row.
+.panel-header {
+  min-height: 2.75rem;
+  padding-block: 0.35rem;
 }
 
 .panel-progress {

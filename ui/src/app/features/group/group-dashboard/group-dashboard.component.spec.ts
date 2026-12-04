@@ -222,10 +222,10 @@ describe('GroupDashboardComponent', () => {
 
     });
 
-    it("adds patients from the members table's toolbar, until the picker says Done", async () => {
+    it("adds patients from the members panel's header (the table's toolbar), until the picker says Done", async () => {
       const h = await render(11);
       const button = h
-        .queryAll<HTMLButtonElement>('.panel--members sui-data-table p-button button')
+        .queryAll<HTMLButtonElement>('.panel--members .panel-header p-button button')
         .find((b) => b.textContent?.includes('Add patient'));
       button!.click();
       h.detectChanges();
@@ -237,9 +237,9 @@ describe('GroupDashboardComponent', () => {
     });
   });
 
-  it("offers New group in the groups table's toolbar", async () => {
+  it("offers New group in the groups panel's header (the table's toolbar)", async () => {
     const h = await render();
-    const button = h.queryAll<HTMLButtonElement>('.panel--groups sui-data-table p-button button').find((b) => b.textContent?.includes('New group'));
+    const button = h.queryAll<HTMLButtonElement>('.panel--groups .panel-header p-button button').find((b) => b.textContent?.includes('New group'));
     expect(button).toBeDefined();
     expect(h.queryAll('.page-header p-button').length).toBe(0);
     button!.click();

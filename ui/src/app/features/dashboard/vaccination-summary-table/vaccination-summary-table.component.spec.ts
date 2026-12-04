@@ -126,4 +126,14 @@ describe('VaccinationSummaryTableComponent', () => {
 
     expect(requests).toEqual(['hl7:11']);
   });
+
+  it("opens an immunization's issues from their count", async () => {
+    const h = await renderComponent(VaccinationSummaryTableComponent, {
+      inputs: {vaccinations: [aVaccinationEvent({id: 11, feedbacksCount: 2, vaccine: {vaccineCvxCode: '140'}})]},
+    });
+
+    h.click('button.issues-badge');
+
+    expect(h.component.issuesTarget()).toEqual({label: 'Immunization CVX 140', vaccinationId: 11});
+  });
 });

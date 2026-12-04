@@ -1,5 +1,7 @@
 import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID, output} from '@angular/core';
+import {IssuesBadgeComponent} from '../../../shared/components/issues-dialog/issues-badge.component';
+import {IssuesDialogComponent, IssuesTarget} from '../../../shared/components/issues-dialog/issues-dialog.component';
+import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID, output, signal} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
@@ -36,6 +38,8 @@ interface VaccinationRow extends DataRow {
   selector: 'app-vaccination-summary-table',
   standalone: true,
   imports: [
+    IssuesBadgeComponent,
+    IssuesDialogComponent,
     DatePipe,
     ButtonModule,
     TagModule,
@@ -86,11 +90,10 @@ interface VaccinationRow extends DataRow {
             {{ row.administeredDate ? (row.administeredDate | date: 'mediumDate') : '—' }}
           }
           @case ('issues') {
-            @if (row.issues) {
-              <p-tag [value]="row.issues" severity="warn" [rounded]="true" />
-            } @else {
-              <span class="muted">—</span>
-            }
+            <app-issues-badge
+              [count]="row.issues"
+              (open)="issuesTarget.set({label: 'Immunization ' + (row.cvx ? 'CVX ' + row.cvx : '#' + row.id), vaccinationId: row.id})"
+            />
           }
           @default {
             {{ row[column.field] || '—' }}
@@ -105,10 +108,15 @@ interface VaccinationRow extends DataRow {
         />
       </ng-template>
     </sui-data-table>
+
+    <app-issues-dialog [target]="issuesTarget()" (closed)="issuesTarget.set(null)" />
   `,
   styleUrl: './vaccination-summary-table.component.scss',
 })
 export class VaccinationSummaryTableComponent {
+  /** The record whose issues the dialog shows. */
+  readonly issuesTarget = signal<IssuesTarget | null>(null);
+
   readonly vaccinations = input.required<VaccinationEvent[]>();
   readonly loading = input(false);
   /** False until a patient is selected. */

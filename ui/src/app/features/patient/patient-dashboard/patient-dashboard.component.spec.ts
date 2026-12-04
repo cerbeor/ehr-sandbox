@@ -180,13 +180,25 @@ describe('PatientDashboardComponent', () => {
     expect(dispatches.actions).toEqual([FeedbackActions.loadPatientFeedback({tenantId: 1, facilityId: 5, patientId: 7})]);
   });
 
-  it('returns to the facility dashboard', async () => {
+  it('opens the dashboard with this patient selected, or goes back to all patients', async () => {
     const h = await render();
     const router = h.fixture.debugElement.injector.get(Router);
     const navigate = spyOn(router, 'navigate');
 
-    h.component.backToFacility();
+    h.component.openDashboard();
+    h.component.openPatients();
 
-    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 5, 'dashboard']);
+    expect(navigate.calls.allArgs()).toEqual([
+      [['/t', 1, 'f', 5, 'dashboard', 'patients', 7]],
+      [['/t', 1, 'f', 5, 'patients']],
+    ]);
+  });
+
+  it("frames the page at the patient level, under its facility, with the patient's counts", async () => {
+    const h = await render();
+
+    expect(h.query('.page.scope-patient')).not.toBeNull();
+    expect(h.query('app-scope-intro')?.classList).toContain('scope-patient');
+    expect(h.component.facts().map((fact) => fact.label)).toEqual(['Immunizations', 'Issues', 'Groups']);
   });
 });

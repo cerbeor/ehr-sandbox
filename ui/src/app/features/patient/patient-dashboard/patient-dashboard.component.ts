@@ -35,6 +35,9 @@ import {HistoryTableComponent} from '../../../shared/components/history-table/hi
 import {PATIENT_TOOLS, RECORD_TOOL_NAMES, RecordToolAction} from '../../../shared/components/record-tools/record-tools.config';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {PatientFormComponent} from '../patient-form/patient-form.component';
+import {selectCurrentFacility} from '../../../core/store/facility/facility.selectors';
+import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
+import {TooltipModule} from 'primeng/tooltip';
 
 /**
  * Everything about one patient: actions, group membership, registry issues,
@@ -57,28 +60,60 @@ import {PatientFormComponent} from '../patient-form/patient-form.component';
     PatientFormComponent,
     VaccinationFormComponent,
     RouterLink,
+    ScopeIntroComponent,
+    TooltipModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
+    <div class="page scope-patient">
       <header class="page-header">
         <div class="page-title">
+          <span class="scope-badge"><i class="pi pi-user"></i></span>
           <h1>{{ patientName() }}</h1>
           @if (patient()?.sex; as sex) {
             <p-tag [value]="sex" severity="secondary" [rounded]="true" />
           }
-          @if (issueCount(); as count) {
-            <p-tag [value]="count + ' issues'" severity="warn" [rounded]="true" />
+          @if (facility(); as current) {
+            <a
+              class="scope-chip scope-facility"
+              [routerLink]="['/t', tenantId(), 'f', facilityId(), 'facility']"
+              pTooltip="Facility this patient is recorded in: open its page"
+              tooltipPosition="bottom"
+            ><i class="pi pi-building-columns"></i>{{ current.nameDisplay }}</a>
           }
         </div>
-        <p-button
-          label="Back to facility"
-          icon="pi pi-arrow-left"
-          severity="secondary"
-          [text]="true"
-          (onClick)="backToFacility()"
-        />
+        <div class="header-actions">
+          <p-button
+            label="Dashboard"
+            icon="pi pi-th-large"
+            severity="secondary"
+            [outlined]="true"
+            pTooltip="See this patient on the facility dashboard"
+            tooltipPosition="bottom"
+            (onClick)="openDashboard()"
+          />
+          <p-button
+            label="All patients"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            [text]="true"
+            (onClick)="openPatients()"
+          />
+        </div>
       </header>
+
+      <app-scope-intro
+        level="patient"
+        storageKey="patient-details"
+        title="This patient"
+        icon="pi pi-user"
+        question="About this patient"
+        [facts]="facts()"
+      >
+        A patient is recorded in this facility with their immunizations. Sending them to an IIS, as an
+        HL7v2 VXU or in FHIR, is how the IIS learns about them; the issues it answers with are listed
+        here, and shown on the fields they concern when you edit the patient.
+      </app-scope-intro>
 
       <div class="grid">
         <app-dashboard-panel class="panel panel--tools" title="Actions" icon="pi pi-wrench">
@@ -269,6 +304,13 @@ export class PatientDashboardComponent {
     this.groupNames().map((name) => ({name, id: this.facilityGroups().find((g) => g.name === name)?.id ?? -1})),
   );
   readonly issueCount = computed(() => this.feedbacks().length);
+  readonly facility = this.store.selectSignal(selectCurrentFacility);
+
+  readonly facts = computed<ScopeFact[]>(() => [
+    {label: 'Immunizations', value: this.vaccinationsLoading() ? '…' : this.vaccinations().length},
+    {label: 'Issues', value: this.feedbackLoading() ? '…' : this.issueCount()},
+    {label: 'Groups', value: this.groupNames().length},
+  ]);
 
   constructor() {
     effect(() => {
@@ -289,8 +331,13 @@ export class PatientDashboardComponent {
     });
   }
 
-  backToFacility(): void {
-    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'dashboard']);
+  /** The dashboard, with this patient selected. */
+  openDashboard(): void {
+    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'dashboard', 'patients', this.patientId()]);
+  }
+
+  openPatients(): void {
+    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients']);
   }
 
   onTool(action: RecordToolAction): void {

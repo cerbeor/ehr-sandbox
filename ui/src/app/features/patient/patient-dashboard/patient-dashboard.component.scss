@@ -13,6 +13,13 @@
   align-items: center;
   justify-content: space-between;
   gap: v.$spacing-md;
+  flex-wrap: wrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: v.$spacing-sm;
 }
 
 .page-title {

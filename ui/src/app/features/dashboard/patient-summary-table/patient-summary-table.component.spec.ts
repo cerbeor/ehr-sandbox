@@ -292,4 +292,17 @@ describe('PatientSummaryTableComponent sorting', () => {
 
     expect(columnText(h, 1)).toEqual(['Ada Lovelace', 'Bob Brown']);
   });
+
+  it("opens a patient's issues from their count, without selecting the patient", async () => {
+    const h = await renderComponent(PatientSummaryTableComponent, {
+      inputs: {patients: [aPatient({id: 7, names: [{nameFirst: 'Ada', nameLast: 'Lovelace'}], feedbacksCount: 3})]},
+    });
+    const selected: unknown[] = [];
+    h.component.patientSelect.subscribe((patient) => selected.push(patient));
+
+    h.click('button.issues-badge');
+
+    expect(h.component.issuesTarget()).toEqual({label: 'Ada Lovelace', patientId: 7});
+    expect(selected).toEqual([]);
+  });
 });

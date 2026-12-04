@@ -295,7 +295,23 @@ On a patient's page (`…/patients/:patientId`, also under `dashboard/`), a
 third level shows that patient (`.scope-patient`, the theme's primary colour)
 with a button to the patient's page. Its dropdown lists the facility's
 patients, loaded the first time it opens (again after a facility change);
-picking one keeps the page, cut at the patient (`patientSwitchCommands`). EHR's `ShellContext.breadcrumbs` is empty, so the shared
+picking one keeps the page, cut at the patient (`patientSwitchCommands`).
+
+The level pages share one frame: a `.scope-<level>` page with its badge, a
+chip back to the parent level, `app-scope-intro` (levels tenant, facility,
+patient, group) with the level's facts, then its table or panels. Tenants
+and Facilities list theirs; Patients (`…/patients`) lists the facility's
+patients (groups, issues, New patient, Populate when empty) and opens a
+patient's page, which has the same frame (facility chip, Dashboard and All
+patients buttons). The facility page's Patients button opens that list.
+
+An Issues count in the patient and immunization tables (dashboard, patient
+page, Patients list) is `app-issues-badge`: a button, its click kept off the
+row, that sets the table's `issuesTarget`. One `app-issues-dialog` per table
+reads that patient's or immunization's feedback itself (not through the
+feedback slice, which belongs to the page) in the url's facility. It is
+appended to the body, since a card's container query holds fixed elements
+inside it, and provides a null `DataTableToolbarHost`. EHR's `ShellContext.breadcrumbs` is empty, so the shared
 shell's breadcrumb stays hidden.
 
 Context-free pages (Home, Tenants) are mounted three times in `app.routes.ts`

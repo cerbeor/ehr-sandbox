@@ -370,7 +370,7 @@ export class FacilityDashboardComponent {
   }
 
   openPatients(): void {
-    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'dashboard']);
+    this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients']);
   }
 
   openFacilities(): void {

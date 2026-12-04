@@ -2,9 +2,14 @@ import {ChangeDetectionStrategy, Component, computed, input, linkedSignal} from 
 import {ButtonModule} from 'primeng/button';
 
 /** The level of the data hierarchy a page is about; each has its own colour. */
-export type ScopeLevel = 'tenant' | 'facility' | 'group';
+export type ScopeLevel = 'tenant' | 'facility' | 'patient' | 'group';
 
-const LEVEL_LABELS: Record<ScopeLevel, string> = {tenant: 'Tenant level', facility: 'Facility level', group: 'Group'};
+const LEVEL_LABELS: Record<ScopeLevel, string> = {
+  tenant: 'Tenant level',
+  facility: 'Facility level',
+  patient: 'Patient level',
+  group: 'Group',
+};
 
 export interface ScopeFact {
   label: string;

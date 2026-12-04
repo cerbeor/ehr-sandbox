@@ -25,7 +25,7 @@ export const REMOTE_REGISTRY_PATTERNS = [
  * connection checks against a remote registry (the settings page reports the
  * outcome inline), and adding a patient to a group (the add dialog shows why,
  * and offers to send a patient the IIS does not know), and reading a SMART
- * Health Link (the SH Links page shows why the link could not be read).
+ * Health Link or fetching a remote history (the page or dialog shows why).
  */
 export const SILENT_ERROR_PATTERNS = [
   /\/registry\/\d+\/\$auth$/,
@@ -33,6 +33,7 @@ export const SILENT_ERROR_PATTERNS = [
   /\/registry\/\d+\/metadata$/,
   /\/groups\/\d+\/\$add$/,
   /\/\$(read|import)-sh-link$/,
+  /\/\$fetchAndLoad$/,
 ];
 
 function path(req: HttpRequest<unknown>): string {

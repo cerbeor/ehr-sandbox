@@ -21,7 +21,7 @@ import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
 import {FormFooterComponent} from '../../../shared/forms/form-footer.component';
 import {FormConfig} from '../../../shared/forms/form-config';
 import {FormEngineService} from '../../../shared/forms/form-engine.service';
-import {collectWarnings} from '../../../shared/forms/form-warnings';
+import {collectWarnings, FormWarnings} from '../../../shared/forms/form-warnings';
 import {VACCINATION_FORM_CONFIG} from './vaccination-form.config';
 
 /**
@@ -73,7 +73,7 @@ import {VACCINATION_FORM_CONFIG} from './vaccination-form.config';
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
           <p-button
             type="submit"
-            [label]="vaccination() ? 'Save changes' : 'Create immunization'"
+            [label]="vaccination()?.id ? 'Save changes' : 'Create immunization'"
             icon="pi pi-check"
             [loading]="saving()"
           />
@@ -90,6 +90,8 @@ export class VaccinationFormComponent {
 
   readonly vaccination = input<VaccinationEvent | undefined>(undefined);
   readonly issues = input<Feedback[]>([]);
+  /** Notes beside fields, with the issues' warnings: the local values a merge would change. */
+  readonly notes = input<FormWarnings>({});
   /**
    * Explicit ids for use on global routes (e.g. /vxu-steps) where no context
    * lives in the url; when not supplied the router ids win.
@@ -125,7 +127,14 @@ export class VaccinationFormComponent {
       ),
   });
 
-  readonly warnings = computed(() => collectWarnings(this.config, this.issues()));
+  readonly warnings = computed(() => {
+    const warnings: FormWarnings = {...collectWarnings(this.config, this.issues())};
+    for (const [field, notes] of Object.entries(this.notes())) {
+      const current = warnings[field];
+      warnings[field] = Array.isArray(current) && Array.isArray(notes) ? [...current, ...notes] : notes;
+    }
+    return warnings;
+  });
 
   /**
    * Mirrors the old form: every field is required for a new administration,

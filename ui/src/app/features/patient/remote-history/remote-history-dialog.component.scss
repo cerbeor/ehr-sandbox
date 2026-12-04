@@ -1,0 +1,83 @@
+@use 'variables' as v;
+
+.remote-history {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+.source {
+  display: flex;
+  align-items: flex-end;
+  gap: v.$spacing-md;
+  padding: v.$spacing-sm 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 18rem;
+
+  label {
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+}
+
+/* As in the old dialog: the local history beside what was received. */
+.tables {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: v.$spacing-md;
+  min-height: 0;
+
+  app-dashboard-panel {
+    max-height: 60vh;
+  }
+}
+
+.panel-note {
+  padding: v.$spacing-sm v.$spacing-md;
+}
+
+.received-detail {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-sm;
+  padding: v.$spacing-sm v.$spacing-md;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: v.$spacing-sm;
+}
+
+.differences {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+
+  th,
+  td {
+    padding: 0.25rem 0.75rem 0.25rem 0;
+    text-align: left;
+  }
+
+  th {
+    color: var(--app-text-muted);
+    font-weight: 500;
+  }
+}
+
+@media (max-width: v.$breakpoint-lg) {
+  .tables {
+    grid-template-columns: 1fr;
+  }
+}

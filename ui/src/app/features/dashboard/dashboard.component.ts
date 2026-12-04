@@ -5,6 +5,7 @@ import {CardModule} from 'primeng/card';
 import {DialogModule} from 'primeng/dialog';
 import {EhrPatient, VaccinationEvent} from '../../core/models';
 import {PatientActions} from '../../core/store/patient/patient.actions';
+import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../patient/remote-history/remote-history-dialog.component';
 import {
   selectAllPatients,
   selectCurrentPatient,
@@ -13,6 +14,7 @@ import {
 } from '../../core/store/patient/patient.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../core/store/router.selectors';
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
+import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
 import {selectAllVaccinations, selectVaccinationsLoading,} from '../../core/store/vaccination/vaccination.selectors';
 import {MessageService} from 'primeng/api';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
@@ -60,6 +62,7 @@ import {
     PatientHl7Component,
     PatientSummaryTableComponent,
     VaccinationSummaryTableComponent,
+    RemoteHistoryDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -202,6 +205,7 @@ import {
           <app-fhir-send-dialog [target]="target" (sent)="onFhirSent()" />
         }
       </p-dialog>
+      <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
     </div>
   `,
   styleUrl: './dashboard.component.scss',
@@ -215,6 +219,8 @@ export class DashboardComponent {
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
 
   readonly patients = this.store.selectSignal(selectAllPatients);
+  /** The patient whose remote history is open. */
+  readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
   readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
   readonly selectedPatientId = this.store.selectSignal(selectCurrentPatientId);
   readonly selectedPatient = this.store.selectSignal(selectCurrentPatient);
@@ -327,6 +333,15 @@ export class DashboardComponent {
       this.openFhir(patient.id!, undefined, action === 'ips' ? 'ips' : 'resource');
       return;
     }
+    if (action === 'remoteHistory') {
+      this.remoteHistoryTarget.set({
+        tenantId: this.tenantId(),
+        facilityId: this.facilityId(),
+        patientId: patient.id!,
+        label: patientDisplayName(patient) || `Patient ${patient.id}`,
+      });
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
@@ -384,6 +399,12 @@ export class DashboardComponent {
   openVaccinationCreate(): void {
     this.editingVaccination.set(undefined);
     this.vaccinationFormOpen.set(true);
+  }
+
+  /** An immunization was imported or merged: the patient's counts and history changed. */
+  onRemoteHistorySaved(): void {
+    this.store.dispatch(PatientActions.refresh());
+    this.store.dispatch(VaccinationActions.refresh());
   }
 
   onVaccinationSaved(): void {

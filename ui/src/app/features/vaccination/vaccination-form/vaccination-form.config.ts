@@ -34,9 +34,11 @@ export const VACCINATION_FORM_CONFIG: FormConfig<VaccinationEvent> = [
         type: FormType.select,
         title: 'Record nature',
         attributeName: 'primarySource',
+        // Boolean codes, as the API holds it: string codes matched no option, so an
+        // edited record showed no nature and saved it as a string.
         options: [
-          {code: 'true', display: 'New administration'},
-          {code: 'false', display: 'Historical'},
+          {code: true, display: 'New administration'},
+          {code: false, display: 'Historical'},
         ],
       },
     ],

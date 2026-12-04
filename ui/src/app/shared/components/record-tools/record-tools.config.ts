@@ -43,8 +43,7 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
     action: 'remoteHistory',
     label: 'Remote history',
     icon: 'pi pi-cloud-download',
-    tooltip: 'Fetch and merge remote vaccination history',
-    pending: true
+    tooltip: 'Fetch a remote immunization history and merge it',
   },
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
 ];

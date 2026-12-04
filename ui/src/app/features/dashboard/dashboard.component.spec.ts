@@ -1,6 +1,7 @@
 import {Router} from '@angular/router';
 import {MessageService, ToastMessageOptions} from 'primeng/api';
 import {PatientActions} from '../../core/store/patient/patient.actions';
+import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 import {AckActions} from '../../core/store/ack/ack.actions';
 import {adapter as patientAdapter, initialState as patientInitial} from '../../core/store/patient/patient.reducer';
 import {aPatient, aVaccinationEvent, ComponentHarness, recordDispatches, renderComponent,} from '../../../testing';
@@ -148,6 +149,20 @@ describe('DashboardComponent', () => {
     h.component.onVaccinationTool({action: 'fhir', vaccination: aVaccinationEvent({id: 11})});
     expect(h.component.fhirTarget()).toEqual({tenantId: 4, facilityId: 9, patientId: 1, vaccinationId: 11, mode: 'resource'});
     expect(h.component.fhirTitle()).toBe('Send FHIR resources: patient and immunization');
+  });
+
+  it("opens a patient's remote history, and refreshes the patients and immunizations after an import", async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
+
+    h.component.onPatientTool({action: 'remoteHistory', patient: patients[1]});
+    expect(h.component.remoteHistoryTarget()).toEqual(
+      jasmine.objectContaining({tenantId: 4, facilityId: 9, patientId: 2}),
+    );
+    expect(h.component.remoteHistoryTarget()?.label).toBeTruthy();
+
+    const dispatches = recordDispatches(h.store);
+    h.component.onRemoteHistorySaved();
+    expect(dispatches.actions).toEqual([PatientActions.refresh(), VaccinationActions.refresh()]);
   });
 
   it('refreshes the patients (feedback counts) and the acknowledgements after a send', async () => {

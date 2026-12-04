@@ -1,14 +1,11 @@
 import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, inject, LOCALE_ID, signal} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {CodeEditorComponent, DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
-import {InputTextModule} from 'primeng/inputtext';
 import {MessageModule} from 'primeng/message';
 import {TabsModule} from 'primeng/tabs';
 import {TagModule} from 'primeng/tag';
-import {TextareaModule} from 'primeng/textarea';
 import {ReceivedHistoryDTO} from '../../core/models';
 import {SmartHealthLinkService} from '../../core/services/fhir/smart-health-link.service';
 import {selectCodeSet} from '../../core/store/code-maps/code-maps.selectors';
@@ -19,6 +16,7 @@ import {parseApiDate} from '../../shared/util/date';
 import {dateSearchText, recordSearchText} from '../../shared/util/search-text';
 import {DashboardPanelComponent} from '../dashboard/dashboard-panel/dashboard-panel.component';
 import {cleanShlLink, readShlDocument, shlErrorText} from './shl-contents';
+import {ShlLinkFormComponent} from './shl-link-form.component';
 
 interface ImmunizationRow extends DataRow {
   searchText: string;
@@ -45,16 +43,14 @@ type ResultTab = 'contents' | 'history';
   standalone: true,
   imports: [
     DatePipe,
-    FormsModule,
     ButtonModule,
-    InputTextModule,
     MessageModule,
     TabsModule,
     TagModule,
-    TextareaModule,
     CodeEditorComponent,
     DataTableComponent,
     DashboardPanelComponent,
+    ShlLinkFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -74,43 +70,8 @@ type ResultTab = 'contents' | 'history';
       </p>
 
       <app-dashboard-panel title="Link" icon="pi pi-link">
-        <form class="link-form" (submit)="$event.preventDefault(); read()">
-          <div class="field wide">
-            <label for="shl-url">SMART Health Link</label>
-            <textarea
-              pTextarea
-              id="shl-url"
-              name="url"
-              rows="3"
-              class="mono"
-              [ngModel]="url()"
-              (ngModelChange)="url.set($event)"
-              placeholder="https://viewer.example/#shlink:/eyJ1cmwiOi…"
-            ></textarea>
-            <small class="hint">The link as shared, or just its shlink:/… part. Line breaks and spaces are left out.</small>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="shl-passcode">Passcode</label>
-              <input pInputText id="shl-passcode" name="passcode" [ngModel]="passcode()" (ngModelChange)="passcode.set($event)" />
-              <small class="hint">When the link asks for one (its P flag).</small>
-            </div>
-            <div class="field wide">
-              <label for="shl-jwk">Issuer public key (JWK)</label>
-              <textarea
-                pTextarea
-                id="shl-jwk"
-                name="jwk"
-                rows="2"
-                class="mono"
-                [ngModel]="jwk()"
-                (ngModelChange)="jwk.set($event)"
-                placeholder='{"kty": "EC", "kid": "…", "crv": "P-256", "x": "…", "y": "…"}'
-              ></textarea>
-              <small class="hint">Checks the signatures of the health cards; the backend keeps it for your next reads.</small>
-            </div>
-          </div>
-          <div class="actions">
+        <div class="link-panel">
+          <app-shl-link-form [(url)]="url" [(passcode)]="passcode" [(jwk)]="jwk" (submitted)="read()">
             <p-button type="submit" label="Read the link" icon="pi pi-eye" [loading]="reading()" [disabled]="!url().trim() || busy()" />
             <p-button
               label="Show the patient history"
@@ -121,11 +82,11 @@ type ResultTab = 'contents' | 'history';
               [disabled]="!url().trim() || busy()"
               (onClick)="importHistory()"
             />
-          </div>
+          </app-shl-link-form>
           @if (error(); as message) {
             <p-message severity="error" [text]="message" />
           }
-        </form>
+        </div>
       </app-dashboard-panel>
 
       @if (documents() || history()) {

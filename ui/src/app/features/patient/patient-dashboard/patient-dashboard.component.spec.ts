@@ -1,3 +1,4 @@
+import {VaccinationActions} from '../../../core/store/vaccination/vaccination.actions';
 import {Router} from '@angular/router';
 import {
   aGroup,
@@ -169,6 +170,17 @@ describe('PatientDashboardComponent', () => {
     expect(h.component.fhirTarget()?.mode).toBe('ips');
     h.component.onVaccinationTool({action: 'fhir', vaccination: aVaccinationEvent({id: 99})});
     expect(h.component.fhirTarget()).toEqual({tenantId: 1, facilityId: 5, patientId: 7, vaccinationId: 99, mode: 'resource'});
+  });
+
+  it("opens the patient's remote history, and reloads the immunizations after an import", async () => {
+    const h = await render();
+
+    h.component.onTool('remoteHistory');
+    expect(h.component.remoteHistoryTarget()).toEqual(jasmine.objectContaining({tenantId: 1, facilityId: 5, patientId: 7}));
+
+    const dispatches = recordDispatches(h.store);
+    h.component.onRemoteHistorySaved();
+    expect(dispatches.actions).toEqual([VaccinationActions.refresh()]);
   });
 
   it("reloads the patient's feedback after a FHIR send", async () => {

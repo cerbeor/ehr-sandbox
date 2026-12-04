@@ -424,6 +424,25 @@ a 500 with the reason as text: these calls are in `SILENT_ERROR_PATTERNS`,
 the page shows the reason. Merging the history into a local patient waits
 for the patients' Remote history tool.
 
+The Remote history tool (a patient's record tool, on the patient page and
+the facility dashboard) is the old fetch-and-load dialog:
+`features/patient/remote-history`. It fetches the patient's immunizations
+from an IIS (`GET …/patients/:p/fhir-client/$fetchAndLoad?registryId=`,
+Patient/$match then $everything; the backend stores the recommendations,
+no immunization) or a SMART Health Link (`POST …/patients/:p/$import-sh-link`,
+the link form shared with the SH Links page), beside the local history it
+reads itself. `vaccination-compare.ts` compares field by field as the
+immunization form shows them (dates by day, clinicians by name, empty =
+missing; ids, record nature, action code and update dates left out): a
+received row is "In local history" when some local one says the same,
+"Same as selected" against the picked one, else "New", and expands to its
+differences. Import opens the form on a new record, Merge on the picked one
+(its id), both with the received values as historical, and Merge passes the
+local values as form `notes` ("Local record: …"), as the old form
+highlighted them. `$fetchAndLoad` failures ("NO MATCH FOUND") show in the
+dialog (`SILENT_ERROR_PATTERNS`). Record nature options are boolean codes:
+the string codes matched no boolean, so an edited immunization showed none.
+
 The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
 Data Quality Issues lists the facility's feedback with `app-feedback-table`
 `[references]` (patient, immunization, IIS columns) and `[details]` (a row

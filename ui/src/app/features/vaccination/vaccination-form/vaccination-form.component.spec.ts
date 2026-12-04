@@ -50,7 +50,7 @@ describe('VaccinationFormComponent record nature', () => {
   it('lifts required rules for a historical record', async () => {
     const h = await renderComponent(VaccinationFormComponent, {state: {route: ROUTE}});
 
-    h.component.form().get('primarySource')?.setValue('false');
+    h.component.form().get('primarySource')?.setValue(false);
     h.detectChanges();
 
     expect(h.component.isHistorical()).toBeTrue();
@@ -61,9 +61,9 @@ describe('VaccinationFormComponent record nature', () => {
   it('restores them for a new administration', async () => {
     const h = await renderComponent(VaccinationFormComponent, {state: {route: ROUTE}});
 
-    h.component.form().get('primarySource')?.setValue('false');
+    h.component.form().get('primarySource')?.setValue(false);
     h.detectChanges();
-    h.component.form().get('primarySource')?.setValue('true');
+    h.component.form().get('primarySource')?.setValue(true);
     h.detectChanges();
 
     expect(h.component.isHistorical()).toBeFalse();
@@ -91,8 +91,10 @@ describe('VaccinationFormComponent nested vaccine shape', () => {
     // Fields of a `path: 'vaccine'` card read through that path.
     expect(h.component.form().get('vaccineCvxCode')?.value).toBe('08');
     expect(h.component.form().get('lotNumber')?.value).toBe('LOT-123');
-    // While clinician fields live on the event itself.
+    // While the record nature lives on the event itself.
     expect(h.component.form().get('primarySource')?.value).toBeTrue();
+    // And its select shows it (string codes matched no boolean: it showed empty).
+    expect(h.fixture.nativeElement.textContent).toContain('New administration');
   });
 
   it('writes vaccine fields back under `vaccine` on save', async () => {
@@ -100,7 +102,7 @@ describe('VaccinationFormComponent nested vaccine shape', () => {
     h.component.form().patchValue({
       vaccineCvxCode: '207',
       lotNumber: 'LOT-9',
-      primarySource: 'true',
+      primarySource: true,
     });
 
     const value = h.component['engine'].toEntity<VaccinationEvent>(
@@ -113,7 +115,7 @@ describe('VaccinationFormComponent nested vaccine shape', () => {
     expect(vaccine['lotNumber']).toBe('LOT-9');
     // Not flattened onto the event.
     expect(value['vaccineCvxCode']).toBeUndefined();
-    expect(value['primarySource']).toBe('true');
+    expect(value['primarySource']).toBeTrue();
   });
 });
 

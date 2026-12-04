@@ -35,6 +35,7 @@ import {HistoryTableComponent} from '../../../shared/components/history-table/hi
 import {PATIENT_TOOLS, RECORD_TOOL_NAMES, RecordToolAction} from '../../../shared/components/record-tools/record-tools.config';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {PatientFormComponent} from '../patient-form/patient-form.component';
+import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../remote-history/remote-history-dialog.component';
 import {selectCurrentFacility} from '../../../core/store/facility/facility.selectors';
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TooltipModule} from 'primeng/tooltip';
@@ -62,6 +63,7 @@ import {TooltipModule} from 'primeng/tooltip';
     RouterLink,
     ScopeIntroComponent,
     TooltipModule,
+    RemoteHistoryDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -257,6 +259,7 @@ import {TooltipModule} from 'primeng/tooltip';
           />
         }
       </p-dialog>
+      <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
     </div>
   `,
   styleUrl: './patient-dashboard.component.scss',
@@ -271,6 +274,8 @@ export class PatientDashboardComponent {
   readonly patientId = this.store.selectSignal(selectRoutePatientId);
 
   readonly patient = this.store.selectSignal(selectCurrentPatient);
+  /** The patient whose remote history is open. */
+  readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
   readonly feedbacks = this.store.selectSignal(selectFeedbacks);
@@ -356,6 +361,15 @@ export class PatientDashboardComponent {
       this.openFhir(undefined, action === 'ips' ? 'ips' : 'resource');
       return;
     }
+    if (action === 'remoteHistory') {
+      this.remoteHistoryTarget.set({
+        tenantId: this.tenantId(),
+        facilityId: this.facilityId(),
+        patientId: this.patientId(),
+        label: patientDisplayName(this.patient()) || `Patient ${this.patientId()}`,
+      });
+      return;
+    }
     this.notImplemented(action);
   }
 
@@ -428,6 +442,11 @@ export class PatientDashboardComponent {
 
   onVaccinationSaved(): void {
     this.vaccinationFormOpen.set(false);
+    this.store.dispatch(VaccinationActions.refresh());
+  }
+
+  /** An immunization was imported or merged from the remote history. */
+  onRemoteHistorySaved(): void {
     this.store.dispatch(VaccinationActions.refresh());
   }
 

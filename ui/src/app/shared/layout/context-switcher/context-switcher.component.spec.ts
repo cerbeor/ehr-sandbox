@@ -227,6 +227,20 @@ describe('ContextSwitcherComponent', () => {
     expect(h.fixture.debugElement.query(By.directive(FacilityFormComponent))).toBeNull();
   });
 
+  it('gives way to a note on a tutorial page, whose steps pick the tenant and facility', async () => {
+    const h = await render({url: '/vxu-steps', data: {tutorial: true}});
+
+    expect(selects(h).length).toBe(0);
+    expect(h.query('nav.context-switcher')).toBeNull();
+    expect(h.text('.context-tutorial')).toBe('Tutorial: its steps choose the tenant and facility');
+  });
+
+  it('keeps its selectors outside the tutorials', async () => {
+    const h = await render({tenantId: 1, facilityId: 2});
+    expect(h.query('.context-tutorial')).toBeNull();
+    expect(selects(h).length).toBeGreaterThan(0);
+  });
+
   describe('patient level', () => {
     const ADA = aPatient({id: 9, names: [{nameFirst: 'Ada', nameLast: 'Lovelace'}]});
     const ALAN = aPatient({id: 12, names: [{nameFirst: 'Alan', nameLast: 'Turing'}]});

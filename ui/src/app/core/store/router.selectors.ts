@@ -32,3 +32,6 @@ export const selectHasFacilityContext = createSelector(
   selectRouteFacilityId,
   (tenantId, facilityId) => tenantId > 0 && facilityId > 0,
 );
+
+/** A tutorial page (route data `tutorial: true`), which picks the tenant and facility in its own steps. */
+export const selectIsTutorialPage = createSelector(selectRouteData, (data): boolean => data?.['tutorial'] === true);

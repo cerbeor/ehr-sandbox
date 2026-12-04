@@ -30,6 +30,8 @@ export interface RouteContext {
   vaccinationId?: number;
   groupId?: number;
   url?: string;
+  /** The current route's data, e.g. `{tutorial: true}`. */
+  data?: Record<string, unknown>;
 }
 
 /**
@@ -60,7 +62,7 @@ export function routerStateFactory(context: RouteContext = {}): RouterReducerSta
       queryParams: {},
       data: {},
       // `root` mirrors the shape the default serializer produces.
-      root: {params, queryParams: {}, data: {}, url: [], outlet: 'primary', children: []},
+      root: {params, queryParams: {}, data: context.data ?? {}, url: [], outlet: 'primary', children: []},
     },
     navigationId: 1,
   } as unknown as RouterReducerState;

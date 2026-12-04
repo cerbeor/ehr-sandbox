@@ -15,6 +15,7 @@ import {
   selectRouteGroupId,
   selectRoutePatientId,
   selectRouteTenantId,
+  selectIsTutorialPage,
   selectUrl,
 } from '../../../core/store/router.selectors';
 import {patientDisplayName} from '../../pipes/patient-name.pipe';
@@ -82,6 +83,13 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
   imports: [FormsModule, RouterLink, ButtonModule, DialogModule, SelectModule, TooltipModule, TenantFormComponent, FacilityFormComponent, PatientFormComponent, GroupFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (tutorial()) {
+      <!-- The tutorial's steps pick the tenant and facility; selectors here would fight them. -->
+      <span class="context-tutorial">
+        <i class="pi pi-compass" aria-hidden="true"></i>
+        Tutorial: its steps choose the tenant and facility
+      </span>
+    } @else {
     <nav class="context-switcher" aria-label="Current context">
       <div class="context scope-tenant">
         <p-select
@@ -299,6 +307,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
         }
       }
     </nav>
+    }
 
     <p-dialog
       header="New tenant"
@@ -446,6 +455,17 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
       border-top: 1px solid var(--app-border);
     }
 
+    .context-tutorial {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.85rem;
+      color: var(--app-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .context-sep {
       font-size: 0.75rem;
       color: var(--app-text-muted);
@@ -460,6 +480,8 @@ export class ContextSwitcherComponent {
   protected readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   protected readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
   private readonly url = this.store.selectSignal(selectUrl);
+  /** On a tutorial page the selectors give way to a note. */
+  protected readonly tutorial = this.store.selectSignal(selectIsTutorialPage);
   private readonly tenants = this.store.selectSignal(selectAllTenants);
   private readonly facilities = this.store.selectSignal(selectAllFacilities);
   protected readonly patientId = this.store.selectSignal(selectRoutePatientId);

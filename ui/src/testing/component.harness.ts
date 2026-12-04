@@ -35,8 +35,8 @@ export async function renderComponent<T>(
   componentType: Type<T>,
   config: RenderConfig = {},
 ): Promise<ComponentHarness<T>> {
-  // The url is router-store state, not an ActivatedRoute param.
-  const {url: _url, ...params} = config.route ?? {};
+  // The url and route data are router-store state, not ActivatedRoute params.
+  const {url: _url, data: _data, ...params} = config.route ?? {};
   const harness = await renderShared(componentType, {
     ...config,
     route: params,

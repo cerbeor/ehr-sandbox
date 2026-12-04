@@ -27,6 +27,9 @@ import {
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {VaccinationFormComponent} from '../vaccination/vaccination-form/vaccination-form.component';
 import {DashboardPanelComponent} from './dashboard-panel/dashboard-panel.component';
+import {AckTableComponent} from '../../shared/components/ack-table/ack-table.component';
+import {AckActions} from '../../core/store/ack/ack.actions';
+import {selectAcks, selectAcksLoading} from '../../core/store/ack/ack.selectors';
 import {
   PatientSummaryTableComponent,
   PatientToolRequest,
@@ -53,6 +56,7 @@ import {
     PatientFormComponent,
     VaccinationFormComponent,
     DashboardPanelComponent,
+    AckTableComponent,
     PatientHl7Component,
     PatientSummaryTableComponent,
     VaccinationSummaryTableComponent,
@@ -79,14 +83,21 @@ import {
         />
       </app-dashboard-panel>
 
+      <!-- The old UI's Data quality card: the facility's acknowledgements, with their summary. -->
       <app-dashboard-panel
         class="panel panel--quality"
         title="Data quality"
         icon="pi pi-exclamation-triangle"
+        [count]="acks().length"
+        [loading]="acksLoading()"
       >
-        <p class="placeholder">
-          Acknowledgements and feedback reported by the registry will appear here.
-        </p>
+        <app-ack-table
+          [acks]="acks()"
+          [loading]="acksLoading()"
+          [tenantId]="tenantId()"
+          [facilityId]="facilityId()"
+          [patients]="patients()"
+        />
       </app-dashboard-panel>
 
       <app-dashboard-panel
@@ -226,6 +237,9 @@ export class DashboardComponent {
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
 
+  readonly acks = this.store.selectSignal(selectAcks);
+  readonly acksLoading = this.store.selectSignal(selectAcksLoading);
+
   readonly hasFacility = computed(() => this.tenantId() > 0 && this.facilityId() > 0);
 
   readonly vaccinationsTitle = computed(() => {
@@ -241,6 +255,7 @@ export class DashboardComponent {
       const facilityId = this.facilityId();
       if (tenantId > 0 && facilityId > 0) {
         this.store.dispatch(PatientActions.loadPatients({tenantId, facilityId}));
+        this.store.dispatch(AckActions.loadFacilityAcks({tenantId, facilityId}));
       }
     });
 
@@ -354,9 +369,10 @@ export class DashboardComponent {
     this.fhirTarget.set({tenantId: this.tenantId(), facilityId: this.facilityId(), patientId, vaccinationId, mode});
   }
 
-  /** The registry's answer may have added feedback, which the patient rows count. */
+  /** The registry's answer may have added feedback, which the patient rows count, and an acknowledgement. */
   onFhirSent(): void {
     this.store.dispatch(PatientActions.refresh());
+    this.store.dispatch(AckActions.refresh());
   }
 
   private openMessaging(ctx: MessagingContext, vaccinationId: number | undefined): void {

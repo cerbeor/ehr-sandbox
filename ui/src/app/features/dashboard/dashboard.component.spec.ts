@@ -1,6 +1,7 @@
 import {Router} from '@angular/router';
 import {MessageService, ToastMessageOptions} from 'primeng/api';
 import {PatientActions} from '../../core/store/patient/patient.actions';
+import {AckActions} from '../../core/store/ack/ack.actions';
 import {adapter as patientAdapter, initialState as patientInitial} from '../../core/store/patient/patient.reducer';
 import {aPatient, aVaccinationEvent, ComponentHarness, recordDispatches, renderComponent,} from '../../../testing';
 import {DashboardComponent} from './dashboard.component';
@@ -149,12 +150,12 @@ describe('DashboardComponent', () => {
     expect(h.component.fhirTitle()).toBe('Send FHIR resources: patient and immunization');
   });
 
-  it('refreshes the patients, whose feedback counts may change, after a FHIR send', async () => {
+  it('refreshes the patients (feedback counts) and the acknowledgements after a send', async () => {
     const h = await render({tenantId: 4, facilityId: 9});
     const dispatches = recordDispatches(h.store);
 
     h.component.onFhirSent();
 
-    expect(dispatches.actions).toEqual([PatientActions.refresh()]);
+    expect(dispatches.actions).toEqual([PatientActions.refresh(), AckActions.refresh()]);
   });
 });

@@ -5,6 +5,7 @@ import * as fromAuth from './auth/auth.reducer';
 import * as fromGroup from './group/group.reducer';
 import * as fromClinician from './clinician/clinician.reducer';
 import * as fromFeedback from './feedback/feedback.reducer';
+import * as fromAck from './ack/ack.reducer';
 import * as fromCodeMaps from './code-maps/code-maps.reducer';
 import * as fromTenant from './tenant/tenant.reducer';
 import * as fromFacility from './facility/facility.reducer';
@@ -24,6 +25,7 @@ export interface AppState {
   [fromGroup.groupFeatureKey]: fromGroup.GroupState;
   [fromClinician.clinicianFeatureKey]: fromClinician.ClinicianState;
   [fromFeedback.feedbackFeatureKey]: fromFeedback.FeedbackState;
+  [fromAck.ackFeatureKey]: fromAck.AckState;
 }
 
 export const reducers: ActionReducerMap<AppState> = {
@@ -38,6 +40,7 @@ export const reducers: ActionReducerMap<AppState> = {
   [fromGroup.groupFeatureKey]: fromGroup.reducer,
   [fromClinician.clinicianFeatureKey]: fromClinician.reducer,
   [fromFeedback.feedbackFeatureKey]: fromFeedback.reducer,
+  [fromAck.ackFeatureKey]: fromAck.reducer,
 };
 
 export const metaReducers: MetaReducer<AppState>[] = isDevMode() ? [] : [];

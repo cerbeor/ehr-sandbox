@@ -384,6 +384,16 @@ location, a tenant's flavors) and dates as shown and as ISO
 hidden `searchText` field per row). Keys are left out, so "lot" does not match
 every row. A search that hides every row says "No match for this search."
 rather than the table's empty message (sandbox-ui 0.15.2).
+The dashboard's Data quality card is the old UI's acknowledgements card: the
+facility's stored HL7v2 ACKs (`ack` store slice, `GET …/facilities/:id/acks`,
+reloaded after a send) in `shared/components/ack-table`, a row opening the
+ACK display in a dialog, and above the table two segmented bars in the fixed
+status colours (messages by status, their issues by severity; `ack-summary`)
+in place of the old pie charts. The API sends an ACK's patient and
+immunizations as ids: patients are named from the facility's list, ids-only
+immunizations are counted. `AckDisplayComponent` provides a null
+`DataTableToolbarHost`, so its issue tables keep their toolbar when it opens
+in a dialog declared inside a card.
 A data table inside a dashboard card (`app-dashboard-panel`) shows its
 toolbar buttons and search box in the card's header, at the right, before the
 card's own actions: the card is the table's `DataTableToolbarHost`

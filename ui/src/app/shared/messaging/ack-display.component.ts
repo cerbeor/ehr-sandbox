@@ -1,5 +1,5 @@
 import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
-import {CodeEditorComponent} from '@cerbeor/sandbox-ui/ui';
+import {CodeEditorComponent, DataTableToolbarHost} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
 import {MessageModule} from 'primeng/message';
 import {TabsModule} from 'primeng/tabs';
@@ -8,7 +8,8 @@ import {TooltipModule} from 'primeng/tooltip';
 import {AcknowledgementObject, Feedback} from '../../core/models';
 import {FeedbackTableComponent} from '../components/feedback-table/feedback-table.component';
 
-function bucketLabel(msa: string | undefined): {text: string; severity: string} {
+/** An ACK's status (MSA-1) as a label and a PrimeNG tag severity. */
+export function ackStatusLabel(msa: string | undefined): {text: string; severity: string} {
   switch (msa) {
     case 'AA': return {text: 'Accepted', severity: 'success'};
     case 'AE': return {text: 'Error — not accepted', severity: 'danger'};
@@ -22,6 +23,9 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
   selector: 'app-ack-display',
   standalone: true,
   imports: [ButtonModule, MessageModule, TabsModule, TagModule, TooltipModule, CodeEditorComponent, FeedbackTableComponent],
+  // Its issue tables keep their own toolbar: opened in a dialog from a dashboard card,
+  // they would otherwise find the card as their toolbar host and fill its header.
+  providers: [{provide: DataTableToolbarHost, useValue: null}],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (ack(); as a) {
@@ -96,12 +100,12 @@ function bucketLabel(msa: string | undefined): {text: string; severity: string} 
 export class AckDisplayComponent {
   readonly ack = input<AcknowledgementObject<Feedback> | undefined>(undefined);
 
-  readonly bucket = computed(() => bucketLabel(this.ack()?.msa_2));
+  readonly bucket = computed(() => ackStatusLabel(this.ack()?.msa_2));
   readonly plainText = computed(() => {
     const a = this.ack();
     if (!a) return '';
     const parts: string[] = [];
-    if (a.msa_2) parts.push(`MSA-1: ${a.msa_2} — ${bucketLabel(a.msa_2).text}`);
+    if (a.msa_2) parts.push(`MSA-1: ${a.msa_2} — ${ackStatusLabel(a.msa_2).text}`);
     if (a.messageId) parts.push(`Message ID: ${a.messageId}`);
     if (a.sender) parts.push(`Sender: ${a.sender}`);
     if (a.destination) parts.push(`Destination: ${a.destination}`);

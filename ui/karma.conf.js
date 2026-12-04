@@ -29,10 +29,10 @@ module.exports = function (config) {
       // so coverage can never regress. Target is 80/70/80/80.
       check: {
         global: {
-          statements: 83,
-          branches: 70,
-          functions: 72,
-          lines: 83,
+          statements: 84,
+          branches: 71,
+          functions: 73,
+          lines: 84,
         },
       },
     },

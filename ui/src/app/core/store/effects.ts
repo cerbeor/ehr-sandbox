@@ -4,6 +4,7 @@ import {CodeMapsEffects} from './code-maps/code-maps.effects';
 import {ContextEffects} from './context.effects';
 import {GroupEffects} from './group/group.effects';
 import {FeedbackEffects} from './feedback/feedback.effects';
+import {AckEffects} from './ack/ack.effects';
 import {FacilityEffects} from './facility/facility.effects';
 import {PatientEffects} from './patient/patient.effects';
 import {RegistryEffects} from './registry/registry.effects';
@@ -22,4 +23,5 @@ export const appEffects = [
   GroupEffects,
   ClinicianEffects,
   FeedbackEffects,
+  AckEffects,
 ];

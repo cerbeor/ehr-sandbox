@@ -2,7 +2,7 @@ import {computed, inject, Injectable, signal} from '@angular/core';
 import {BreadcrumbItem, NavSection, ShellContext} from '@cerbeor/sandbox-ui/layout';
 import {Store} from '@ngrx/store';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../core/store/router.selectors';
-import {EhrNavItem, NAV_SECTIONS} from './nav-items';
+import {EhrNavItem, EhrNavSection, NAV_SECTIONS} from './nav-items';
 
 /**
  * The shell's navigation for EHR. Context is read from the url
@@ -17,7 +17,9 @@ export class EhrShellContext implements ShellContext {
 
   /**
    * Resolves each item's link against the current context and hides sections
-   * whose scope is not reachable yet (no tenant, or no facility).
+   * whose scope is not reachable yet (no tenant, or no facility), nested
+   * sections included: without a facility, the Facility group inside Tenant
+   * goes, and Messaging and Quality inside it with it.
    */
   readonly navSections = computed<NavSection[]>(() => {
     const tenantId = this.tenantId();
@@ -25,21 +27,27 @@ export class EhrShellContext implements ShellContext {
     const hasTenant = tenantId > 0;
     const hasFacility = hasTenant && facilityId > 0;
 
-    return NAV_SECTIONS.filter((section) => {
-      if (section.scope === 'tenant') return hasTenant;
-      if (section.scope === 'facility') return hasFacility;
-      return true;
-    }).map((section) => ({
-      title: section.title,
-      placement: section.placement,
-      items: section.items.map((item) => ({
-        label: item.label,
-        icon: item.icon,
-        tooltip: item.tooltip,
-        pending: item.pending,
-        link: resolveLink(item, tenantId, facilityId),
-      })),
-    }));
+    const resolve = (sections: EhrNavSection[]): NavSection[] =>
+      sections
+        .filter((section) => {
+          if (section.scope === 'tenant') return hasTenant;
+          if (section.scope === 'facility') return hasFacility;
+          return true;
+        })
+        .map((section) => ({
+          title: section.title,
+          placement: section.placement,
+          items: section.items.map((item) => ({
+            label: item.label,
+            icon: item.icon,
+            tooltip: item.tooltip,
+            pending: item.pending,
+            link: resolveLink(item, tenantId, facilityId),
+          })),
+          ...(section.sections ? {sections: resolve(section.sections)} : {}),
+        }));
+
+    return resolve(NAV_SECTIONS);
   });
 
   /** Empty: the context is shown by the top bar's switcher (ContextSwitcherComponent) instead. */

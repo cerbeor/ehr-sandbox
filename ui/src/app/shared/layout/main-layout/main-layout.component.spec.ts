@@ -43,9 +43,30 @@ describe('MainLayoutComponent sidebar', () => {
     const texts = (selector: string) => h.queryAll<HTMLElement>(selector).map((el) => (el.textContent ?? '').trim());
 
     expect(texts('.sidebar-main .nav-links-label')).toEqual(['Home', 'All Tenants', 'IIS Settings']);
-    expect(texts('.sidebar-main .nav-group .p-panelmenu-header-label')).toEqual(['Tenant', 'Facility', 'Messaging', 'Quality']);
+    // Facility inside Tenant, Messaging and Quality inside Facility.
+    expect(texts('.sidebar-main .p-panelmenu-header.nav-group .p-panelmenu-header-label')).toEqual(['Tenant']);
+    expect(texts('.sidebar-main .nav-group--nested > .p-panelmenu-item-content .p-panelmenu-item-label')).toEqual([
+      'Facility',
+      'Messaging',
+      'Quality',
+    ]);
+    const nestedIn = (title: string) =>
+      h.queryAll<HTMLElement>('.nav-group--nested').find((g) =>
+        g.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim() === title,
+      )?.parentElement?.closest('.nav-group--nested, .p-panelmenu-panel');
+    expect(nestedIn('Messaging')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
+    expect(nestedIn('Quality')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(texts('.sidebar-bottom .nav-group .p-panelmenu-header-label')).toEqual(['Tutorials']);
     expect(texts('.sidebar-bottom .p-panelmenu-item-label')).toEqual(['First steps', 'VXU Step by step']);
+  });
+
+  it('shows the Tenant group without its Facility group until a facility is in the url', async () => {
+    const h = await render({tenantId: 3});
+    const texts = (selector: string) => h.queryAll<HTMLElement>(selector).map((el) => (el.textContent ?? '').trim());
+
+    expect(texts('.sidebar-main .p-panelmenu-header.nav-group .p-panelmenu-header-label')).toEqual(['Tenant']);
+    expect(h.queryAll('.nav-group--nested').length).toBe(0);
+    expect(labels(h)).not.toContain('Data Quality Issues');
   });
 
   it('adds tenant-scoped items once a tenant is in the url', async () => {

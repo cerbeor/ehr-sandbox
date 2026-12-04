@@ -465,8 +465,8 @@ The JSON record tool (patients, immunizations and groups) opens the
 library's `sui-json-viewer-dialog` (`JsonViewerDialogComponent`, the IIS
 Sandbox's JSON viewer: a collapsible tree), placed once per page and opened
 with `open(text)` through a `viewChild`; the group pages also show a
-group's FHIR resource in it. The old UI's JSON dialog had a "Copy to
-clipboard" button the library viewer has not (yet). With it, every record
+group's FHIR resource in it. Its "Copy to clipboard" button (library
+0.16.0, as in the old UI's JSON dialog) copies the text as opened. With it, every record
 tool is converted: `notImplemented` only remains for a request no tool list
 offers.
 

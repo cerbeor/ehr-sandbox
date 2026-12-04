@@ -386,6 +386,9 @@ old UI's: a Send QBP tab and a Send VXU tab, whose VXU carries all the
 patient's immunizations (`GET/POST …/patients/:id/vxu`); each message is
 generated when its tab opens. An immunization's HL7v2 tool shows only its own
 VXU. Every send reloads the patient's feedback (`sent` on the composer).
+The HL7v2 dialogs (`messaging-dialog`) have a set width, min(1200px, 96vw):
+sized to their content, they followed the widest line CodeMirror had drawn,
+and it draws only the lines in view, so scrolling resized the dialog.
 
 The Add patient dialog (`group-picker`) adds several patients in one go and
 stays open until Done; each add updates the group in the store, which turns
@@ -404,6 +407,9 @@ On the groups pages the top bar has a Groups level after the facility (amber,
 groups, loaded when the list first opens, and an open button once a group is
 picked. With three levels the context selects shrink (down to 7rem) while the
 top bar's right side keeps its width (sandbox-ui 0.14.1's topbar).
+On the tutorials (routes with `data: {tutorial: true}`, read by
+`selectIsTutorialPage`) the top bar shows a note instead of its tenant and
+facility selects: the tutorial's own steps choose them.
 
 The group form picks the remote IIS in its footer, between Cancel and Create
 group, as the old UI did, with no default. Only a new group gets the selector:

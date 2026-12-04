@@ -159,6 +159,16 @@
     max-width: 96vw;
   }
 
+  /**
+   * HL7v2 dialogs get a set width. Sized to their content, they followed the
+   * widest line the code editor had drawn, and CodeMirror draws only the lines
+   * in view: scrolling the message resized the whole dialog.
+   */
+  .p-dialog.messaging-dialog {
+    width: min(1200px, 96vw);
+    max-width: 96vw;
+  }
+
   .p-dialog .form-dialog-body {
     overflow: auto;
     /* Fills the dialog, leaving room for its header and the form footer. */

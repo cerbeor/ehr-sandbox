@@ -36,6 +36,7 @@ import {PATIENT_TOOLS, RECORD_TOOL_NAMES, RecordToolAction} from '../../../share
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {PatientFormComponent} from '../patient-form/patient-form.component';
 import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../remote-history/remote-history-dialog.component';
+import {LocalCopyDialogComponent, LocalCopyTarget} from '../local-copy/local-copy-dialog.component';
 import {selectCurrentFacility} from '../../../core/store/facility/facility.selectors';
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TooltipModule} from 'primeng/tooltip';
@@ -63,7 +64,7 @@ import {TooltipModule} from 'primeng/tooltip';
     RouterLink,
     ScopeIntroComponent,
     TooltipModule,
-    RemoteHistoryDialogComponent,
+    RemoteHistoryDialogComponent, LocalCopyDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -260,6 +261,7 @@ import {TooltipModule} from 'primeng/tooltip';
         }
       </p-dialog>
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
+      <app-local-copy-dialog [target]="localCopyTarget()" (closed)="localCopyTarget.set(null)" />
     </div>
   `,
   styleUrl: './patient-dashboard.component.scss',
@@ -276,6 +278,7 @@ export class PatientDashboardComponent {
   readonly patient = this.store.selectSignal(selectCurrentPatient);
   /** The patient whose remote history is open. */
   readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
+  readonly localCopyTarget = signal<LocalCopyTarget | null>(null);
   readonly vaccinations = this.store.selectSignal(selectAllVaccinations);
   readonly vaccinationsLoading = this.store.selectSignal(selectVaccinationsLoading);
   readonly feedbacks = this.store.selectSignal(selectFeedbacks);
@@ -370,6 +373,10 @@ export class PatientDashboardComponent {
       });
       return;
     }
+    if (action === 'localCopy') {
+      this.openLocalCopy();
+      return;
+    }
     this.notImplemented(action);
   }
 
@@ -390,7 +397,21 @@ export class PatientDashboardComponent {
       this.openFhir(vaccination.id, 'resource');
       return;
     }
+    if (action === 'localCopy') {
+      this.openLocalCopy(vaccination);
+      return;
+    }
     this.notImplemented(action);
+  }
+
+  private openLocalCopy(vaccination?: VaccinationEvent): void {
+    this.localCopyTarget.set({
+      tenantId: this.tenantId(),
+      facilityId: this.facilityId(),
+      patientId: this.patientId(),
+      vaccination,
+      label: patientDisplayName(this.patient()) || `Patient ${this.patientId()}`,
+    });
   }
 
   private openFhir(vaccinationId: number | undefined, mode: FhirSendMode): void {

@@ -6,6 +6,7 @@ import {DialogModule} from 'primeng/dialog';
 import {EhrPatient, VaccinationEvent} from '../../core/models';
 import {PatientActions} from '../../core/store/patient/patient.actions';
 import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../patient/remote-history/remote-history-dialog.component';
+import {LocalCopyDialogComponent, LocalCopyTarget} from '../patient/local-copy/local-copy-dialog.component';
 import {
   selectAllPatients,
   selectCurrentPatient,
@@ -62,7 +63,7 @@ import {
     PatientHl7Component,
     PatientSummaryTableComponent,
     VaccinationSummaryTableComponent,
-    RemoteHistoryDialogComponent,
+    RemoteHistoryDialogComponent, LocalCopyDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -206,6 +207,7 @@ import {
         }
       </p-dialog>
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
+      <app-local-copy-dialog [target]="localCopyTarget()" (closed)="localCopyTarget.set(null)" />
     </div>
   `,
   styleUrl: './dashboard.component.scss',
@@ -221,6 +223,7 @@ export class DashboardComponent {
   readonly patients = this.store.selectSignal(selectAllPatients);
   /** The patient whose remote history is open. */
   readonly remoteHistoryTarget = signal<RemoteHistoryTarget | null>(null);
+  readonly localCopyTarget = signal<LocalCopyTarget | null>(null);
   readonly patientsLoading = this.store.selectSignal(selectPatientsLoading);
   readonly selectedPatientId = this.store.selectSignal(selectCurrentPatientId);
   readonly selectedPatient = this.store.selectSignal(selectCurrentPatient);
@@ -342,6 +345,10 @@ export class DashboardComponent {
       });
       return;
     }
+    if (action === 'localCopy') {
+      this.openLocalCopy(patient);
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
   }
 
@@ -377,7 +384,22 @@ export class DashboardComponent {
       this.openFhir(this.selectedPatientId(), vaccination.id, 'resource');
       return;
     }
+    if (action === 'localCopy') {
+      const patient = this.selectedPatient();
+      if (patient) this.openLocalCopy(patient, vaccination);
+      return;
+    }
     this.notImplemented(RECORD_TOOL_NAMES[action]);
+  }
+
+  private openLocalCopy(patient: EhrPatient, vaccination?: VaccinationEvent): void {
+    this.localCopyTarget.set({
+      tenantId: this.tenantId(),
+      facilityId: this.facilityId(),
+      patientId: patient.id!,
+      vaccination,
+      label: patientDisplayName(patient) || `Patient ${patient.id}`,
+    });
   }
 
   private openFhir(patientId: number, vaccinationId: number | undefined, mode: FhirSendMode): void {

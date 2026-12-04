@@ -183,6 +183,20 @@ describe('PatientDashboardComponent', () => {
     expect(dispatches.actions).toEqual([VaccinationActions.refresh()]);
   });
 
+  it('opens the local copy for the patient, or for one of its immunizations', async () => {
+    const h = await render();
+
+    h.component.onTool('localCopy');
+    expect(h.component.localCopyTarget()).toEqual(
+      jasmine.objectContaining({tenantId: 1, facilityId: 5, patientId: 7, vaccination: undefined}),
+    );
+
+    const vaccination = aVaccinationEvent({id: 99});
+    h.component.onVaccinationTool({action: 'localCopy', vaccination});
+    expect(h.component.localCopyTarget()?.vaccination).toBe(vaccination);
+    expect(h.component.localCopyTarget()?.label).toBeTruthy();
+  });
+
   it("reloads the patient's feedback after a FHIR send", async () => {
     const h = await render();
     const dispatches = recordDispatches(h.store);

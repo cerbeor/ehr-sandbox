@@ -36,8 +36,7 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
     action: 'localCopy',
     label: 'Local facility',
     icon: 'pi pi-copy',
-    tooltip: 'Copy to another local facility',
-    pending: true
+    tooltip: 'Copy the patient to another of your facilities',
   },
   {
     action: 'remoteHistory',
@@ -56,8 +55,7 @@ export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
     action: 'localCopy',
     label: 'Local facility',
     icon: 'pi pi-copy',
-    tooltip: 'Copy to another local facility',
-    pending: true
+    tooltip: 'Copy the immunization, with its patient, to another of your facilities',
   },
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record', pending: true},
 ];

@@ -129,10 +129,10 @@ describe('DashboardComponent', () => {
       messages.push(message);
     });
 
-    h.component.onPatientTool({action: 'localCopy', patient: patients[0]});
+    h.component.onPatientTool({action: 'json', patient: patients[0]});
 
     expect(messages.length).toBe(1);
-    expect(messages[0].summary).toContain('Local facility copy');
+    expect(messages[0].summary).toContain('Raw record inspection');
   });
 
   it('opens the FHIR send dialog for a patient, its IPS bundle, or an immunization', async () => {
@@ -163,6 +163,19 @@ describe('DashboardComponent', () => {
     const dispatches = recordDispatches(h.store);
     h.component.onRemoteHistorySaved();
     expect(dispatches.actions).toEqual([PatientActions.refresh(), VaccinationActions.refresh()]);
+  });
+
+  it('opens the local copy for a patient, or for an immunization of the selected patient', async () => {
+    const h = await render({tenantId: 4, facilityId: 9, patientId: 1});
+
+    h.component.onPatientTool({action: 'localCopy', patient: patients[1]});
+    expect(h.component.localCopyTarget()).toEqual(
+      jasmine.objectContaining({tenantId: 4, facilityId: 9, patientId: 2, vaccination: undefined}),
+    );
+
+    const vaccination = aVaccinationEvent({id: 11});
+    h.component.onVaccinationTool({action: 'localCopy', vaccination});
+    expect(h.component.localCopyTarget()).toEqual(jasmine.objectContaining({patientId: 1, vaccination}));
   });
 
   it('refreshes the patients (feedback counts) and the acknowledgements after a send', async () => {

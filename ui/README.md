@@ -444,6 +444,23 @@ highlighted them. `$fetchAndLoad` failures ("NO MATCH FOUND") show in the
 dialog (`SILENT_ERROR_PATTERNS`). Record nature options are boolean codes:
 the string codes matched no boolean, so an edited immunization showed none.
 
+The Local facility tool (a patient's and an immunization's record tool, on
+the patient page and the facility dashboard) is the old local copy dialog:
+`features/patient/local-copy`. It lists every facility of the user but the
+current one (`GET /facilities`, any tenant, with its parent) and copies into
+the one picked: `POST …/patients` without the patient's id, with the audit
+parameters `copied_facility_id` / `copied_entity_id`. The backend keeps one
+copy of a patient per facility (found through those audit records, also
+when copying back to the original's facility) and then answers 202 with the
+existing id: the row says "Already there". An immunization is copied with
+its patient, onto the patient the backend answered with, historical unless
+unticked, and again each time (no deduplication). Clinicians belong to a
+tenant: within the same tenant the copy names the same ones, in another
+they go without their ids and the backend creates them there (the old UI
+dropped them). The old UI sent the patient's id as the immunization's
+`copied_entity_id` (an `HttpParams.set` result it discarded); this sends
+the immunization's.
+
 The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
 Data Quality Issues lists the facility's feedback with `app-feedback-table`
 `[references]` (patient, immunization, IIS columns) and `[details]` (a row

@@ -1,49 +1,30 @@
-import {HttpClient, HttpParams} from '@angular/common/http';
+import {HttpClient, HttpHeaders, HttpParams} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
 import {ReceivedHistoryDTO} from '../../models';
-import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from '../api.base';
+import {ApiBase} from '../api.base';
 
-/** Reads and imports SMART Health Links. */
+/**
+ * Reads SMART Health Links through the backend, which fetches the link's
+ * manifest or file from wherever the link points, decrypts it and checks
+ * its cards' signatures against the keys it knows. The link is the request
+ * body (it can be long), the passcode and issuer key are parameters.
+ */
 @Injectable({providedIn: 'root'})
 export class SmartHealthLinkService extends ApiBase {
   private readonly http = inject(HttpClient);
 
-  private linkParams(url: string, password?: string, jwk?: string): HttpParams {
-    let params = new HttpParams().set('url', url);
-    if (password) {
-      params = params.set('password', password);
-    }
-    if (jwk) {
-      params = params.set('jwk', jwk);
-    }
-    return params;
+  /** What the link holds: one JSON document per file or card (a verifiable credential, a FHIR resource). */
+  shlinkRead(tenantId: number, url: string, password?: string, jwk?: string): Observable<string[]> {
+    return this.http.post<string[]>(this.tenantUrl(tenantId, '/$read-sh-link'), url, this.options(password, jwk));
   }
 
-  shlinkRead(
-    tenantId: number,
-    url: string,
-    password?: string,
-    jwk?: string,
-  ): Observable<string> {
-    return this.http.get(this.tenantUrl(tenantId, '/$read-sh-link'), {
-      ...TEXT_OPTIONS,
-      params: this.linkParams(url, password, jwk),
-    });
+  /** The patient and immunizations the link holds, as EHR records (nothing is saved). */
+  importShlink(tenantId: number, url: string, password?: string, jwk?: string): Observable<ReceivedHistoryDTO> {
+    return this.http.post<ReceivedHistoryDTO>(this.tenantUrl(tenantId, '/$import-sh-link'), url, this.options(password, jwk));
   }
 
-  importShlink(
-    tenantId: number,
-    url: string,
-    password?: string,
-    jwk?: string,
-  ): Observable<ReceivedHistoryDTO> {
-    return this.http.get<ReceivedHistoryDTO>(this.tenantUrl(tenantId, '/$import-sh-link'), {
-      ...JSON_HEADERS,
-      params: this.linkParams(url, password, jwk),
-    });
-  }
-
+  /** As importShlink, from a patient's page (nothing is saved either). */
   importShlinkForPatient(
     tenantId: number,
     facilityId: number,
@@ -52,9 +33,17 @@ export class SmartHealthLinkService extends ApiBase {
     password?: string,
     jwk?: string,
   ): Observable<ReceivedHistoryDTO> {
-    return this.http.get<ReceivedHistoryDTO>(
+    return this.http.post<ReceivedHistoryDTO>(
       this.patientUrl(tenantId, facilityId, patientId, '/$import-sh-link'),
-      {...JSON_HEADERS, params: this.linkParams(url, password, jwk)},
+      url,
+      this.options(password, jwk),
     );
+  }
+
+  private options(password?: string, jwk?: string) {
+    let params = new HttpParams();
+    if (password) params = params.set('password', password);
+    if (jwk?.trim()) params = params.set('jwk', jwk.trim());
+    return {headers: new HttpHeaders({'Content-Type': 'application/json'}), params};
   }
 }

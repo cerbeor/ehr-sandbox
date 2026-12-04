@@ -24,13 +24,15 @@ export const REMOTE_REGISTRY_PATTERNS = [
  * Failures the caller reports itself, so a global toast would be noise:
  * connection checks against a remote registry (the settings page reports the
  * outcome inline), and adding a patient to a group (the add dialog shows why,
- * and offers to send a patient the IIS does not know).
+ * and offers to send a patient the IIS does not know), and reading a SMART
+ * Health Link (the SH Links page shows why the link could not be read).
  */
 export const SILENT_ERROR_PATTERNS = [
   /\/registry\/\d+\/\$auth$/,
   /\/registry\/\d+\/\$connectivity$/,
   /\/registry\/\d+\/metadata$/,
   /\/groups\/\d+\/\$add$/,
+  /\/\$(read|import)-sh-link$/,
 ];
 
 function path(req: HttpRequest<unknown>): string {

@@ -9,8 +9,11 @@ describe('isSilentError', () => {
     '/ehr/registry/12/$connectivity',
     '/ehr/registry/3/metadata?x=1',
     '/ehr/tenants/1/facilities/2/groups/3/$add?patientId=4',
+    '/ehr/tenants/1/$read-sh-link?password=x',
+    '/ehr/tenants/1/$import-sh-link',
+    '/ehr/tenants/1/facilities/2/patients/3/$import-sh-link',
   ]) {
-    it(`leaves ${url} to the settings page`, () => {
+    it(`leaves ${url} to the page that called it`, () => {
       expect(isSilentError(get(url))).toBeTrue();
     });
   }

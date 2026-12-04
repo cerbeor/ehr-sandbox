@@ -1,0 +1,89 @@
+import {cleanShlLink, readShlDocument, shlErrorText} from './shl-contents';
+
+const IPS = {
+  resourceType: 'Bundle',
+  entry: [
+    {
+      resource: {
+        resourceType: 'Composition',
+        title: 'Patient Summary',
+        text: {div: '<div>Summary</div>'},
+        section: [
+          {title: 'Immunizations', text: {div: '<div><table><tr><td>Flu</td></tr></table></div>'}},
+          {code: {text: 'Allergies'}, text: {div: '<div>None</div>'}},
+          {text: {div: '<div>Untitled</div>'}},
+          {title: 'Empty'},
+        ],
+      },
+    },
+    {resource: {resourceType: 'Patient'}},
+    {resource: {resourceType: 'Immunization'}},
+    {resource: {resourceType: 'Immunization'}},
+  ],
+};
+
+describe('readShlDocument', () => {
+  it('reads a health card: its bundle inside the credential, resources counted', () => {
+    const card = {vc: {type: ['https://smarthealth.cards#health-card'], credentialSubject: {fhirBundle: IPS}}};
+    const document = readShlDocument(JSON.stringify(card));
+
+    expect(document.kind).toBe('Verifiable credential');
+    expect(document.isJson).toBeTrue();
+    expect(document.resources).toEqual([
+      {type: 'Composition', count: 1},
+      {type: 'Patient', count: 1},
+      {type: 'Immunization', count: 2},
+    ]);
+    expect(document.narratives.map((n) => n.title)).toEqual(['Patient Summary', 'Immunizations', 'Allergies', 'Section']);
+    expect(document.text).toContain('\n  "vc": {');
+  });
+
+  it('reads a credential without its vc wrapper', () => {
+    expect(readShlDocument('{"credentialSubject":{"fhirBundle":{"resourceType":"Bundle"}}}').kind).toBe('Verifiable credential');
+  });
+
+  it('reads a FHIR bundle the backend encoded twice', () => {
+    const document = readShlDocument(JSON.stringify(JSON.stringify(IPS)));
+
+    expect(document.kind).toBe('FHIR Bundle');
+    expect(document.narratives.length).toBe(4);
+  });
+
+  it('reads a single resource and its narrative', () => {
+    const document = readShlDocument('{"resourceType":"Patient","text":{"div":"<div>Jane</div>"}}');
+
+    expect(document.kind).toBe('FHIR Patient');
+    expect(document.resources).toEqual([]);
+    expect(document.narratives).toEqual([{title: 'Summary', html: '<div>Jane</div>'}]);
+  });
+
+  it('keeps what is not a JSON object as text: a file location, anything else', () => {
+    expect(readShlDocument('https://shl.example/file/1')).toEqual(
+      jasmine.objectContaining({kind: 'File location', text: 'https://shl.example/file/1', isJson: false}),
+    );
+    expect(readShlDocument('"not json either').kind).toBe('Text');
+    expect(readShlDocument('[1]').kind).toBe('Text');
+    expect(readShlDocument('{"a":1}').kind).toBe('JSON');
+  });
+});
+
+describe('shlErrorText', () => {
+  it("prefers the backend's text, then its message, then the error's", () => {
+    expect(shlErrorText({error: 'Invalid shlink', message: 'Http failure'})).toBe('Invalid shlink');
+    expect(shlErrorText({error: {message: 'Bad passcode'}})).toBe('Bad passcode');
+    expect(shlErrorText({error: '  ', message: 'Http failure'})).toBe('Http failure');
+    expect(shlErrorText('offline')).toBe('offline');
+  });
+
+  it('says plainly when no key matches the card', () => {
+    const text = shlErrorText({error: 'Cannot invoke "com.nimbusds.jose.jwk.JWK.getKeyType()" because "jwk" is null'});
+    expect(text).toContain('no key matches the signature');
+    expect(text).toContain('/iis/.well-known/jwks.json');
+  });
+});
+
+describe('cleanShlLink', () => {
+  it('leaves out the line breaks and spaces a terminal wraps a link with', () => {
+    expect(cleanShlLink('  shlink:/eyJ1cmwi\n  OiJ4In0 I \r\n')).toBe('shlink:/eyJ1cmwiOiJ4In0I');
+  });
+});

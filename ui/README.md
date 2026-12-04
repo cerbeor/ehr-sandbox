@@ -410,6 +410,20 @@ with a custom sender, Create = POST or Update or create = PUT). Every send
 needs a `registryId`; the old service in this UI sent none and subscribed
 with a GET, so it was rewritten.
 
+The SH Links page (`features/sh-links`, `…/sh-links`) is the old SMART
+Health Links import page: a link, its passcode and the issuer's public JWK,
+then Read the link (`POST /tenants/:t/$read-sh-link`, one JSON string per
+file or card, shown per document by `shl-contents.ts#readShlDocument` with
+its resource counts and any IPS narrative, set with `innerHTML` so Angular
+sanitizes it; the old page bypassed sanitizing) or Show the patient history
+(`POST …/$import-sh-link`, a `ReceivedHistoryDTO`; nothing is saved). The
+link is the request body, passcode and key are parameters; the service in
+this UI used GETs with the link as a parameter, so it was rewritten. The
+backend fetches the link from wherever it points, and answers failures as
+a 500 with the reason as text: these calls are in `SILENT_ERROR_PATTERNS`,
+the page shows the reason. Merging the history into a local patient waits
+for the patients' Remote history tool.
+
 The Quality pages (`features/quality`) are the old UI's `/feedback` and `/ack`:
 Data Quality Issues lists the facility's feedback with `app-feedback-table`
 `[references]` (patient, immunization, IIS columns) and `[details]` (a row

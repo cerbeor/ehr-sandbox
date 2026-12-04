@@ -1,0 +1,151 @@
+@use 'variables' as v;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.page-title {
+  display: flex;
+  align-items: baseline;
+  gap: v.$spacing-sm;
+
+  h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+}
+
+.subtitle,
+.intro,
+.hint {
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+.intro {
+  margin: 0;
+  max-width: 70rem;
+}
+
+.link-form {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  padding: v.$spacing-md;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 3fr;
+  gap: v.$spacing-md;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+
+  label {
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  textarea,
+  input {
+    width: 100%;
+  }
+}
+
+.mono {
+  font-family: v.$font-family-mono;
+  font-size: 0.8rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: v.$spacing-sm;
+}
+
+.documents,
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  padding-top: v.$spacing-sm;
+}
+
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-sm;
+  padding: v.$spacing-md;
+}
+
+.resources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+/* As in the old page: the narrative beside the JSON. */
+.document-body.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: v.$spacing-md;
+}
+
+.narratives {
+  max-height: 360px;
+  overflow: auto;
+
+  h3 {
+    margin: 0 0 0.375rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+  }
+
+  section + section {
+    margin-top: v.$spacing-md;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: v.$spacing-md;
+
+  dt {
+    color: var(--app-text-muted);
+    font-size: 0.85rem;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.panel-note {
+  margin: 0;
+  padding: v.$spacing-md;
+}
+
+.muted {
+  color: var(--app-text-muted);
+}
+
+@media (max-width: v.$breakpoint-lg) {
+  .row,
+  .document-body.split {
+    grid-template-columns: 1fr;
+  }
+}

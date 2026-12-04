@@ -14,8 +14,11 @@ import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface FacilityRow extends DataRow {
+  /** The whole record's values, for the search box (recordSearchText). */
+  searchText: string;
   facility: Facility;
   id: number;
   name: string;
@@ -80,7 +83,7 @@ interface FacilityRow extends DataRow {
         [columns]="columns"
         [loading]="loading()"
         [activeId]="activeFacilityId()"
-        [searchFields]="['name', 'type']"
+        [searchFields]="['searchText']"
         searchPlaceholder="Search facilities"
         emptyMessage="No facilities in this tenant yet. Create one to get started."
         loadingMessage="Loading facilities…"
@@ -147,6 +150,7 @@ export class FacilityListComponent {
     this.facilities().map((facility) => ({
       facility,
       id: facility.id ?? -1,
+      searchText: recordSearchText(facility),
       name: facility.nameDisplay ?? '',
       type: facility.type ?? '',
       children: facility.childrenCount ?? 0,

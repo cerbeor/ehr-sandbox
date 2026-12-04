@@ -375,11 +375,15 @@ not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
 the url's group, its actions and their dialogs) and share
 `app-group-members` / `app-group-info` (`group-view.ts`).
 
-The immunizations table's search matches the whole record, as the old UI's
-tables did (they searched its JSON): every value, nested ones included, plus
-the CVX name from the code maps and the date as shown and as ISO
-(`shared/util/search-text.ts#recordSearchText`, one hidden `searchText`
-field). Keys are left out, so "lot" does not match every row.
+Every table's search matches the whole record, as the old UI's tables did
+(they searched its JSON): every value, nested ones included (addresses,
+phones, identifiers; a group's members), plus what the row shows that the
+record does not hold (a name, the CVX name from the code maps, an HL7
+location, a tenant's flavors) and dates as shown and as ISO
+(`shared/util/search-text.ts`: `recordSearchText`, `dateSearchText`; one
+hidden `searchText` field per row). Keys are left out, so "lot" does not match
+every row. A search that hides every row says "No match for this search."
+rather than the table's empty message (sandbox-ui 0.15.2).
 A data table inside a dashboard card (`app-dashboard-panel`) shows its
 toolbar buttons and search box in the card's header, at the right, before the
 card's own actions: the card is the table's `DataTableToolbarHost`

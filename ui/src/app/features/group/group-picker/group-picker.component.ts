@@ -15,8 +15,11 @@ import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {parseApiDate} from '../../../shared/util/date';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {isUnknownPatientError, UnknownPatient, UnknownPatientComponent} from '../unknown-patient/unknown-patient.component';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface PickerRow extends DataRow {
+  /** The whole record's values, for the search box (recordSearchText). */
+  searchText: string;
   patient: EhrPatient;
   id: number;
   name: string;
@@ -42,7 +45,7 @@ interface PickerRow extends DataRow {
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
-        [searchFields]="['name', 'mrn']"
+        [searchFields]="['searchText']"
         searchPlaceholder="Search patients"
         emptyMessage="No patients in this facility."
         [clickable]="false"
@@ -164,15 +167,19 @@ export class GroupPickerComponent {
 
   readonly rows = computed<PickerRow[]>(() => {
     const members = this.memberIds();
-    return this.patients().map((p) => ({
-      patient: p,
-      id: p.id ?? -1,
-      name: patientDisplayName(p) || '—',
-      mrn: p.identifiers?.find((i) => i.type === 'MR')?.value ?? p.identifiers?.[0]?.value ?? '',
+    return this.patients().map((p) => {
       // Date-only: parsed as a local date, or it shows the day before west of UTC.
-      birthDate: parseApiDate(p.birthDate)?.toLocaleDateString() ?? '',
-      member: members.has(p.id),
-    }));
+      const birthDate = parseApiDate(p.birthDate)?.toLocaleDateString() ?? '';
+      return {
+        patient: p,
+        id: p.id ?? -1,
+        searchText: recordSearchText(p, patientDisplayName(p), birthDate),
+        name: patientDisplayName(p) || '—',
+        mrn: p.identifiers?.find((i) => i.type === 'MR')?.value ?? p.identifiers?.[0]?.value ?? '',
+        birthDate,
+        member: members.has(p.id),
+      };
+    });
   });
 
   constructor() {

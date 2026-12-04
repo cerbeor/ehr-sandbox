@@ -1,3 +1,5 @@
+import {formatDate} from '@angular/common';
+
 /**
  * The text a table search matches for a record, as the old UI's tables did
  * (they searched the record's whole JSON): every value in it, nested ones
@@ -23,4 +25,12 @@ export function recordSearchText(record: unknown, ...extra: (string | null | und
   };
   walk(record);
   return [...values, ...extra.filter((e): e is string => !!e)].join(' ');
+}
+
+/**
+ * A date as a table shows it (`format`, e.g. 'mediumDate') and as ISO
+ * (2026-08-09), for recordSearchText's extras.
+ */
+export function dateSearchText(date: Date | null | undefined, format: string, locale: string): string | undefined {
+  return date ? `${formatDate(date, format, locale)} ${formatDate(date, 'yyyy-MM-dd', locale)}` : undefined;
 }

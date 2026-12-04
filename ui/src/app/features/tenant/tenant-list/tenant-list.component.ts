@@ -14,8 +14,11 @@ import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TenantFormComponent} from '../tenant-form/tenant-form.component';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface TenantRow extends DataRow {
+  /** The whole record's values and its flavors, for the search box (recordSearchText). */
+  searchText: string;
   tenant: Tenant;
   id: number;
   name: string;
@@ -81,7 +84,7 @@ interface TenantRow extends DataRow {
         [columns]="columns"
         [loading]="loading()"
         [activeId]="activeTenantId()"
-        [searchFields]="['name', 'alias']"
+        [searchFields]="['searchText']"
         searchPlaceholder="Search tenants"
         emptyMessage="No tenants yet. Create one to get started."
         loadingMessage="Loading tenants…"
@@ -146,15 +149,17 @@ export class TenantListComponent {
     const flavors = this.flavors();
     return this.tenants().map((tenant) => {
       const name = tenant.nameDisplay ?? '';
+      // Flavors are encoded in the tenant name, as the backend does.
+      const tenantFlavors = flavors
+        .filter((flavor) => !flavor.hidden && name.toUpperCase().includes(flavor.key))
+        .map((flavor) => flavor.key);
       return {
         tenant,
         id: tenant.id,
+        searchText: recordSearchText(tenant, ...tenantFlavors),
         name,
         alias: tenant.alias ?? '',
-        // Flavors are encoded in the tenant name, as the backend does.
-        flavors: flavors
-          .filter((flavor) => !flavor.hidden && name.toUpperCase().includes(flavor.key))
-          .map((flavor) => flavor.key),
+        flavors: tenantFlavors,
       };
     });
   });

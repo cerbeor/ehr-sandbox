@@ -5,8 +5,11 @@ import {TooltipModule} from 'primeng/tooltip';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {EhrGroup, EhrPatient} from '../../core/models';
 import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
+import {recordSearchText} from '../../shared/util/search-text';
 
 export interface MemberRow extends DataRow {
+  /** The whole record's values, for the search box (recordSearchText). */
+  searchText: string;
   patient: EhrPatient;
   id: number;
   name: string;
@@ -26,6 +29,7 @@ export function memberRows(group: EhrGroup | undefined): MemberRow[] {
   return (group?.patientList ?? []).map((patient) => ({
     patient,
     id: patient.id ?? -1,
+    searchText: recordSearchText(patient, patientDisplayName(patient)),
     name: patientDisplayName(patient) || '—',
     mrn: patient.identifiers?.find((identifier) => identifier.type === 'MR')?.value ?? patient.identifiers?.[0]?.value ?? '',
   }));
@@ -48,7 +52,7 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
       [columns]="columns"
       [loading]="false"
       [paginated]="false"
-      [searchFields]="['name', 'mrn']"
+      [searchFields]="['searchText']"
       searchPlaceholder="Search members"
       emptyMessage="No members in this group."
       [clickable]="false"

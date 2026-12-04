@@ -1,4 +1,4 @@
-import {DatePipe, formatDate} from '@angular/common';
+import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
@@ -7,7 +7,7 @@ import {VaccinationEvent} from '../../../core/models';
 import {RecordToolAction, VACCINATION_TOOLS} from '../../../shared/components/record-tools/record-tools.config';
 import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {parseApiDate} from '../../../shared/util/date';
-import {recordSearchText} from '../../../shared/util/search-text';
+import {dateSearchText, recordSearchText} from '../../../shared/util/search-text';
 import {Store} from '@ngrx/store';
 import {selectCodeSet} from '../../../core/store/code-maps/code-maps.selectors';
 
@@ -145,8 +145,7 @@ export class VaccinationSummaryTableComponent {
         searchText: recordSearchText(
           vaccination,
           cvxLabels?.[vaccination.vaccine?.vaccineCvxCode ?? '']?.label,
-          administeredDate && formatDate(administeredDate, 'mediumDate', this.locale),
-          administeredDate && formatDate(administeredDate, 'yyyy-MM-dd', this.locale),
+          dateSearchText(administeredDate, 'mediumDate', this.locale),
         ),
         cvx: vaccination.vaccine?.vaccineCvxCode ?? '',
         lot: vaccination.vaccine?.lotNumber ?? '',

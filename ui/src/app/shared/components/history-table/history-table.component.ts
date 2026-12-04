@@ -1,11 +1,14 @@
 import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID} from '@angular/core';
 import {TagModule} from 'primeng/tag';
 import {Revision} from '../../../core/models';
 import {parseApiDate} from '../../util/date';
+import {dateSearchText, recordSearchText} from '../../util/search-text';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 interface RevisionRow extends DataRow {
+  /** The whole revision's values and its date as shown, for the search box (recordSearchText). */
+  searchText: string;
   revisionType: string;
   revisedAt: Date | undefined;
   author: string;
@@ -24,7 +27,7 @@ interface RevisionRow extends DataRow {
       [columns]="columns"
       [loading]="loading()"
       [clickable]="false"
-      [searchFields]="['author', 'revisionType']"
+      [searchFields]="['searchText']"
       searchPlaceholder="Search history"
       emptyMessage="No recorded changes."
       loadingMessage="Loading history…"
@@ -46,6 +49,7 @@ interface RevisionRow extends DataRow {
   `,
 })
 export class HistoryTableComponent {
+  private readonly locale = inject(LOCALE_ID);
   readonly revisions = input.required<Revision<unknown>[]>();
   readonly loading = input(false);
 
@@ -57,14 +61,16 @@ export class HistoryTableComponent {
   ];
 
   readonly rows = computed<RevisionRow[]>(() =>
-    this.revisions().map((revision, index) => ({
-      id: revision.revisionNumber ?? revision.requiredRevisionNumber ?? index,
-      revisionType: revision.metadata?.revisionType ?? '',
-      revisedAt: parseApiDate(
-        revision.revisionInstant ?? revision.requiredRevisionInstant,
-      ),
-      author: revision.metadata?.delegate?.user ?? '',
-      registry: revision.metadata?.delegate?.immunizationRegistryId ?? '',
-    })),
+    this.revisions().map((revision, index) => {
+      const revisedAt = parseApiDate(revision.revisionInstant ?? revision.requiredRevisionInstant);
+      return {
+        id: revision.revisionNumber ?? revision.requiredRevisionNumber ?? index,
+        searchText: recordSearchText(revision, dateSearchText(revisedAt, 'short', this.locale)),
+        revisionType: revision.metadata?.revisionType ?? '',
+        revisedAt,
+        author: revision.metadata?.delegate?.user ?? '',
+        registry: revision.metadata?.delegate?.immunizationRegistryId ?? '',
+      };
+    }),
   );
 }

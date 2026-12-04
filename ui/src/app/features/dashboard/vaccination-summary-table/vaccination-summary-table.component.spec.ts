@@ -76,7 +76,7 @@ describe('VaccinationSummaryTableComponent', () => {
       await new Promise((resolve) => setTimeout(resolve, 350));
       h.detectChanges();
       expect(visibleRows()).withContext(text).toBe(count === 0 ? 1 : count);
-      if (count === 0) expect(h.text('tbody')).toContain('No immunizations');
+      if (count === 0) expect(h.text('tbody')).toContain('No match for this search.');
     }
   });
 

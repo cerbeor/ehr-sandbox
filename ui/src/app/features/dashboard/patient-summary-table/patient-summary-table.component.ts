@@ -1,5 +1,5 @@
 import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, input, output} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
@@ -8,6 +8,7 @@ import {PATIENT_TOOLS, RecordToolAction} from '../../../shared/components/record
 import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {parseApiDate} from '../../../shared/util/date';
+import {dateSearchText, recordSearchText} from '../../../shared/util/search-text';
 
 export interface PatientToolRequest {
   action: RecordToolAction;
@@ -20,6 +21,8 @@ export interface PatientToolRequest {
  * `names` is an array whose preferred ('L') entry is not necessarily first.
  */
 interface PatientRow extends DataRow {
+  /** The whole record's values and the birth date as shown, for the search box (recordSearchText). */
+  searchText: string;
   patient: EhrPatient;
   id: number;
   name: string;
@@ -49,7 +52,7 @@ interface PatientRow extends DataRow {
       [activeId]="selectedId()"
       [paginated]="false"
       [scrollable]="true"
-      [searchFields]="['name', 'sex', 'mrn']"
+      [searchFields]="['searchText']"
       searchPlaceholder="Search patients"
       emptyMessage="No patients in this facility yet."
       loadingMessage="Loading patients…"
@@ -107,6 +110,7 @@ interface PatientRow extends DataRow {
   styleUrl: './patient-summary-table.component.scss',
 })
 export class PatientSummaryTableComponent {
+  private readonly locale = inject(LOCALE_ID);
   readonly patients = input.required<EhrPatient[]>();
   readonly loading = input(false);
   readonly selectedId = input(-1);
@@ -130,15 +134,23 @@ export class PatientSummaryTableComponent {
   ];
 
   readonly rows = computed<PatientRow[]>(() =>
-    this.patients().map((patient) => ({
-      patient,
-      id: patient.id ?? -1,
-      name: patientDisplayName(patient),
-      birthDate: parseApiDate(patient.birthDate),
-      sex: patient.sex ?? '',
-      mrn: patient.identifiers?.[0]?.value ?? '',
-      issues: patient.feedbacksCount ?? 0,
-    })),
+    this.patients().map((patient) => {
+      const birthDate = parseApiDate(patient.birthDate);
+      return {
+        patient,
+        id: patient.id ?? -1,
+        searchText: recordSearchText(
+          patient,
+          patientDisplayName(patient),
+          dateSearchText(birthDate, 'mediumDate', this.locale),
+        ),
+        name: patientDisplayName(patient),
+        birthDate,
+        sex: patient.sex ?? '',
+        mrn: patient.identifiers?.[0]?.value ?? '',
+        issues: patient.feedbacksCount ?? 0,
+      };
+    }),
   );
 
   /** Populate seeds an empty facility, so it is offered only when empty. */

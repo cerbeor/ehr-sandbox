@@ -12,8 +12,11 @@ import {GroupFormComponent} from '../group-form/group-form.component';
 import {GroupPickerComponent} from '../group-picker/group-picker.component';
 import {GroupPage} from '../group-page';
 import {facilityName, GroupInfoComponent, GroupMembersComponent, registryName} from '../group-view';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface GroupRow extends DataRow {
+  /** The whole record's values, members included, for the search box (recordSearchText). */
+  searchText: string;
   group: EhrGroup;
   id: number;
   name: string;
@@ -71,7 +74,7 @@ interface GroupRow extends DataRow {
             [columns]="groupColumns"
             [loading]="loading()"
             [paginated]="false"
-            [searchFields]="['name', 'type', 'code', 'iis']"
+            [searchFields]="['searchText']"
             searchPlaceholder="Search groups"
             emptyMessage="No groups in this facility yet. Create one to get started."
             loadingMessage="Loading groups…"
@@ -207,6 +210,7 @@ export class GroupDashboardComponent extends GroupPage {
     this.groups().map((group) => ({
       group,
       id: group.id ?? -1,
+      searchText: recordSearchText(group),
       name: group.name ?? '',
       iis: registryName(group),
       type: group.type ?? '',

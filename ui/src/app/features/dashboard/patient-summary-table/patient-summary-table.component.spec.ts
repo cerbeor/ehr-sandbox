@@ -1,4 +1,4 @@
-import {aPatient, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
+import {aPatient, anAddress, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
 import {PatientSummaryTableComponent} from './patient-summary-table.component';
 
 describe('PatientSummaryTableComponent', () => {
@@ -14,6 +14,23 @@ describe('PatientSummaryTableComponent', () => {
   }
 
   beforeEach(() => resetFixtureIds());
+
+  it('searches the whole record, as the old UI did: a city finds its patient', async () => {
+    const h = await renderComponent(PatientSummaryTableComponent, {
+      inputs: {patients: [aPatient({id: 1, addresses: [anAddress({addressCity: 'Springfield'})]}), aPatient({id: 2})], canEdit: true},
+    });
+    const input = h.query<HTMLInputElement>('input[type="search"]')!;
+
+    input.value = 'springfield';
+    input.dispatchEvent(new Event('input'));
+    // p-table debounces filtering by its filterDelay (300 ms).
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await h.fixture.whenStable();
+    h.detectChanges();
+
+    expect(h.queryAll('tbody tr').length).toBe(1);
+    expect(h.component.rows()[0].searchText).toContain('Springfield');
+  });
 
   it('disables create and populate until a facility is selected', async () => {
     const h = await renderComponent(PatientSummaryTableComponent, {

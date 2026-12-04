@@ -1,13 +1,16 @@
 import {DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, input, LOCALE_ID} from '@angular/core';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Feedback} from '../../../core/models';
 import {hl7LocationLabel} from '../../forms/form-config';
 import {parseApiDate} from '../../util/date';
+import {dateSearchText, recordSearchText} from '../../util/search-text';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 
 interface FeedbackRow extends DataRow {
+  /** The whole record's values, its HL7 locations and its date as shown, for the search box (recordSearchText). */
+  searchText: string;
   feedback: Feedback;
   severity: string;
   code: string;
@@ -46,7 +49,7 @@ function severityTone(severity: string): 'danger' | 'warn' | 'info' | 'secondary
       [paginated]="paginated()"
       [scrollable]="scrollable()"
       [clickable]="false"
-      [searchFields]="['content', 'code', 'severity']"
+      [searchFields]="['searchText']"
       searchPlaceholder="Search issues"
       emptyMessage="No issues reported."
       loadingMessage="Loading issues…"
@@ -72,6 +75,7 @@ function severityTone(severity: string): 'danger' | 'warn' | 'info' | 'secondary
   `,
 })
 export class FeedbackTableComponent {
+  private readonly locale = inject(LOCALE_ID);
   readonly feedbacks = input.required<Feedback[]>();
   readonly loading = input(false);
   readonly paginated = input(true);
@@ -86,17 +90,20 @@ export class FeedbackTableComponent {
   ];
 
   readonly rows = computed<FeedbackRow[]>(() =>
-    this.feedbacks().map((feedback, index) => ({
-      feedback,
-      id: feedback.id ?? index,
-      severity: feedback.severity ?? '',
-      code: feedback.code ?? '',
-      content: feedback.content ?? '',
-      location: (feedback.hl7Locations ?? []).map(hl7LocationLabel).filter(Boolean).join(', '),
-      reported: parseApiDate(
-        feedback.timestamp ? new Date(feedback.timestamp) : undefined,
-      ),
-    })),
+    this.feedbacks().map((feedback, index) => {
+      const location = (feedback.hl7Locations ?? []).map(hl7LocationLabel).filter(Boolean).join(', ');
+      const reported = parseApiDate(feedback.timestamp ? new Date(feedback.timestamp) : undefined);
+      return {
+        feedback,
+        id: feedback.id ?? index,
+        searchText: recordSearchText(feedback, location, dateSearchText(reported, 'short', this.locale)),
+        severity: feedback.severity ?? '',
+        code: feedback.code ?? '',
+        content: feedback.content ?? '',
+        location,
+        reported,
+      };
+    }),
   );
 
   tone(severity: string): 'danger' | 'warn' | 'info' | 'secondary' {

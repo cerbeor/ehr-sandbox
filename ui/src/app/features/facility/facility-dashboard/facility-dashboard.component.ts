@@ -31,8 +31,11 @@ import {
   FacilityFhirSendTarget,
   facilityFhirSendTitle,
 } from '../../../shared/fhir-send/facility-fhir-send-dialog.component';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface ChildRow extends DataRow {
+  /** The whole record's values, for the search box (recordSearchText). */
+  searchText: string;
   facility: Facility;
   name: string;
   type: string;
@@ -182,7 +185,7 @@ interface ChildRow extends DataRow {
             [columns]="childColumns"
             [loading]="facilitiesLoading()"
             [paginated]="false"
-            [searchFields]="['name', 'type']"
+            [searchFields]="['searchText']"
             searchPlaceholder="Search child facilities"
             emptyMessage="No child facilities."
             (rowSelect)="open($event.facility)"
@@ -311,6 +314,7 @@ export class FacilityDashboardComponent {
       .map((candidate) => ({
         facility: candidate,
         id: candidate.id ?? -1,
+        searchText: recordSearchText(candidate),
         name: candidate.nameDisplay ?? '',
         type: candidate.type ?? '',
         issues: candidate.feedbacksCount ?? 0,

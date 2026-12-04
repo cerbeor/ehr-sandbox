@@ -15,8 +15,11 @@ import {
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
 import {ClinicianFormComponent} from '../clinician-form/clinician-form.component';
+import {recordSearchText} from '../../../shared/util/search-text';
 
 interface ClinicianRow extends DataRow {
+  /** The whole record's values, for the search box (recordSearchText). */
+  searchText: string;
   clinician: Clinician;
   id: number;
   name: string;
@@ -57,7 +60,7 @@ interface ClinicianRow extends DataRow {
         [rows]="rows()"
         [columns]="columns"
         [loading]="loading()"
-        [searchFields]="['name', 'qualification', 'identifier']"
+        [searchFields]="['searchText']"
         searchPlaceholder="Search clinicians"
         emptyMessage="No clinicians in this tenant yet. Create one to get started."
         loadingMessage="Loading clinicians…"
@@ -122,6 +125,7 @@ export class ClinicianListComponent {
     this.clinicians().map((clinician) => ({
       clinician,
       id: clinician.id ?? -1,
+      searchText: recordSearchText(clinician, clinicianLabel(clinician)),
       name: clinicianLabel(clinician),
       qualification: clinician.qualification ?? '',
       identifier: clinician.identifiers?.[0]?.value ?? '',

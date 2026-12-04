@@ -1,4 +1,4 @@
-import {recordSearchText} from './search-text';
+import {dateSearchText, recordSearchText} from './search-text';
 
 describe('recordSearchText', () => {
   it('gathers every value of the record, nested ones included, without the keys', () => {
@@ -20,5 +20,15 @@ describe('recordSearchText', () => {
     const record: Record<string, unknown> = {name: 'loop'};
     record['self'] = record;
     expect(recordSearchText(record)).toBe('loop');
+  });
+});
+
+describe('dateSearchText', () => {
+  it('gives the date as the table shows it and as ISO', () => {
+    expect(dateSearchText(new Date(2026, 7, 9), 'mediumDate', 'en-US')).toBe('Aug 9, 2026 2026-08-09');
+  });
+
+  it('gives nothing without a date', () => {
+    expect(dateSearchText(undefined, 'mediumDate', 'en-US')).toBeUndefined();
   });
 });

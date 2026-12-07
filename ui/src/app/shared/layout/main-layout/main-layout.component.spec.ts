@@ -168,13 +168,13 @@ describe('MainLayoutComponent top bar', () => {
     expect(h.text('.username')).toContain('tester');
   });
 
-  it('dispatches a refresh of the current patient list', async () => {
+  it("reloads the facility's patients", async () => {
     const h = await render({tenantId: 1, facilityId: 2});
     const dispatches = recordDispatches(h.store);
 
     // Still projected into the top bar's end slot from inside its @if.
-    expect(h.query('.topbar-right button[aria-label="Refresh"]')).not.toBeNull();
-    h.click('button[aria-label="Refresh"]');
+    expect(h.query('.topbar-right button[aria-label="Reload the patients"]')).not.toBeNull();
+    h.click('button[aria-label="Reload the patients"]');
 
     expect(dispatches.actions).toEqual([PatientActions.refresh()]);
   });
@@ -183,14 +183,14 @@ describe('MainLayoutComponent top bar', () => {
   it('hides the refresh button with no facility in the url', async () => {
     const h = await render({tenantId: 1});
 
-    expect(h.query('button[aria-label="Refresh"]')).toBeNull();
+    expect(h.query('button[aria-label="Reload the patients"]')).toBeNull();
     expect(h.text('sui-shell')).toContain('Test data only');
   });
 
   it('hides the refresh button outside any tenant', async () => {
     const h = await render();
 
-    expect(h.query('button[aria-label="Refresh"]')).toBeNull();
+    expect(h.query('button[aria-label="Reload the patients"]')).toBeNull();
   });
 
   it('dispatches logout', async () => {

@@ -30,9 +30,9 @@ import {ContextSwitcherComponent} from '../context-switcher/context-switcher.com
           severity="secondary"
           size="small"
           [loading]="refreshing()"
-          pTooltip="Refresh current data"
+          pTooltip="Reload the patients"
           tooltipPosition="bottom"
-          ariaLabel="Refresh"
+          ariaLabel="Reload the patients"
           (onClick)="refresh()"
         />
       }

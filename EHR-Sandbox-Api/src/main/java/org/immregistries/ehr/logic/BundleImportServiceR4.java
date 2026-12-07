@@ -120,7 +120,10 @@ public class BundleImportServiceR4 implements IBundleImportService {
                     Patient patient = (Patient) entry.getResource();
                     String receivedId = new IdType(patient.getId()).getIdPart();
                     Integer localPatientId = resourceIdentificationService.getLocalPatientId(patient, immunizationRegistry, facility);
-                    patientIdentifierRepository.save(new PatientExternalIdentifier(localPatientId, immunizationRegistry.getId(), receivedId));
+                    // A patient the facility does not have yet has no local id to link the received one to (the link's key needs one).
+                    if (localPatientId != null && localPatientId > 0) {
+                        patientIdentifierRepository.save(new PatientExternalIdentifier(localPatientId, immunizationRegistry.getId(), receivedId));
+                    }
 
                     if (includeOnlyGolden && patient.getMeta().getTag(GOLDEN_SYSTEM_TAG, GOLDEN_RECORD) == null) {
                         break;

@@ -282,7 +282,7 @@ Two gotchas the harness already handles, worth knowing:
   which builds the router slice the real router selectors read.
 
 Coverage thresholds in `karma.conf.js` are a **ratchet** — currently at the
-floor the suites reach (89/77/80/89: statements, branches, functions, lines). Raise them as suites land; the original target was
+floor the suites reach (90/77/82/90: statements, branches, functions, lines). Raise them as suites land; the original target was
 80/70/80/80. Route tables (`*.routes.ts`) are left out of the count
 (`codeCoverageExclude` in angular.json): their lazy `loadComponent` functions
 only run in the router, and the route spec imports them.

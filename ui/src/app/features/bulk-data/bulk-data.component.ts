@@ -85,9 +85,9 @@ import {BulkImporterComponent} from '../group/bulk-import/bulk-importer.componen
                     </div>
                   }
                   <div class="bulk-actions">
-                    <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" [disabled]="!groupImportGroupId()" (onClick)="bulkKickoff()" />
-                    <p-button label="Check status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [disabled]="!groupImportGroupId()" (onClick)="bulkStatus(false)" />
-                    <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" [disabled]="!groupImportGroupId()" (onClick)="bulkStatus(true)" />
+                    <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkKickoff()" />
+                    <p-button label="Check status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkStatus(false)" />
+                    <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkStatus(true)" />
                     <p-button label="View result" icon="pi pi-eye" size="small" severity="secondary" [outlined]="true" [disabled]="!importStatus()?.result" (onClick)="resultOpen.set(true)" />
                   </div>
                 </div>
@@ -429,6 +429,7 @@ export class BulkDataComponent {
     const url = this.contentUrl().trim();
     if (tid <= 0 || !url) return;
     this.statusLoading.set(true);
+    this.statusError.set(false);
     this.fhirBulk.groupExportDelete(tid, url).subscribe({
       next: (res) => {
         this.statusResult.set(res.trim());

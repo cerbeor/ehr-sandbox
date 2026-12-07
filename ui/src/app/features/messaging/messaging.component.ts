@@ -3,7 +3,12 @@ import {Store} from '@ngrx/store';
 import {TabsModule} from 'primeng/tabs';
 import {Hl7Service} from '../../core/services/fhir/hl7.service';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
-import {selectRouteFacilityId, selectRoutePatientId, selectRouteTenantId} from '../../core/store/router.selectors';
+import {
+  selectRouteFacilityId,
+  selectRoutePatientId,
+  selectRouteTenantId,
+  selectRouteVaccinationId,
+} from '../../core/store/router.selectors';
 import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
 
@@ -11,8 +16,8 @@ import {qbpKind, vxuKind} from '../../shared/messaging/hl7-kinds';
  * Standalone messaging center: VXU tab + QBP tab.
  * Each tab is one <app-message-composer> with its own MessageKindConfig;
  * adding BYO/FHIR later is one more tab + one more config.
- * Route: /t/:tenantId/f/:facilityId/messaging  and also
- *        /t/:tenantId/f/:facilityId/dashboard/patients/:patientId/messaging (optional patient context)
+ * Route: /t/:tenantId/f/:facilityId/messaging. A patient or vaccination id in
+ * the url (none today) narrows the messages to them.
  */
 @Component({
   selector: 'app-messaging',
@@ -65,6 +70,7 @@ export class MessagingComponent {
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
   readonly patientId = this.store.selectSignal(selectRoutePatientId);
+  private readonly routeVaccinationId = this.store.selectSignal(selectRouteVaccinationId);
 
   readonly ctx = computed<MessagingContext>(() => ({
     tenantId: this.tenantId(),
@@ -72,9 +78,10 @@ export class MessagingComponent {
     patientId: this.patientId() ?? -1,
   }));
 
+  /** A VXU of a single shot: only with a vaccination id in the url (it read the patient id before). */
   readonly vaccinationId = computed<number | undefined>(() => {
-    const pid = this.patientId();
-    return pid > 0 ? pid : undefined;
+    const id = this.routeVaccinationId();
+    return id > 0 ? id : undefined;
   });
 
   readonly vxuKind = vxuKind(this.hl7);

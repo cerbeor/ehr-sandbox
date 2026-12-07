@@ -1,6 +1,8 @@
 import {HttpResponse} from '@angular/common/http';
 import {of, throwError} from 'rxjs';
-import {aClinician, aFacility, aPatient, aTenant, aVaccinationEvent, ComponentHarness, renderComponent} from '../../../../testing';
+import {aClinician, aFacility, aPatient, aTenant, aVaccinationEvent, ComponentHarness, renderComponent, setSelector} from '../../../../testing';
+import {Facility} from '../../../core/models';
+import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 import {FacilityService} from '../../../core/services/facility.service';
 import {PatientService} from '../../../core/services/patient.service';
 import {VaccinationService} from '../../../core/services/vaccination.service';
@@ -96,6 +98,31 @@ describe('LocalCopyDialogComponent', () => {
     expect(copy.administeringClinician?.id).toBe(6);
     expect(h.component.results()[5].cliniciansCreated).toBeFalse();
     expect(vaccination.id).toBe(12);
+  });
+
+  it("loads the list as the backend writes it: a tenant in full once then by id, a null for an empty tenant", async () => {
+    facilities.readAllFacilities.and.returnValue(
+      of([
+        current,
+        aFacility({id: 5, nameDisplay: 'Sibling', tenant: 1, parentFacility: 2}),
+        aFacility({id: 6, nameDisplay: 'Cousin', tenant: 1}),
+        elsewhere,
+        null,
+      ] as unknown as Facility[]),
+    );
+    const h = await render();
+
+    expect(h.component.error()).toBeUndefined();
+    expect(h.component.rows().map((r) => [r.name, r.tenant, r.parent])).toEqual([
+      ['Sibling', 'Clinic tenant', 'Current'],
+      ['Cousin', 'Clinic tenant', ''],
+      ['Elsewhere', 'Other tenant', ''],
+    ]);
+    expect(h.queryAll('tbody tr').length).toBe(3);
+
+    // The store's tenants win: their alias is what the menus show.
+    setSelector(h.store, selectAllTenants, [aTenant({id: 9, nameDisplay: 'Other tenant', alias: 'Other'})]);
+    expect(h.component.rows()[2].tenant).toBe('Other');
   });
 
   it('reads the tenant from an id or the current one, and the parent from an object', async () => {

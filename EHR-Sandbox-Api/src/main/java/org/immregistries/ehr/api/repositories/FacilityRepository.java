@@ -11,7 +11,8 @@ import java.util.Optional;
 
 public interface FacilityRepository extends CrudRepository<Facility, Integer>, JpaSpecificationExecutor<Facility> {
 
-    @Query(value = "SELECT f FROM Facility f RIGHT JOIN Tenant t ON f.tenant = t WHERE t.user = :user")
+    // An inner join: a RIGHT JOIN gave a null row for each tenant without facilities.
+    @Query(value = "SELECT f FROM Facility f JOIN f.tenant t WHERE t.user = :user")
     Iterable<Facility> findByUser(@Param("user") User user);
 
     @Query(value = "SELECT f FROM Facility f RIGHT JOIN Tenant t ON f.tenant = t WHERE t.user = :user AND f.id = :id")

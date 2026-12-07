@@ -2,6 +2,7 @@ import {HttpParams} from '@angular/common/http';
 import {ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
+import {Store} from '@ngrx/store';
 import {DataColumn, DataRow, DataTableComponent, DataTableToolbarHost} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
 import {CheckboxModule} from 'primeng/checkbox';
@@ -9,12 +10,13 @@ import {DialogModule} from 'primeng/dialog';
 import {MessageModule} from 'primeng/message';
 import {TagModule} from 'primeng/tag';
 import {catchError, map, of, switchMap} from 'rxjs';
-import {Clinician, EhrPatient, Facility, VaccinationEvent} from '../../../core/models';
+import {Clinician, EhrPatient, Facility, Tenant, VaccinationEvent} from '../../../core/models';
 import {FacilityService} from '../../../core/services/facility.service';
 import {PatientService} from '../../../core/services/patient.service';
 import {VaccinationService} from '../../../core/services/vaccination.service';
 import {recordSearchText} from '../../../shared/util/search-text';
 import {tenantLabel} from '../../../core/store/tenant/tenant-label';
+import {selectAllTenants} from '../../../core/store/tenant/tenant.selectors';
 
 /** What to copy: a patient, or one of its immunizations (copied with the patient). */
 export interface LocalCopyTarget {
@@ -165,6 +167,7 @@ export class LocalCopyDialogComponent {
   private readonly facilities = inject(FacilityService);
   private readonly patients = inject(PatientService);
   private readonly vaccinations = inject(VaccinationService);
+  private readonly tenants = inject(Store).selectSignal(selectAllTenants);
 
   readonly target = input<LocalCopyTarget | null>(null);
   readonly closed = output<void>();
@@ -189,10 +192,17 @@ export class LocalCopyDialogComponent {
     const target = this.target();
     if (!target) return [];
     const all = this.allFacilities();
+    // The API writes a tenant in full once, then by its id: name them from those and from the store.
+    const tenants = new Map<number, Tenant>();
+    for (const facility of all) {
+      if (typeof facility.tenant === 'object' && facility.tenant?.id !== undefined) tenants.set(facility.tenant.id, facility.tenant);
+    }
+    for (const tenant of this.tenants()) if (tenant.id !== undefined) tenants.set(tenant.id, tenant);
     return all
       .filter((facility) => facility.id !== target.facilityId)
       .map((facility) => {
-        const tenant = typeof facility.tenant === 'object' && facility.tenant ? tenantLabel(facility.tenant) : '';
+        const tenantId = tenantOf(facility, target.tenantId);
+        const tenant = tenants.has(tenantId) ? tenantLabel(tenants.get(tenantId)) : `Tenant ${tenantId}`;
         const parentId = typeof facility.parentFacility === 'object' ? facility.parentFacility?.id : facility.parentFacility;
         const parent = all.find((f) => f.id === parentId)?.nameDisplay ?? (parentId ? `Facility ${parentId}` : '');
         const name = facility.nameDisplay || `Facility ${facility.id}`;
@@ -200,7 +210,7 @@ export class LocalCopyDialogComponent {
           id: facility.id ?? -1,
           searchText: recordSearchText({name, tenant, parent}),
           facility,
-          tenantId: tenantOf(facility, target.tenantId),
+          tenantId,
           name,
           tenant,
           parent,
@@ -279,7 +289,8 @@ export class LocalCopyDialogComponent {
     });
     this.facilities.readAllFacilities().subscribe({
       next: (facilities) => {
-        this.allFacilities.set(facilities ?? []);
+        // An older backend sends a null for each tenant without facilities.
+        this.allFacilities.set((facilities ?? []).filter((facility): facility is Facility => !!facility));
         this.loading.set(false);
       },
       error: (err) => {

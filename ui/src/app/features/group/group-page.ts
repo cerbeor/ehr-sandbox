@@ -7,14 +7,15 @@ import {EhrGroup} from '../../core/models';
 import {FhirResourceService} from '../../core/services/fhir/fhir-resource.service';
 import {GroupService} from '../../core/services/group.service';
 import {GroupActions} from '../../core/store/group/group.actions';
-import {selectAllGroups, selectGroupsLoading} from '../../core/store/group/group.selectors';
+import {selectGroupsLoading, selectPlainGroups, selectSchoolClasses} from '../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteGroupId, selectRouteTenantId} from '../../core/store/router.selectors';
 import {GroupToolAction} from '../../shared/components/record-tools/record-tools.config';
 import {facilityName, memberRows, MemberRow, registryName} from './group-view';
 
 /**
- * What the groups dashboard and the one-group page share: the facility's
- * groups, the group named by the url (`groups/:groupId`), and that group's
+ * What the groups dashboard, the one-group page and the school classes
+ * dashboard share: the facility's groups (or its school classes), the one
+ * named by the url (`groups/:groupId`, `school-classes/:groupId`), and its
  * actions with their dialogs (edit form, add-patient picker, JSON view).
  */
 @Directive()
@@ -29,7 +30,8 @@ export abstract class GroupPage {
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
   /** The group in the url; -1 when none. */
   readonly groupId = this.store.selectSignal(selectRouteGroupId);
-  readonly groups = this.store.selectSignal(selectAllGroups);
+  /** The facility's groups, school classes left out, or only those on the school classes page. */
+  readonly groups = this.store.selectSignal(this.listsSchoolClasses() ? selectSchoolClasses : selectPlainGroups);
   readonly loading = this.store.selectSignal(selectGroupsLoading);
 
   readonly group = computed<EhrGroup | undefined>(() => {
@@ -148,8 +150,16 @@ export abstract class GroupPage {
     });
   }
 
+  /**
+   * Whether the page lists school classes rather than groups. A method, not
+   * a field, so that it is known while this class's fields are set.
+   */
+  protected listsSchoolClasses(): boolean {
+    return false;
+  }
+
   protected groupsPath(groupId?: number): unknown[] {
-    const base = ['/t', this.tenantId(), 'f', this.facilityId(), 'groups'];
+    const base = ['/t', this.tenantId(), 'f', this.facilityId(), this.listsSchoolClasses() ? 'school-classes' : 'groups'];
     return groupId ? [...base, groupId] : base;
   }
 

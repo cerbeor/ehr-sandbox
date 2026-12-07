@@ -6,7 +6,7 @@ import {Select} from 'primeng/select';
 import {aFacility, aGroup, aPatient, aTenant, ComponentHarness, recordDispatches, renderComponent, RouteContext, setSelector} from '../../../../testing';
 import {selectAllFacilities} from '../../../core/store/facility/facility.selectors';
 import {GroupActions} from '../../../core/store/group/group.actions';
-import {selectAllGroups} from '../../../core/store/group/group.selectors';
+import {selectPlainGroups} from '../../../core/store/group/group.selectors';
 import {PatientActions} from '../../../core/store/patient/patient.actions';
 import {selectAllPatients, selectCurrentPatient} from '../../../core/store/patient/patient.selectors';
 import {selectRouteFacilityId} from '../../../core/store/router.selectors';
@@ -352,7 +352,7 @@ describe('ContextSwitcherComponent', () => {
 
     async function renderGroup(route: RouteContext, groups = [FLU, ASTHMA]) {
       const h = await render(route);
-      setSelector(h.store, selectAllGroups, groups);
+      setSelector(h.store, selectPlainGroups, groups);
       h.detectChanges();
       return h;
     }

@@ -35,7 +35,7 @@ import {
   tenantSwitchCommands,
 } from './context-url';
 import {GroupActions} from '../../../core/store/group/group.actions';
-import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
+import {selectGroupsLoading, selectPlainGroups} from '../../../core/store/group/group.selectors';
 import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 
 interface ContextOption {
@@ -498,7 +498,7 @@ export class ContextSwitcherComponent {
   private patientListFor = '';
 
   protected readonly groupId = this.store.selectSignal(selectRouteGroupId);
-  private readonly groups = this.store.selectSignal(selectAllGroups);
+  private readonly groups = this.store.selectSignal(selectPlainGroups);
   protected readonly groupsLoading = this.store.selectSignal(selectGroupsLoading);
   /** The Groups level shows on a facility's groups pages, picked group or not. */
   protected readonly onGroupsPage = computed(() => isGroupsPage(this.url() ?? '/'));

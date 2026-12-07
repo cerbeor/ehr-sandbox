@@ -1,0 +1,245 @@
+import {ChangeDetectionStrategy, Component, computed} from '@angular/core';
+import {ButtonModule} from 'primeng/button';
+import {DialogModule} from 'primeng/dialog';
+import {TagModule} from 'primeng/tag';
+import {TooltipModule} from 'primeng/tooltip';
+import {DataColumn, DataRow, DataTableComponent, JsonViewerDialogComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
+import {EhrGroup} from '../../../core/models';
+import {SCHOOL_CLASS_TOOLS} from '../../../shared/components/record-tools/record-tools.config';
+import {recordSearchText} from '../../../shared/util/search-text';
+import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
+import {GroupPickerComponent} from '../../group/group-picker/group-picker.component';
+import {GroupPage} from '../../group/group-page';
+import {GroupMembersComponent} from '../../group/group-view';
+import {SchoolClassFormComponent} from '../school-class-form/school-class-form.component';
+import {SchoolClassInfoComponent} from '../school-class-info.component';
+import {gradeLabel, kindLabel, schoolYearLabel, toSchoolClass} from '../school-class.model';
+
+interface SchoolClassRow extends DataRow {
+  /** The whole record's values, students included, for the search box. */
+  searchText: string;
+  group: EhrGroup;
+  id: number;
+  name: string;
+  kind: string;
+  grade: string;
+  school: string;
+  year: string;
+  teacher: string;
+  members: number;
+}
+
+/**
+ * The facility's school classes, as the groups dashboard: the classes table,
+ * whose picked row (`school-classes/:groupId`) opens on its tools, then its
+ * students, its details, and its report to the IIS.
+ *
+ * Skeleton: the report is a new HL7v2 message, not written yet; its panel
+ * holds the disabled action where it will go.
+ */
+@Component({
+  selector: 'app-school-class-dashboard',
+  standalone: true,
+  imports: [
+    ButtonModule,
+    DialogModule,
+    TagModule,
+    TooltipModule,
+    DataTableComponent,
+    JsonViewerDialogComponent,
+    RecordToolsComponent,
+    DashboardPanelComponent,
+    GroupMembersComponent,
+    GroupPickerComponent,
+    SchoolClassFormComponent,
+    SchoolClassInfoComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="page">
+      <header class="page-header">
+        <div class="page-title">
+          <h1>School classes</h1>
+          @if (group(); as g) {
+            <p-tag [value]="g.name || 'Class ' + g.id" severity="secondary" [rounded]="true" />
+          }
+        </div>
+      </header>
+
+      <div class="grid">
+        <app-dashboard-panel
+          class="panel panel--classes"
+          title="Classes"
+          icon="pi pi-book"
+          [count]="rows().length"
+          [loading]="loading()"
+        >
+          <sui-data-table
+            [rows]="rows()"
+            [columns]="columns"
+            [loading]="loading()"
+            [paginated]="false"
+            [searchFields]="['searchText']"
+            searchPlaceholder="Search classes"
+            emptyMessage="No school classes in this facility yet. Create one to get started."
+            loadingMessage="Loading classes…"
+            [activeId]="groupId()"
+            (rowSelect)="select($event)"
+          >
+            <ng-container toolbar>
+              <p-button
+                icon="pi pi-plus"
+                label="New class"
+                size="small"
+                pTooltip="Create a school class in this facility"
+                tooltipPosition="bottom"
+                (onClick)="create()"
+              />
+            </ng-container>
+            <ng-template #cell let-row let-column="column">
+              @switch (column.field) {
+                @case ('members') {
+                  @if (row.members) {
+                    <p-tag [value]="row.members" severity="secondary" [rounded]="true" />
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                }
+                @default {
+                  {{ row[column.field] || '—' }}
+                }
+              }
+            </ng-template>
+            <ng-template #expansion>
+              <sui-record-tools [tools]="tools" (toolSelect)="onTool($event)" />
+            </ng-template>
+          </sui-data-table>
+        </app-dashboard-panel>
+
+        <app-dashboard-panel
+          class="panel panel--members"
+          title="Students"
+          icon="pi pi-users"
+          [count]="group() ? members().length : undefined"
+        >
+          @if (group()) {
+            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" />
+          } @else {
+            <p class="placeholder">{{ pickHint() }}</p>
+          }
+        </app-dashboard-panel>
+
+        <app-dashboard-panel class="panel panel--identity" title="Class details" icon="pi pi-info-circle">
+          @if (group(); as g) {
+            <app-school-class-info [group]="g" />
+          } @else {
+            <p class="placeholder">{{ pickHint() }}</p>
+          }
+        </app-dashboard-panel>
+
+        <app-dashboard-panel class="panel panel--report" title="Report to IIS" icon="pi pi-send">
+          @if (group()) {
+            <div class="report">
+              <p class="hint">
+                The class, its school data and its students will be sent to the IIS as an HL7v2 message.
+                The message is not written yet.
+              </p>
+              <p-button
+                icon="pi pi-send"
+                label="Report to IIS (HL7v2)"
+                size="small"
+                [disabled]="true"
+                pTooltip="Not available yet: the school class message is to be written"
+                tooltipPosition="top"
+              />
+            </div>
+          } @else {
+            <p class="placeholder">{{ pickHint() }}</p>
+          }
+        </app-dashboard-panel>
+      </div>
+
+      <p-dialog
+        [header]="editingGroup() ? 'Edit class' : 'New class'"
+        [visible]="formOpen()"
+        (visibleChange)="formOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+      >
+        @if (formOpen()) {
+          <app-school-class-form [schoolClass]="editingGroup()" (saved)="onSaved($event)" (cancelled)="formOpen.set(false)" />
+        }
+      </p-dialog>
+
+      <p-dialog
+        [header]="'Add students to ' + (group()?.name || 'the class')"
+        [visible]="pickerOpen()"
+        (visibleChange)="pickerOpen.set($event)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+        [style]="{width: 'min(960px, 96vw)'}"
+      >
+        @if (pickerOpen() && groupId() > 0) {
+          <app-group-picker [groupId]="groupId()" (closed)="pickerOpen.set(false)" />
+        }
+      </p-dialog>
+
+      <sui-json-viewer-dialog [header]="jsonTitle()" />
+    </div>
+  `,
+  styleUrl: './school-class-dashboard.component.scss',
+})
+export class SchoolClassDashboardComponent extends GroupPage {
+  readonly tools = SCHOOL_CLASS_TOOLS;
+
+  readonly pickHint = computed(() =>
+    this.groupId() > 0 && this.loading()
+      ? 'Loading class…'
+      : this.groupId() > 0
+        ? 'This class is not in this facility.'
+        : 'Pick a class in the table.',
+  );
+
+  /** School and teacher are in the details panel (and the search), to keep the table readable beside the students. */
+  readonly columns: DataColumn[] = [
+    {field: 'name', header: 'Name'},
+    {field: 'kind', header: 'Kind'},
+    {field: 'grade', header: 'Grade', width: '9rem'},
+    {field: 'year', header: 'Year', width: '8rem'},
+    {field: 'members', header: 'Students', width: '7rem'},
+  ];
+
+  readonly rows = computed<SchoolClassRow[]>(() =>
+    this.groups().map((group) => {
+      const schoolClass = toSchoolClass(group);
+      return {
+        group,
+        id: group.id ?? -1,
+        searchText: recordSearchText(group),
+        name: group.name ?? '',
+        kind: kindLabel(schoolClass),
+        grade: gradeLabel(schoolClass.grade),
+        school: schoolClass.schoolName ?? '',
+        year: schoolYearLabel(schoolClass.yearStart, schoolClass.yearEnd),
+        teacher: schoolClass.teacher ?? '',
+        members: group.patientList?.length ?? 0,
+      };
+    }),
+  );
+
+  protected override listsSchoolClasses(): boolean {
+    return true;
+  }
+
+  /** Picks a class, or un-picks the one already picked. */
+  select(row: SchoolClassRow): void {
+    void this.router.navigate(this.groupsPath(row.id === this.groupId() ? undefined : row.id));
+  }
+
+  create(): void {
+    this.editingGroup.set(undefined);
+    this.formOpen.set(true);
+  }
+}

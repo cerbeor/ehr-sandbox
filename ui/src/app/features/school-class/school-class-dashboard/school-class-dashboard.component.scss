@@ -1,0 +1,21 @@
+@use 'variables' as v;
+
+.page { display: flex; flex-direction: column; gap: v.$spacing-md; height: 100%; min-height: 0; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: v.$spacing-md; flex-wrap: wrap; }
+.page-title { display: flex; align-items: center; gap: v.$spacing-sm; h1 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; } }
+
+/** As the groups dashboard: classes beside their students, then the class's details and its report. */
+.grid { display: grid; gap: v.$spacing-md; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(280px, max-content); grid-template-areas: 'classes classes members members' 'identity identity report report'; min-height: 0; }
+.panel--classes { grid-area: classes; } .panel--identity { grid-area: identity; } .panel--members { grid-area: members; } .panel--report { grid-area: report; }
+.panel { min-width: 0; min-height: 0; }
+
+.muted { color: var(--app-text-muted); }
+
+.report { display: flex; flex-direction: column; align-items: flex-start; gap: v.$spacing-md; padding: v.$spacing-md; }
+.hint { margin: 0; font-size: 0.85rem; color: var(--app-text-muted); }
+
+.placeholder { margin: 0; padding: v.$spacing-lg v.$spacing-sm; text-align: center; font-size: 0.82rem; color: var(--app-text-muted); }
+
+@media (max-width: v.$breakpoint-lg) {
+  .grid { grid-template-columns: 1fr; grid-template-areas: 'classes' 'members' 'identity' 'report'; }
+}

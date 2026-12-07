@@ -282,7 +282,7 @@ Two gotchas the harness already handles, worth knowing:
   which builds the router slice the real router selectors read.
 
 Coverage thresholds in `karma.conf.js` are a **ratchet** — currently at the
-floor the suites reach (91/78/83/90: statements, branches, functions, lines). Raise them as suites land; the original target was
+floor the suites reach (91/78/83/91: statements, branches, functions, lines). Raise them as suites land; the original target was
 80/70/80/80. Route tables (`*.routes.ts`) are left out of the count
 (`codeCoverageExclude` in angular.json): their lazy `loadComponent` functions
 only run in the router, and the route spec imports them.
@@ -416,6 +416,21 @@ groups by name only, so the chips are matched to the facility's groups; one
 not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
 the url's group, its actions and their dialogs) and share
 `app-group-members` / `app-group-info` (`group-view.ts`).
+
+School classes (`features/school-class`, Facility → School classes,
+`/t/:t/f/:f/school-classes[/:groupId]`) are EHR groups whose `code` is the
+reserved `SCHOOL_CLASS` (`core/models/school-class.ts`): same table and group
+endpoints, no schema change. `selectPlainGroups` (Groups pages, top bar group
+switcher, Bulk data) leaves them out, `selectSchoolClasses` lists only them.
+Their school data (kind: homeroom or optional course, subject, school name and
+id, CEDS grade code, section, teacher, school year) are group characteristics
+of the system `urn:ehr-sandbox:school-class`, one per filled field, the school
+year as the characteristic's period (`school-class.model.ts` converts both
+ways and keeps other systems' characteristics), so the FHIR Group carries them
+too. Their form (`app-school-class-form`) has no remote IIS: a class is never
+created on an IIS. The dashboard extends `GroupPage` (`listsSchoolClasses()`)
+and reuses the members table and picker; its Report to IIS panel is a
+placeholder for the HL7v2 school class message, not written yet.
 
 The bulk importer (`app-bulk-importer`, on both group pages and the Bulk data
 page) has Compare and merge once its result lists files: the old UI's Bulk

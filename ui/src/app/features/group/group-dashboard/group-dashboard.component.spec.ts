@@ -2,6 +2,7 @@ import {Router} from '@angular/router';
 import {MessageService} from 'primeng/api';
 import {of, throwError} from 'rxjs';
 import {aGroup, aHumanName, anIdentifier, aPatient, ComponentHarness, recordDispatches, renderComponent, resetFixtureIds, setSelector} from '../../../../testing';
+import {SCHOOL_CLASS_CODE} from '../../../core/models';
 import {FhirResourceService} from '../../../core/services/fhir/fhir-resource.service';
 import {GroupService} from '../../../core/services/group.service';
 import {GroupActions} from '../../../core/store/group/group.actions';
@@ -26,7 +27,7 @@ describe('GroupDashboardComponent', () => {
   let groupService: jasmine.SpyObj<GroupService>;
   let fhirResources: jasmine.SpyObj<FhirResourceService>;
 
-  async function render(groupId?: number): Promise<Harness> {
+  async function render(groupId?: number, facilityGroups = groups): Promise<Harness> {
     resetFixtureIds();
     groupService = jasmine.createSpyObj<GroupService>('GroupService', [
       'refreshGroup',
@@ -43,7 +44,7 @@ describe('GroupDashboardComponent', () => {
       ],
       state: {
         route: {tenantId: 1, facilityId: 2, groupId},
-        group: groupAdapter.setAll(groups, groupInitial),
+        group: groupAdapter.setAll(facilityGroups, groupInitial),
       },
     });
   }
@@ -67,6 +68,11 @@ describe('GroupDashboardComponent', () => {
       ['Asthma cohort', 1, 'IIS A'],
       ['Flu cohort', 0, ''],
     ]);
+  });
+
+  it('leaves the school classes to their own page', async () => {
+    const h = await render(undefined, [...groups, aGroup({id: 14, name: '5th grade A', code: SCHOOL_CLASS_CODE})]);
+    expect(h.component.rows().map((r) => r.name)).toEqual(['Asthma cohort', 'Flu cohort']);
   });
 
   it("loads the facility's groups, again when the facility changes", async () => {

@@ -113,6 +113,13 @@ export const NAV_SECTIONS: EhrNavSection[] = [
             tooltip: 'Group management',
             scope: 'facility',
           },
+          {
+            label: 'School classes',
+            icon: 'pi pi-book',
+            path: ['school-classes'],
+            tooltip: 'School classes reported to the IIS',
+            scope: 'facility',
+          },
         ],
         sections: [
           {

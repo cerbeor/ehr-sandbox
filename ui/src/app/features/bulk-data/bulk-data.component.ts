@@ -15,7 +15,7 @@ import {BulkImportStatus} from '../../core/models';
 import {FhirBulkService} from '../../core/services/fhir/fhir-bulk.service';
 import {GroupService} from '../../core/services/group.service';
 import {GroupActions} from '../../core/store/group/group.actions';
-import {selectAllGroups} from '../../core/store/group/group.selectors';
+import {selectPlainGroups} from '../../core/store/group/group.selectors';
 import {RegistryActions} from '../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectCurrentRegistry} from '../../core/store/registry/registry.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../core/store/router.selectors';
@@ -228,7 +228,7 @@ export class BulkDataComponent {
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
-  readonly groups = this.store.selectSignal(selectAllGroups);
+  readonly groups = this.store.selectSignal(selectPlainGroups);
   readonly registries = this.store.selectSignal(selectAllRegistries);
   readonly currentRegistry = this.store.selectSignal(selectCurrentRegistry);
 

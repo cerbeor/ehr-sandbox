@@ -6,7 +6,7 @@ import {BulkImportStatus} from '../../core/models';
 import {FhirBulkService} from '../../core/services/fhir/fhir-bulk.service';
 import {GroupService} from '../../core/services/group.service';
 import {GroupActions} from '../../core/store/group/group.actions';
-import {selectAllGroups} from '../../core/store/group/group.selectors';
+import {selectPlainGroups} from '../../core/store/group/group.selectors';
 import {RegistryActions} from '../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectCurrentRegistry} from '../../core/store/registry/registry.selectors';
 import {BulkDataComponent} from './bulk-data.component';
@@ -61,7 +61,7 @@ describe('BulkDataComponent', () => {
   });
 
   it('lists the groups and registries by name, and defaults the export to the current registry', () => {
-    setSelector(h.store, selectAllGroups, [aGroup({id: 3, name: 'Cohort'}), aGroup({id: 4, name: undefined})]);
+    setSelector(h.store, selectPlainGroups, [aGroup({id: 3, name: 'Cohort'}), aGroup({id: 4, name: undefined})]);
     setSelector(h.store, selectAllRegistries, [aRegistry({id: 5, name: 'County IIS'}), {...aRegistry({id: 6}), name: undefined}]);
     setSelector(h.store, selectCurrentRegistry, aRegistry({id: 5}));
     h.detectChanges();

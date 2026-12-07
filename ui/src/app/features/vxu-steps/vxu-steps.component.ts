@@ -25,6 +25,7 @@ import {MessageComposerComponent} from '../../shared/messaging/message-composer.
 import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
 import {createWizardContext} from '../../shared/wizard/wizard-context';
 import {RegistryStepComponent} from '../../shared/wizard/registry-step.component';
+import {tenantLabel} from '../../core/store/tenant/tenant-label';
 
 type TenantRow = DataRow & { tenant: Tenant; name: string };
 type FacilityRow = DataRow & { facility: Facility; name: string };
@@ -66,7 +67,7 @@ type VaccRow = DataRow & { vaccination: VaccinationEvent; cvx: string; date: str
               <sui-wizard-select-step
                 description="Select a tenant / testing environment."
                 createLabel="New tenant"
-                [chosenLabel]="chosenTenant() ? (chosenTenant()!.nameDisplay ?? 'Tenant ' + chosenTenant()!.id) : undefined"
+                [chosenLabel]="chosenTenant() ? chosenTenantLabel() : undefined"
                 [rows]="tenantRows()" [columns]="tenantCols"
                 (createClick)="tenantFormOpen.set(true)"
                 (rowSelect)="onTenantSelect($event); activateCallback(2)"
@@ -220,8 +221,9 @@ export class VxuStepsComponent {
   readonly tenantRows = computed<TenantRow[]>(() => this.tenants().map(t => ({
     id: Number(t.id ?? -1),
     tenant: t,
-    name: t.nameDisplay ?? `Tenant ${t.id}`
+    name: tenantLabel(t)
   })));
+  readonly chosenTenantLabel = computed(() => tenantLabel(this.chosenTenant()));
   readonly facilityRows = computed<FacilityRow[]>(() => this.facilities().map(f => ({
     id: Number(f.id ?? -1),
     facility: f,

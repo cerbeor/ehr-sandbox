@@ -14,6 +14,7 @@ import {
 } from '../../../core/store/clinician/clinician.selectors';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
+import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 import {ClinicianFormComponent} from '../clinician-form/clinician-form.component';
 import {recordSearchText} from '../../../shared/util/search-text';
 
@@ -50,7 +51,7 @@ interface ClinicianRow extends DataRow {
         <div class="page-title">
           <h1>Clinicians</h1>
           @if (tenant(); as current) {
-            <span class="subtitle">in {{ current.nameDisplay }}</span>
+            <span class="subtitle">in {{ tenantLabel(current) }}</span>
           }
         </div>
         <p-button label="New clinician" icon="pi pi-plus" (onClick)="openCreate()" />
@@ -107,6 +108,7 @@ export class ClinicianListComponent {
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly tenant = this.store.selectSignal(selectCurrentTenant);
+  protected readonly tenantLabel = tenantLabel;
   readonly clinicians = this.store.selectSignal(selectAllClinicians);
   readonly loading = this.store.selectSignal(selectCliniciansLoading);
 

@@ -36,10 +36,13 @@ import {
 } from './context-url';
 import {GroupActions} from '../../../core/store/group/group.actions';
 import {selectAllGroups, selectGroupsLoading} from '../../../core/store/group/group.selectors';
+import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 
 interface ContextOption {
   label: string;
   value: number;
+  /** A tenant's full name, which its alias may hide: the filter finds either. */
+  name?: string;
   /** Nesting level: child facilities are indented under their parent. */
   depth: number;
 }
@@ -102,7 +105,7 @@ function facilityTree(facilities: Facility[]): ContextOption[] {
           (ngModelChange)="selectTenant($event)"
           placeholder="Select a tenant"
           [filter]="tenantOptions().length > 8"
-          filterBy="label"
+          filterBy="label,name"
           appendTo="body"
           size="small"
           ariaLabel="Tenant"
@@ -503,7 +506,7 @@ export class ContextSwitcherComponent {
   private groupListFor = '';
 
   protected readonly tenantOptions = computed<ContextOption[]>(() =>
-    this.tenants().map((t) => ({label: t.nameDisplay || `Tenant ${t.id}`, value: t.id, depth: 0})),
+    this.tenants().map((t) => ({label: tenantLabel(t), name: t.nameDisplay ?? '', value: t.id, depth: 0})),
   );
 
   /** The current tenant's facilities (the store can briefly hold another tenant's). */

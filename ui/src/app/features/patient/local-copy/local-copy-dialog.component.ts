@@ -14,6 +14,7 @@ import {FacilityService} from '../../../core/services/facility.service';
 import {PatientService} from '../../../core/services/patient.service';
 import {VaccinationService} from '../../../core/services/vaccination.service';
 import {recordSearchText} from '../../../shared/util/search-text';
+import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 
 /** What to copy: a patient, or one of its immunizations (copied with the patient). */
 export interface LocalCopyTarget {
@@ -191,7 +192,7 @@ export class LocalCopyDialogComponent {
     return all
       .filter((facility) => facility.id !== target.facilityId)
       .map((facility) => {
-        const tenant = typeof facility.tenant === 'object' && facility.tenant ? facility.tenant.nameDisplay ?? '' : '';
+        const tenant = typeof facility.tenant === 'object' && facility.tenant ? tenantLabel(facility.tenant) : '';
         const parentId = typeof facility.parentFacility === 'object' ? facility.parentFacility?.id : facility.parentFacility;
         const parent = all.find((f) => f.id === parentId)?.nameDisplay ?? (parentId ? `Facility ${parentId}` : '');
         const name = facility.nameDisplay || `Facility ${facility.id}`;

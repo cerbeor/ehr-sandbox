@@ -3,6 +3,7 @@ import {createReducer, on} from '@ngrx/store';
 import {Flavor, Tenant} from '../../models';
 import {CallState} from '../call-state';
 import {TenantActions} from './tenant.actions';
+import {tenantLabel} from './tenant-label';
 
 export const tenantFeatureKey = 'tenant';
 
@@ -13,7 +14,8 @@ export interface TenantState extends EntityState<Tenant> {
 
 export const adapter = createEntityAdapter<Tenant>({
   selectId: (tenant) => tenant.id,
-  sortComparer: (a, b) => (a.nameDisplay ?? '').localeCompare(b.nameDisplay ?? ''),
+  // In the order the menus show them: by alias, else name.
+  sortComparer: (a, b) => tenantLabel(a).localeCompare(tenantLabel(b)),
 });
 
 export const initialState: TenantState = adapter.getInitialState({

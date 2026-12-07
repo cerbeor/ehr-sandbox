@@ -188,6 +188,11 @@ UI-only `label` an option carries before saving.
 
 ### Tenant flavors
 
+Tenants are shown by `core/store/tenant/tenant-label.ts#tenantLabel`: the
+alias when it is not blank, else the name (top bar menu, wizards, headers,
+toasts; the top bar's filter also matches the name). Flavors are read from
+the name only.
+
 The backend encodes flavors in the tenant name, so a tenant called
 "SINGLENAME Hospital" has the SINGLENAME flavor active. Every check goes
 through `core/store/tenant/tenant-flavors.ts#flavorInName`, a copy of the

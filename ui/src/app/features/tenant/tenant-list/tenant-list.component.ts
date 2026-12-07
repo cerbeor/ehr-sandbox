@@ -16,6 +16,7 @@ import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../c
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TenantFormComponent} from '../tenant-form/tenant-form.component';
 import {recordSearchText} from '../../../shared/util/search-text';
+import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 
 interface TenantRow extends DataRow {
   /** The whole record's values and its flavors, for the search box (recordSearchText). */
@@ -228,7 +229,7 @@ export class TenantListComponent {
                     this.messageService.add({
                       severity: 'success',
                       summary: 'Sample data created',
-                      detail: `${savedTenant.nameDisplay ?? 'Tenant'} is ready.`,
+                      detail: `${tenantLabel(savedTenant) || 'Tenant'} is ready.`,
                       life: 3000
                     });
                   },

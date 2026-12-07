@@ -99,6 +99,17 @@ describe('ContextSwitcherComponent', () => {
     expect(openHref(h, 'Open the tenant')).toBeNull();
   });
 
+  it('shows a tenant by its alias when it has one, and filters on both', async () => {
+    const h = await render({tenantId: 7});
+    setSelector(h.store, selectAllTenants, [TENANTS[0], aTenant({id: 7, nameDisplay: 'Hospital_SINGLENAME_R4', alias: 'Hospital'}), aTenant({id: 8, nameDisplay: 'Lab', alias: '  '})]);
+    h.detectChanges();
+
+    expect(optionsOf(h, 'Tenant').map((o) => o.label)).toEqual(['Clinic network', 'Hospital', 'Lab']);
+    expect(h.text('.scope-tenant .context-value')).toBe('Hospital');
+    expect((selectFor(h, 'Tenant').componentInstance as Select).filterBy).toBe('label,name');
+    expect((optionsOf(h, 'Tenant')[1] as {name?: string}).name).toBe('Hospital_SINGLENAME_R4');
+  });
+
   it('shows the current tenant and links to its page', async () => {
     const h = await render({tenantId: 1});
 

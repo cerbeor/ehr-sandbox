@@ -14,6 +14,7 @@ import {FacilityFormComponent} from '../facility/facility-form/facility-form.com
 import {TenantFormComponent} from '../tenant/tenant-form/tenant-form.component';
 import {createWizardContext} from '../../shared/wizard/wizard-context';
 import {RegistryStepComponent} from '../../shared/wizard/registry-step.component';
+import {tenantLabel} from '../../core/store/tenant/tenant-label';
 
 /**
  * Initial configuration wizard: intro → create tenant → create facility →
@@ -194,7 +195,7 @@ export class FirstStepsComponent {
                     this.messageService.add({
                       severity: 'success',
                       summary: 'Sample data created',
-                      detail: `${savedTenant.nameDisplay ?? 'Tenant'} is ready.`,
+                      detail: `${tenantLabel(savedTenant) || 'Tenant'} is ready.`,
                       life: 3000
                     });
                   },

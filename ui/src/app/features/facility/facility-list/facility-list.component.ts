@@ -14,6 +14,7 @@ import {FacilityActions} from '../../../core/store/facility/facility.actions';
 import {selectAllFacilities, selectFacilitiesLoading,} from '../../../core/store/facility/facility.selectors';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
 import {selectCurrentTenant} from '../../../core/store/tenant/tenant.selectors';
+import {tenantLabel} from '../../../core/store/tenant/tenant-label';
 import {recordSearchText} from '../../../shared/util/search-text';
 
 interface FacilityRow extends DataRow {
@@ -58,7 +59,7 @@ interface FacilityRow extends DataRow {
               pTooltip="Tenant these facilities belong to: switch tenant"
               tooltipPosition="bottom"
             >
-              <i class="pi pi-building"></i>{{ current.nameDisplay }}
+              <i class="pi pi-building"></i>{{ tenantLabel(current) }}
             </a>
           }
         </div>
@@ -134,6 +135,7 @@ export class FacilityListComponent {
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly tenant = this.store.selectSignal(selectCurrentTenant);
+  protected readonly tenantLabel = tenantLabel;
   readonly facilities = this.store.selectSignal(selectAllFacilities);
   readonly loading = this.store.selectSignal(selectFacilitiesLoading);
   readonly activeFacilityId = this.store.selectSignal(selectRouteFacilityId);

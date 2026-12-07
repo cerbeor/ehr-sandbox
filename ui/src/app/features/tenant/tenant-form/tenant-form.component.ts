@@ -19,6 +19,7 @@ import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {Flavor, Tenant} from '../../../core/models';
 import {TenantService} from '../../../core/services';
+import {flavorsInName, nameWithFlavors} from '../../../core/store/tenant/tenant-flavors';
 import {selectFlavors} from '../../../core/store/tenant/tenant.selectors';
 import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
 import {FormFooterComponent} from '../../../shared/forms/form-footer.component';
@@ -29,8 +30,9 @@ import {TENANT_FORM_CONFIG} from './tenant-form.config';
 /**
  * Tenant create dialog. Uses the shared FormConfig/FormEngine for the name +
  * alias fields, and — like the IIS Sandbox — shows a selectable flavor listbox
- * beside the form. Active flavors are derived from segments of nameDisplay; the
- * sparkle button fills a random name that avoids flavor words.
+ * beside the form. Active flavors are read from nameDisplay as the backend
+ * reads them (`tenant-flavors.ts`), live as the name is typed; picking or
+ * unpicking one edits the name. The sparkle button fills a random name.
  */
 @Component({
   selector: 'app-tenant-form',
@@ -116,16 +118,16 @@ export class TenantFormComponent {
       this.engine.build(config, (previous?.value?.getRawValue() as Partial<Tenant>) ?? this.tenant() ?? {}),
   });
 
-  /** Flavors whose key appears as a whitespace/underscore segment of the name. */
-  readonly activeFlavors = computed<Set<string>>(() => {
-    const name: string = this.form().get('nameDisplay')?.value ?? '';
-    const segments = new Set(name.split(/[\s_]+/).map(s => s.toLowerCase()).filter(Boolean));
-    const active = new Set<string>();
-    for (const f of this.availableFlavors()) {
-      if (segments.has(f.key.toLowerCase())) active.add(f.key);
-    }
-    return active;
-  });
+  /**
+   * The name as typed. A FormControl is not a signal: this one is fed from the
+   * form's own value events (a reset emits once, on the group).
+   */
+  private readonly name = signal('');
+
+  private readonly flavorKeys = computed(() => this.availableFlavors().map((f) => f.key));
+
+  /** Flavors the backend will read in the name. */
+  readonly activeFlavors = computed(() => new Set(flavorsInName(this.name(), this.flavorKeys())));
 
   readonly selectedFlavors = computed<Flavor[]>(() => {
     const active = this.activeFlavors();
@@ -136,6 +138,13 @@ export class TenantFormComponent {
   private readonly randomNouns = ['Valley', 'Ridge', 'Creek', 'Harbor', 'Meadow', 'Summit', 'Grove', 'Lake', 'Pines', 'Vista'];
 
   constructor() {
+    effect((onCleanup) => {
+      const form = this.form();
+      const read = () => this.name.set(form.get('nameDisplay')?.value ?? '');
+      read();
+      const subscription = form.valueChanges.subscribe(read);
+      onCleanup(() => subscription.unsubscribe());
+    });
     effect(() => {
       this.engine.reset(this.form(), this.config, this.tenant() ?? {});
     });
@@ -145,16 +154,12 @@ export class TenantFormComponent {
     return this.activeFlavors().has(flavor.key);
   }
 
+  /** Picking or unpicking a flavor edits its word in the name; the rest of the name is kept. */
   onFlavorsChange(selected: Flavor[]): void {
-    const raw: string = this.form().get('nameDisplay')?.value ?? '';
-    const flavorKeys = new Set(this.availableFlavors().map(f => f.key.toLowerCase()));
-    // Keep non-flavor segments as the base name.
-    const baseSegments = raw.split(/[_]/).filter(s => !flavorKeys.has(s.toLowerCase()));
-    let base = baseSegments.join('_').trim();
-    if (!base) base = raw.split('_')[0]?.trim() || raw.trim() || 'Tenant';
-    const next = selected.length ? `${base}_${selected.map(f => f.key).join('_')}` : base;
-    this.form().get('nameDisplay')?.setValue(next);
-    this.form().get('nameDisplay')?.markAsDirty();
+    const control = this.form().get('nameDisplay');
+    const next = nameWithFlavors(control?.value ?? '', (selected ?? []).map((f) => f.key), this.flavorKeys());
+    control?.setValue(next);
+    control?.markAsDirty();
   }
 
   fillRandom(): void {

@@ -2,6 +2,7 @@ import {HttpClient, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
 import {Flavor, Tenant} from '../models';
+import {flavorInName} from '../store/tenant/tenant-flavors';
 import {ApiBase, JSON_HEADERS} from './api.base';
 
 @Injectable({providedIn: 'root'})
@@ -32,6 +33,6 @@ export class TenantService extends ApiBase {
   }
 
   flavorActivated(tenant: Tenant, flavor: Flavor): boolean {
-    return tenant.nameDisplay?.includes(flavor.key) ?? false;
+    return flavorInName(tenant.nameDisplay, flavor.key);
   }
 }

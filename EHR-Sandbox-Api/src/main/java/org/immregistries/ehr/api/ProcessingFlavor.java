@@ -62,21 +62,9 @@ public enum ProcessingFlavor {
 
     public static Set<ProcessingFlavor> getProcessingStyle(String label) {
         Set<ProcessingFlavor> processingFlavorSet = new HashSet<>();
-        if (label != null) {
-            label = label.toUpperCase();
-            for (ProcessingFlavor ps : ProcessingFlavor.values()) {
-                String key = ps.key.toUpperCase();
-                if (label.startsWith(key + " ")
-                        || label.endsWith(" " + key)
-                        || label.indexOf(" " + key + " ") > 0) {
-                    processingFlavorSet.add(ps);
-                } else if (label.startsWith(key + "_")
-                        || label.endsWith("_" + key)
-                        || label.indexOf("_" + key + "_") > 0) {
-                    processingFlavorSet.add(ps);
-                } else if (label.equals(key)) {
-                    processingFlavorSet.add(ps);
-                }
+        for (ProcessingFlavor ps : ProcessingFlavor.values()) {
+            if (ps.isActiveIn(label)) {
+                processingFlavorSet.add(ps);
             }
         }
         return processingFlavorSet;
@@ -91,22 +79,32 @@ public enum ProcessingFlavor {
         return StringUtils.defaultIfBlank((String) request.getAttribute(TENANT_NAME), "");
     }
 
+    /**
+     * Whether the flavor is active for the current request's tenant.
+     */
     public boolean isActive() {
-        String label = tenantName();
-        if (StringUtils.isBlank(tenantName())) {
+        return isActiveIn(tenantName());
+    }
+
+    /**
+     * Whether a tenant name activates this flavor: the key is the whole name, or a whole word of it set off by
+     * spaces on both sides or by underscores on both sides (at the start or end, one side is enough), in any case.
+     * "Clinic_SINGLENAME", "clinic singlename" and "A_SINGLENAME_B" activate SINGLENAME; "Clinic R45" does not
+     * activate R4, nor "A SINGLENAME_B" SINGLENAME. The UI mirrors this rule (ui tenant-flavors.ts).
+     */
+    public boolean isActiveIn(String label) {
+        if (StringUtils.isBlank(label)) {
             return false;
-        } else if (label.startsWith(key + " ")
-                || label.endsWith(" " + key)
-                || label.indexOf(" " + key + " ") > 0) {
-            return true;
-        } else if (label.startsWith(key + "_")
-                || label.endsWith("_" + key)
-                || label.indexOf("_" + key + "_") > 0) {
-            return true;
-        } else if (label.equals(key)) {
-            return true;
         }
-        return false;
+        String name = label.toUpperCase();
+        String k = key.toUpperCase();
+        return name.equals(k)
+                || name.startsWith(k + " ")
+                || name.endsWith(" " + k)
+                || name.indexOf(" " + k + " ") > 0
+                || name.startsWith(k + "_")
+                || name.endsWith("_" + k)
+                || name.indexOf("_" + k + "_") > 0;
     }
 
 

@@ -33,8 +33,11 @@ describe('code-maps selectors', () => {
     expect(Object.keys(codeSet ?? {})).toEqual(['08']);
   });
 
-  it('keeps deprecated codes for the PAIN_PERDU flavor', () => {
-    const state = stateWithTenant('PAIN_PERDU Hospital');
+  it('keeps deprecated codes for the PAINPERDU flavor, read as the backend reads it', () => {
+    // PAIN_PERDU is the backend enum's name, not the flavor's key.
+    expect(selectIncludeDeprecatedCodes(stateWithTenant('PAIN_PERDU Hospital'))).toBeFalse();
+    expect(selectIncludeDeprecatedCodes(stateWithTenant('Hospital_painperdu'))).toBeTrue();
+    const state = stateWithTenant('PAINPERDU Hospital');
 
     expect(selectIncludeDeprecatedCodes(state)).toBeTrue();
     // Key order is not meaningful: JS lists integer-like keys first.

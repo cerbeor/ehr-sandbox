@@ -11,6 +11,7 @@ import {FacilityService, LastFacilityService, TenantService} from '../../../core
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
 import {selectRouteTenantId} from '../../../core/store/router.selectors';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
+import {flavorsInName} from '../../../core/store/tenant/tenant-flavors';
 import {selectAllTenants, selectFlavors, selectTenantsLoading,} from '../../../core/store/tenant/tenant.selectors';
 import {ScopeFact, ScopeIntroComponent} from '../../../shared/components/scope-intro/scope-intro.component';
 import {TenantFormComponent} from '../tenant-form/tenant-form.component';
@@ -149,10 +150,11 @@ export class TenantListComponent {
     const flavors = this.flavors();
     return this.tenants().map((tenant) => {
       const name = tenant.nameDisplay ?? '';
-      // Flavors are encoded in the tenant name, as the backend does.
-      const tenantFlavors = flavors
-        .filter((flavor) => !flavor.hidden && name.toUpperCase().includes(flavor.key))
-        .map((flavor) => flavor.key);
+      // Flavors are encoded in the tenant name, read as the backend reads them.
+      const tenantFlavors = flavorsInName(
+        name,
+        flavors.filter((flavor) => !flavor.hidden).map((flavor) => flavor.key),
+      );
       return {
         tenant,
         id: tenant.id,

@@ -1,6 +1,7 @@
 import {codeSystemOptions, visibleCodeBaseMap} from '@cerbeor/sandbox-ui/fhir';
 import {createFeatureSelector, createSelector} from '@ngrx/store';
 import {getError, isLoading} from '../call-state';
+import {flavorInName} from '../tenant/tenant-flavors';
 import {selectCurrentTenant} from '../tenant/tenant.selectors';
 import {codeMapsFeatureKey, CodeMapsState} from './code-maps.reducer';
 
@@ -27,12 +28,11 @@ export const selectCodeMapsLoaded = createSelector(
 );
 
 /**
- * Deprecated codes stay visible only for the PAIN_PERDU flavor.
- * TODO: read flavors from the API instead of matching on the tenant name,
- * to stay consistent with the backend.
+ * Deprecated codes stay visible only for the PAINPERDU flavor (its key; the
+ * backend's enum is named PAIN_PERDU, which the old UI matched by mistake).
  */
 export const selectIncludeDeprecatedCodes = createSelector(selectCurrentTenant, (tenant) =>
-  Boolean(tenant?.nameDisplay?.toUpperCase().includes('PAIN_PERDU')),
+  flavorInName(tenant?.nameDisplay, 'PAINPERDU'),
 );
 
 /** The codemaps as the current tenant should see them. */

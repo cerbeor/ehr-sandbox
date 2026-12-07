@@ -35,7 +35,8 @@ public class TenantController {
         Faker faker = new Faker();
         Tenant tenant = new Tenant();
         tenant.setUser(userDetailsService.currentUser());
-        tenant.setNameDisplay(faker.animal().name());
+        // Tenant names avoid spaces: flavors are underscore-separated words of the name.
+        tenant.setNameDisplay(faker.animal().name().trim().replaceAll("\\s+", "_"));
         return tenant;
     }
 

@@ -189,8 +189,18 @@ UI-only `label` an option carries before saving.
 ### Tenant flavors
 
 The backend encodes flavors in the tenant name, so a tenant called
-"SINGLENAME Hospital" has the SINGLENAME flavor active. Fields declare their
-own adjustments, so adding a flavor is a config change:
+"SINGLENAME Hospital" has the SINGLENAME flavor active. Every check goes
+through `core/store/tenant/tenant-flavors.ts#flavorInName`, a copy of the
+backend's rule (`ProcessingFlavor.isActiveIn`, behind `isActive()`): the key
+as the whole name, or a whole word set off by spaces on both sides or
+underscores on both sides, in any case. "Clinic R45" is not R4, the key of
+the deprecated-codes flavor is PAINPERDU (PAIN_PERDU is the enum's name),
+and "A SINGLENAME_B" has no flavor. Tenant names avoid spaces: the tenant
+form's flavor picker (`nameWithFlavors`) adds or takes out the flavor's word
+and joins every word with underscores, and the backend's random names use
+underscores too. The form reads the name live (its value events feed a
+signal). Fields declare their own adjustments, so adding a flavor is a
+config change:
 
 ```ts
 flavors: {SINGLENAME: {singleEntry: true, omitItemFields: ['nameType']}}

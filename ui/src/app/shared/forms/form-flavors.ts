@@ -1,9 +1,11 @@
+import {flavorsInName} from '../../core/store/tenant/tenant-flavors';
 import {FormCard, FormConfig, FormField} from './form-config';
 
 /**
  * Tenant flavors change how a form behaves — the backend encodes them in the
  * tenant name, so a tenant called "SINGLENAME Hospital" has the SINGLENAME
- * flavor active.
+ * flavor active (whole words only, as the backend reads them:
+ * `tenant-flavors.ts`).
  *
  * Fields declare their own adjustments under `flavors`, so adding a flavor is
  * a config change rather than a component change.
@@ -12,8 +14,7 @@ export function activeFlavorKeys(
   tenantName: string | undefined,
   flavorKeys: string[],
 ): Set<string> {
-  const name = (tenantName ?? '').toUpperCase();
-  return new Set(flavorKeys.filter((key) => name.includes(key.toUpperCase())));
+  return new Set(flavorsInName(tenantName, flavorKeys));
 }
 
 /** Returns the config as the given flavors require it. */

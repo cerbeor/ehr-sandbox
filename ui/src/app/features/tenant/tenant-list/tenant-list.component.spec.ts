@@ -6,8 +6,8 @@ import {TenantListComponent} from './tenant-list.component';
 
 describe('TenantListComponent', () => {
   const tenants = [
-    aTenant({id: 1, nameDisplay: 'Demo Tenant', alias: 'demo'}),
-    aTenant({id: 2, nameDisplay: 'PAIN_PERDU Lab'}),
+    aTenant({id: 1, nameDisplay: 'Demo Tenant R45 PAINPERDUS', alias: 'demo'}),
+    aTenant({id: 2, nameDisplay: 'PAINPERDU Lab'}),
   ];
 
   async function render(route: Record<string, number> = {}) {
@@ -16,7 +16,11 @@ describe('TenantListComponent', () => {
         route,
         tenant: {
           ...adapter.setAll(tenants, initialState),
-          flavors: [{key: 'PAIN_PERDU', description: 'Keeps deprecated codes', hidden: false}],
+          flavors: [
+            {key: 'PAINPERDU', description: 'Keeps deprecated codes', hidden: false},
+            {key: 'R4', description: 'FHIR R4', hidden: false},
+            {key: 'R5', description: 'Hidden', hidden: true},
+          ],
         },
       },
     });
@@ -42,8 +46,9 @@ describe('TenantListComponent', () => {
   it('derives flavor tags from the tenant name, as the backend does', async () => {
     const h = await render();
 
+    // Whole words only: R45 is not R4, PAINPERDUS is not PAINPERDU.
     expect(h.component.rows()[0].flavors).toEqual([]);
-    expect(h.component.rows()[1].flavors).toEqual(['PAIN_PERDU']);
+    expect(h.component.rows()[1].flavors).toEqual(['PAINPERDU']);
   });
 
   it('marks the tenant currently in the url as active', async () => {
@@ -52,7 +57,7 @@ describe('TenantListComponent', () => {
     const active = h.queryAll<HTMLElement>('tbody tr.data-row--active');
 
     expect(active.length).toBe(1);
-    expect(active[0].textContent).toContain('PAIN_PERDU Lab');
+    expect(active[0].textContent).toContain('PAINPERDU Lab');
   });
 
   it('selects a tenant by navigating, so the choice lives in the url', async () => {

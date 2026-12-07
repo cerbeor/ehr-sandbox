@@ -33,7 +33,7 @@ describe('activeFlavorKeys', () => {
     expect([...active]).toEqual(['SINGLENAME']);
   });
 
-  it('matches case-insensitively', () => {
+  it('matches case-insensitively, as the backend does', () => {
     expect([...activeFlavorKeys('singlename clinic', ['SINGLENAME'])]).toEqual(['SINGLENAME']);
   });
 
@@ -43,6 +43,11 @@ describe('activeFlavorKeys', () => {
 
   it('tolerates a missing tenant name', () => {
     expect(activeFlavorKeys(undefined, ['SINGLENAME']).size).toBe(0);
+  });
+
+  it('reads whole words only, as the backend does', () => {
+    expect(activeFlavorKeys('SINGLENAMES Clinic', ['SINGLENAME']).size).toBe(0);
+    expect([...activeFlavorKeys('Clinic_SINGLENAME', ['SINGLENAME'])]).toEqual(['SINGLENAME']);
   });
 });
 

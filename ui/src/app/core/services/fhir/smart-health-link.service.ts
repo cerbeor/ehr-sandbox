@@ -40,6 +40,19 @@ export class SmartHealthLinkService extends ApiBase {
     );
   }
 
+  /**
+   * Reads a SMART Health Card QR code's text (`shc:/` and digits, every part
+   * joined): the verifiable credential, as JSON. The backend checks the
+   * card's signature against the user's own key, so it reads only cards
+   * this EHR issued.
+   */
+  qrCodeRead(tenantId: number, facilityId: number, card: string): Observable<string> {
+    return this.http.post(this.facilityUrl(tenantId, facilityId, '/$qrCodeRead'), card, {
+      headers: new HttpHeaders({'Content-Type': 'text/plain'}),
+      responseType: 'text',
+    });
+  }
+
   private options(password?: string, jwk?: string) {
     let params = new HttpParams();
     if (password) params = params.set('password', password);

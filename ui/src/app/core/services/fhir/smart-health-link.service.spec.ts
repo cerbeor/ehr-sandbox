@@ -26,6 +26,16 @@ describe('SmartHealthLinkService', () => {
     expect((await result).vaccinationEvents).toEqual([]);
   });
 
+  it("reads a QR code's card under the facility, the card as a text body", async () => {
+    const result = firstValueFrom(h.service.qrCodeRead(1, 2, 'shc:/5676'));
+    const request = h.expectOne('POST', '/ehr/tenants/1/facilities/2/$qrCodeRead');
+    expect(request.request.body).toBe('shc:/5676');
+    expect(request.request.headers.get('Content-Type')).toBe('text/plain');
+    request.flush('{"credentialSubject":{}}');
+
+    expect(await result).toBe('{"credentialSubject":{}}');
+  });
+
   it("imports for a patient under the patient's path", async () => {
     const result = firstValueFrom(h.service.importShlinkForPatient(1, 2, 3, LINK));
     const request = h.expectOne('POST', '/ehr/tenants/1/facilities/2/patients/3/$import-sh-link');

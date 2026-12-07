@@ -22,7 +22,9 @@ import {DashboardPanelComponent} from '../dashboard/dashboard-panel/dashboard-pa
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../patient/remote-history/remote-history-dialog.component';
 import {PATIENT_MATCH_TAGS, PatientMatch, patientMatch} from './patient-match';
+import {cardIssuer, readCardUnverified} from './qr-reading';
 import {cleanShlLink, readShlDocument, shlErrorText, ShlSummaryItem} from './shl-contents';
+import {ShlQrDialogComponent} from './shl-qr-dialog.component';
 import {ShlLinkFormComponent} from './shl-link-form.component';
 
 interface ImmunizationRow extends DataRow {
@@ -46,6 +48,12 @@ interface LocalPatientRow extends DataRow {
 }
 
 type ResultTab = 'contents' | 'history';
+
+/** A card read from QR codes: whether the backend checked its signature, and who it says issued it. */
+interface CardCheck {
+  verified: boolean;
+  issuer?: string;
+}
 
 const MATCH_ORDER: Record<string, number> = {identifier: 0, demographics: 1, none: 2};
 
@@ -80,6 +88,7 @@ function mrnOf(patient: EhrPatient): string {
     DataTableComponent,
     DashboardPanelComponent,
     ShlLinkFormComponent,
+    ShlQrDialogComponent,
     PatientFormComponent,
     RemoteHistoryDialogComponent,
   ],
@@ -96,9 +105,9 @@ function mrnOf(patient: EhrPatient): string {
       </header>
       <p class="intro">
         A SMART Health Link shares health records, such as an International Patient Summary or SMART
-        Health Cards, behind a single link. Paste one to see what it holds. The backend fetches the link
-        from the server it points to and decrypts it. Nothing is saved until you import or merge the
-        patient or its immunizations, through their forms.
+        Health Cards, behind a single link. Paste one, or scan its QR code, to see what it holds. The
+        backend fetches the link from the server it points to and decrypts it. Nothing is saved until you
+        import or merge the patient or its immunizations, through their forms.
       </p>
 
       <app-dashboard-panel title="Link" icon="pi pi-link">
@@ -114,9 +123,32 @@ function mrnOf(patient: EhrPatient): string {
               [disabled]="!url().trim() || busy()"
               (onClick)="importHistory()"
             />
+            <p-button
+              label="Scan a QR code"
+              icon="pi pi-qrcode"
+              severity="secondary"
+              [outlined]="true"
+              [disabled]="busy()"
+              pTooltip="A SMART Health Link's or Card's code, from an image or the camera"
+              tooltipPosition="bottom"
+              (onClick)="qrOpen.set(true)"
+            />
           </app-shl-link-form>
           @if (error(); as message) {
             <p-message severity="error" [text]="message" />
+          }
+          @if (cardFailed()) {
+            <div class="card-retry">
+              <p-button
+                label="Read it without checking the signature"
+                icon="pi pi-exclamation-triangle"
+                severity="warn"
+                [outlined]="true"
+                size="small"
+                (onClick)="readCardUnchecked()"
+              />
+              <small class="hint">Decoded in the browser: shown as the card says, valid or not.</small>
+            </div>
           }
         </div>
       </app-dashboard-panel>
@@ -130,6 +162,9 @@ function mrnOf(patient: EhrPatient): string {
           <p-tabpanels>
             <p-tabpanel value="contents">
               <div class="documents">
+                @if (cardCheck(); as check) {
+                  <p-message [severity]="check.verified ? 'success' : 'warn'" [text]="cardCheckText(check)" />
+                }
                 @for (document of documents() ?? []; track $index) {
                   <app-dashboard-panel [title]="'Document ' + ($index + 1) + ' · ' + document.kind" icon="pi pi-file">
                     <div class="document">
@@ -313,6 +348,8 @@ function mrnOf(patient: EhrPatient): string {
         }
       </p-dialog>
 
+      <app-shl-qr-dialog [(visible)]="qrOpen" (linkRead)="onQrLink($event)" (cardRead)="onQrCard($event)" />
+
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" />
     </div>
   `,
@@ -339,6 +376,13 @@ export class ShLinksPageComponent {
   readonly busy = computed(() => this.reading() || this.importing());
   readonly error = signal<string | undefined>(undefined);
   readonly tab = signal<ResultTab>('contents');
+
+  readonly qrOpen = signal(false);
+  /** The last card read from QR codes, kept to read it again without the signature check. */
+  private readonly card = signal<string | null>(null);
+  readonly cardCheck = signal<CardCheck | null>(null);
+  /** The backend could not read the card: offer to read it in the browser, unchecked. */
+  readonly cardFailed = signal(false);
 
   private readonly rawDocuments = signal<string[] | null>(null);
   readonly documents = computed(() => this.rawDocuments()?.map(readShlDocument) ?? null);
@@ -485,14 +529,73 @@ export class ShLinksPageComponent {
     return date ? formatDate(date, 'mediumDate', this.locale) : value;
   }
 
+  /** A link's code: it fills in the link, which is read at once. */
+  onQrLink(url: string): void {
+    this.url.set(url);
+    this.read();
+  }
+
+  onQrCard(card: string): void {
+    this.card.set(card);
+    this.readCard();
+  }
+
+  /** Reads the card through the backend, which checks its signature against the user's key. */
+  readCard(): void {
+    const card = this.card();
+    if (!card || this.busy()) return;
+    this.reading.set(true);
+    this.error.set(undefined);
+    this.cardFailed.set(false);
+    this.links.qrCodeRead(this.tenantId(), this.facilityId(), card).subscribe({
+      next: (credential) => this.showCard(credential, {verified: true}),
+      error: (err) => {
+        this.error.set(`The card could not be read: ${shlErrorText(err)}`);
+        this.cardFailed.set(true);
+        this.reading.set(false);
+      },
+    });
+  }
+
+  /** Reads the card in the browser, without the signature check: the user asked for it. */
+  async readCardUnchecked(): Promise<void> {
+    const card = this.card();
+    if (!card || this.busy()) return;
+    this.reading.set(true);
+    try {
+      const claims = await readCardUnverified(card);
+      this.showCard(claims, {verified: false, issuer: cardIssuer(claims)});
+    } catch (err) {
+      this.error.set(`The card could not be read: ${(err as Error).message}.`);
+      this.reading.set(false);
+    }
+  }
+
+  cardCheckText(check: CardCheck): string {
+    if (check.verified) return 'Read from a SMART Health Card QR code. The backend checked its signature against your key.';
+    const issuer = check.issuer ? ` It names ${check.issuer} as its issuer.` : '';
+    return `Read from a SMART Health Card QR code WITHOUT checking its signature.${issuer}`;
+  }
+
+  private showCard(text: string, check: CardCheck): void {
+    this.rawDocuments.set([text]);
+    this.cardCheck.set(check);
+    this.cardFailed.set(false);
+    this.error.set(undefined);
+    this.tab.set('contents');
+    this.reading.set(false);
+  }
+
   read(): void {
     const url = cleanShlLink(this.url());
     if (!url || this.busy()) return;
     this.reading.set(true);
     this.error.set(undefined);
+    this.cardFailed.set(false);
     this.links.shlinkRead(this.tenantId(), url, this.passcode(), this.jwk()).subscribe({
       next: (documents) => {
         this.rawDocuments.set(documents ?? []);
+        this.cardCheck.set(null);
         this.tab.set('contents');
         this.reading.set(false);
       },
@@ -508,6 +611,7 @@ export class ShLinksPageComponent {
     if (!url || this.busy()) return;
     this.importing.set(true);
     this.error.set(undefined);
+    this.cardFailed.set(false);
     this.links.importShlink(this.tenantId(), url, this.passcode(), this.jwk()).subscribe({
       next: (history) => {
         this.history.set(history ?? {vaccinationEvents: []});

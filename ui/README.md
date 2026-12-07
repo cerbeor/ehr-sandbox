@@ -441,6 +441,25 @@ no source to fetch from, the same compare, import and merge). A link to an
 IIS Sandbox's stored manifest needs its public key (its `kid` is in the
 card) to read.
 
+Scan a QR code (`shl-qr-dialog.component.ts`, helpers in `qr-reading.ts`)
+decodes in the browser with jsQR (CommonJS, listed in
+`allowedCommonJsDependencies`; on the lazy SH Links chunk only), from an
+image (chosen, dropped or pasted) or the camera (`getUserMedia`: localhost
+or HTTPS only; the video is muted in code, as the attribute does not set
+the property and autoplay refuses an unmuted one). A link's code fills the
+link and reads it. A card's codes (`shc:/…`, split ones `shc:/2/3/…`
+collected until all are read) are joined and sent to
+`POST …/facilities/:f/$qrCodeRead`, which checks the signature against the
+user's own key, so only this EHR's cards pass; on failure the page offers
+to read the card in the browser without the check (`readCardUnverified`:
+digits to JWS, `DecompressionStream('deflate-raw')`), marked as unchecked
+with the issuer it names. Specs draw real codes with `qrcode` (hoisted from
+the library's angularx-qrcode) and film them through a canvas stream
+(`src/testing/qr-samples.ts`). `shlErrorText` rewords the two backend
+answers that read as noise: a card it can't check ("Failed to Read Qr Code"
+and the whole card) and a link whose server answered an error ("Invalid
+Manifest: Unrecognized field \"code\"").
+
 The Remote history tool (a patient's record tool, on the patient page and
 the facility dashboard) is the old fetch-and-load dialog:
 `features/patient/remote-history`. It fetches the patient's immunizations

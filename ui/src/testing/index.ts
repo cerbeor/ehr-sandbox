@@ -6,3 +6,4 @@ export * from './component.harness';
 export * from './code-maps-sample';
 export * from './fhir-server-samples';
 export * from './fhir-client-samples';
+export * from './qr-samples';

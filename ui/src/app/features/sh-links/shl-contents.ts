@@ -140,6 +140,9 @@ export function readShlDocument(raw: string): ShlDocument {
     const type = entry?.['resource']?.['resourceType'];
     if (type) counts.set(type, (counts.get(type) ?? 0) + 1);
   }
+  // A card's "bundle" can be a single resource: this EHR's own cards hold the resource it signed.
+  const single = bundle?.['resourceType'];
+  if (typeof single === 'string' && single !== 'Bundle') counts.set(single, 1);
   const narratives = narrativesOf(bundle, bundle ? undefined : value);
   return {
     kind,
@@ -158,8 +161,10 @@ export function cleanShlLink(url: string): string {
 
 /**
  * The message of a failed backend call: the backend answers errors with
- * their text. With no key for the card's signature it fails on a null key;
- * that one is said plainly.
+ * their text. With no key for the card's signature it fails on a null key,
+ * a QR code's card it can't check fails with the whole card in the
+ * message, and a link whose server answers an error fails on parsing that
+ * answer as a manifest; those are said plainly.
  */
 export function shlErrorText(err: unknown): string {
   const error = (err as {error?: unknown})?.error;
@@ -172,6 +177,18 @@ export function shlErrorText(err: unknown): string {
       'no key matches the signature of its health card. Paste the public key (JWK) of the issuer, ' +
       'the one whose "kid" is in the card, into "Issuer public key" (an IIS Sandbox publishes its ' +
       'keys at /iis/.well-known/jwks.json: paste one key of that list, not the list).'
+    );
+  }
+  if (/^Invalid Manifest: Unrecognized field "(code|message|error|status)"/.test(text.trim())) {
+    return (
+      "the server the link points to answered with an error instead of the link's manifest: the link may " +
+      'have expired or been removed there (an IIS Sandbox forgets its stored links when its data is reset).'
+    );
+  }
+  if (/^Failed to Read Qr Code/i.test(text.trim())) {
+    return (
+      'the backend could not check its signature. It checks cards against your own key, so it reads only ' +
+      'cards this EHR signed: this one was signed by someone else, or is damaged.'
     );
   }
   return text;

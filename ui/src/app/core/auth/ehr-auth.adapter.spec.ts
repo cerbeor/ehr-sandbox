@@ -13,6 +13,7 @@ describe('isSilentError', () => {
     '/ehr/tenants/1/$import-sh-link',
     '/ehr/tenants/1/facilities/2/patients/3/$import-sh-link',
     '/ehr/tenants/1/facilities/2/patients/3/fhir-client/$fetchAndLoad?registryId=4',
+    '/ehr/tenants/1/facilities/2/$qrCodeRead',
   ]) {
     it(`leaves ${url} to the page that called it`, () => {
       expect(isSilentError(get(url))).toBeTrue();

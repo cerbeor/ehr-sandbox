@@ -115,6 +115,13 @@
   }
 }
 
+.card-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: v.$spacing-sm;
+}
+
 .patients {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);

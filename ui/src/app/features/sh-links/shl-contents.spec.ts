@@ -38,6 +38,11 @@ describe('readShlDocument', () => {
     expect(document.text).toContain('\n  "vc": {');
   });
 
+  it("counts the single resource a card holds in place of a bundle, as this EHR's cards do", () => {
+    const document = readShlDocument('{"credentialSubject":{"fhirBundle":{"resourceType":"Patient","text":{"div":"<div>Ann</div>"}}}}');
+    expect(document.resources).toEqual([{type: 'Patient', count: 1}]);
+  });
+
   it('reads a credential without its vc wrapper', () => {
     expect(readShlDocument('{"credentialSubject":{"fhirBundle":{"resourceType":"Bundle"}}}').kind).toBe('Verifiable credential');
   });
@@ -116,6 +121,16 @@ describe('shlErrorText', () => {
     expect(shlErrorText({error: {message: 'Bad passcode'}})).toBe('Bad passcode');
     expect(shlErrorText({error: '  ', message: 'Http failure'})).toBe('Http failure');
     expect(shlErrorText('offline')).toBe('offline');
+  });
+
+  it("says plainly when the link's server answers an error instead of a manifest", () => {
+    const text = shlErrorText({error: 'Invalid Manifest: Unrecognized field "code" (class org.immregistries.ehr.shlink.model.ShLinkManifest), not marked as ignorable'});
+    expect(text).toContain('answered with an error instead of the link');
+    expect(shlErrorText({error: 'Invalid Manifest: something else'})).toBe('Invalid Manifest: something else');
+  });
+
+  it("says plainly when the backend can't check a QR code's card", () => {
+    expect(shlErrorText({error: 'Failed to Read Qr Code eyJ1c2UiOi.zVbbbts4.sig'})).toContain('reads only cards this EHR signed');
   });
 
   it('says plainly when no key matches the card', () => {

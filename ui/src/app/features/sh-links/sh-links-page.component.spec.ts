@@ -1,5 +1,6 @@
 import {of, throwError} from 'rxjs';
 import {
+  aCardText,
   aFacility,
   aHumanName,
   aPatient,
@@ -39,7 +40,7 @@ describe('ShLinksPageComponent', () => {
   let service: jasmine.SpyObj<SmartHealthLinkService>;
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<SmartHealthLinkService>('SmartHealthLinkService', ['shlinkRead', 'importShlink']);
+    service = jasmine.createSpyObj<SmartHealthLinkService>('SmartHealthLinkService', ['shlinkRead', 'importShlink', 'qrCodeRead']);
   });
 
   async function render(patients: EhrPatient[] = []): Promise<ComponentHarness<ShLinksPageComponent>> {
@@ -259,6 +260,79 @@ describe('ShLinksPageComponent', () => {
     expect(items[0]).toContain('Influenza, seasonal, injectable (CVX 140)');
     expect(items[0]).toContain('2025');
     expect(items[1]).toBe('CVX 94 · soon');
+  });
+
+  describe('QR codes', () => {
+    const claims = {iss: 'https://iis.example/iis', vc: {credentialSubject: {fhirBundle: {resourceType: 'Bundle', entry: []}}}};
+
+    it("fills in a link's code and reads it", async () => {
+      service.shlinkRead.and.returnValue(of([CARD]));
+      const h = await render();
+      h.component.qrOpen.set(true);
+      h.detectChanges();
+      expect(document.body.textContent).toContain('Scan a QR code');
+
+      h.component.onQrLink(LINK);
+
+      expect(h.component.url()).toBe(LINK);
+      expect(service.shlinkRead).toHaveBeenCalledWith(2, LINK, '', '');
+      expect(h.component.cardCheck()).toBeNull();
+    });
+
+    it("reads a card's codes through the backend, which checks the signature", async () => {
+      service.qrCodeRead.and.returnValue(of(JSON.stringify(claims.vc)));
+      const h = await render();
+      h.component.onQrCard('shc:/5676');
+      h.detectChanges();
+
+      expect(service.qrCodeRead).toHaveBeenCalledWith(2, 4, 'shc:/5676');
+      expect(h.component.documents()!.map((d) => d.kind)).toEqual(['Verifiable credential']);
+      expect(h.component.cardCheck()).toEqual({verified: true});
+      expect(h.text('.documents p-message')).toContain('The backend checked its signature');
+    });
+
+    it("offers to read a card the backend can't check without the check, and marks it", async () => {
+      service.qrCodeRead.and.returnValue(throwError(() => ({status: 500, error: 'Failed to Read Qr Code eyJ.x.y'})));
+      const card = await aCardText(claims);
+      const h = await render();
+      h.component.onQrCard(card);
+      h.detectChanges();
+
+      expect(h.component.error()).toContain('reads only cards this EHR signed');
+      expect(h.component.cardFailed()).toBeTrue();
+      expect(h.text('.card-retry')).toContain('Read it without checking the signature');
+
+      await h.component.readCardUnchecked();
+      h.detectChanges();
+
+      expect(h.component.error()).toBeUndefined();
+      expect(h.component.cardFailed()).toBeFalse();
+      expect(h.component.cardCheck()).toEqual({verified: false, issuer: 'https://iis.example/iis'});
+      expect(h.component.documents()!.map((d) => d.kind)).toEqual(['Verifiable credential']);
+      expect(h.text('.documents p-message')).toContain('WITHOUT checking its signature. It names https://iis.example/iis as its issuer.');
+      expect(h.component.cardCheckText({verified: false})).toBe('Read from a SMART Health Card QR code WITHOUT checking its signature.');
+
+      // A link read afterwards is not a card.
+      service.shlinkRead.and.returnValue(of([CARD]));
+      h.component.url.set(LINK);
+      h.component.read();
+      expect(h.component.cardCheck()).toBeNull();
+    });
+
+    it("says when the card can't be decoded either, and reads nothing without a card", async () => {
+      service.qrCodeRead.and.returnValue(throwError(() => ({status: 500, error: 'Failed to Read Qr Code x'})));
+      const h = await render();
+      await h.component.readCardUnchecked();
+      h.component.readCard();
+      expect(service.qrCodeRead).not.toHaveBeenCalled();
+
+      h.component.onQrCard('shc:/0000');
+      await h.component.readCardUnchecked();
+
+      expect(h.component.error()).toBe('The card could not be read: its digits do not make a SMART Health Card.');
+      expect(h.component.reading()).toBeFalse();
+      expect(h.component.documents()).toBeNull();
+    });
   });
 
   it('says when the link names no patient', async () => {

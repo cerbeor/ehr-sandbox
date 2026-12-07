@@ -29,6 +29,7 @@
     "@ngrx/router-store": "^21.1.1",
     "@ngrx/store": "^21.1.1",
     "@primeuix/themes": "^2.0.3",
+    "jsqr": "^1.4.0",
     "primeicons": "^7.0.0",
     "primeng": "^21.1.10",
     "rxjs": "~7.8.0",

@@ -1,4 +1,6 @@
-import {ComponentHarness, renderComponent} from '../../../../testing';
+import {TestBed} from '@angular/core/testing';
+import {ComponentHarness, recordDispatches, renderComponent} from '../../../../testing';
+import {ClinicianActions} from '../../../core/store/clinician/clinician.actions';
 import {of} from 'rxjs';
 import {VaccinationEvent} from '../../../core/models';
 import {VaccinationService} from '../../../core/services';
@@ -396,5 +398,34 @@ describe('VaccinationFormComponent clinician references', () => {
     ) as Record<string, unknown>;
 
     expect((value['enteringClinician'] as Record<string, unknown>)['label']).toBeUndefined();
+  });
+});
+
+/**
+ * Its clinician fields offer the clinicians of the tenant it saves into. On
+ * /vxu-steps the url has no tenant, so the url-based refresh did nothing and
+ * the fields offered no clinicians, or those of the last tenant visited.
+ */
+describe('VaccinationFormComponent clinicians', () => {
+  it("loads the url tenant's clinicians", async () => {
+    const h = await renderComponent(VaccinationFormComponent, {state: {route: {tenantId: 1, facilityId: 2}}});
+    const dispatched = recordDispatches(h.store);
+
+    // The first instance dispatched before the recorder existed: create another.
+    TestBed.createComponent(VaccinationFormComponent).detectChanges();
+
+    expect(dispatched.actions).toContain(ClinicianActions.loadClinicians({tenantId: 1}));
+  });
+
+  it('loads the clinicians of the tenant it is given, with no tenant in the url', async () => {
+    const h = await renderComponent(VaccinationFormComponent);
+    const dispatched = recordDispatches(h.store);
+
+    TestBed.createComponent(VaccinationFormComponent).detectChanges();
+    expect(dispatched.actions).not.toContain(jasmine.objectContaining({type: ClinicianActions.loadClinicians.type}));
+
+    h.fixture.componentRef.setInput('tenantId', 7);
+    h.detectChanges();
+    expect(dispatched.actions).toContain(ClinicianActions.loadClinicians({tenantId: 7}));
   });
 });

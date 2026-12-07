@@ -8,6 +8,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import {HttpParams} from '@angular/common/http';
 import {FormGroup, ReactiveFormsModule} from '@angular/forms';
@@ -17,6 +18,7 @@ import {MessageModule} from 'primeng/message';
 import {EhrPatient, Feedback} from '../../../core/models';
 import {PatientService} from '../../../core/services';
 import {selectRouteFacilityId, selectRouteTenantId,} from '../../../core/store/router.selectors';
+import {ClinicianActions} from '../../../core/store/clinician/clinician.actions';
 import {TenantActions} from '../../../core/store/tenant/tenant.actions';
 import {selectCurrentTenant, selectFlavors} from '../../../core/store/tenant/tenant.selectors';
 import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
@@ -160,6 +162,13 @@ export class PatientFormComponent {
   constructor() {
     // Flavors drive the form's shape, so make sure they are loaded.
     this.store.dispatch(TenantActions.loadFlavors());
+
+    // Its clinician fields offer the clinicians of the tenant it saves into. The url may hold
+    // no tenant (/vxu-steps), so they are loaded for that tenant, not refreshed from the url.
+    effect(() => {
+      const tenantId = this.effectiveTenantId();
+      if (tenantId > 0) untracked(() => this.store.dispatch(ClinicianActions.loadClinicians({tenantId})));
+    });
 
     effect(() => {
       const patient = this.patient();

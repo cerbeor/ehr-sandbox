@@ -3,7 +3,9 @@ import {FormArray} from '@angular/forms';
 import {of} from 'rxjs';
 import {EhrPatient} from '../../../core/models';
 import {PatientService} from '../../../core/services';
-import {aPatient, ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
+import {TestBed} from '@angular/core/testing';
+import {aPatient, ComponentHarness, recordDispatches, renderComponent, resetFixtureIds} from '../../../../testing';
+import {ClinicianActions} from '../../../core/store/clinician/clinician.actions';
 import {adapter as tenantAdapter, initialState as tenantInitialState,} from '../../../core/store/tenant/tenant.reducer';
 import {PatientFormComponent} from './patient-form.component';
 import {PATIENT_FORM_CONFIG} from './patient-form.config';
@@ -471,5 +473,34 @@ describe('PatientFormComponent populate option', () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.calls.mostRecent().args[3]).toBeUndefined();
+  });
+});
+
+/**
+ * Its clinician fields offer the clinicians of the tenant it saves into. On
+ * /vxu-steps the url has no tenant, so the url-based refresh did nothing and
+ * the fields offered no clinicians, or those of the last tenant visited.
+ */
+describe('PatientFormComponent clinicians', () => {
+  it("loads the url tenant's clinicians", async () => {
+    const h = await renderComponent(PatientFormComponent, {state: {route: {tenantId: 1, facilityId: 2}}});
+    const dispatched = recordDispatches(h.store);
+
+    // The first instance dispatched before the recorder existed: create another.
+    TestBed.createComponent(PatientFormComponent).detectChanges();
+
+    expect(dispatched.actions).toContain(ClinicianActions.loadClinicians({tenantId: 1}));
+  });
+
+  it('loads the clinicians of the tenant it is given, with no tenant in the url', async () => {
+    const h = await renderComponent(PatientFormComponent);
+    const dispatched = recordDispatches(h.store);
+
+    TestBed.createComponent(PatientFormComponent).detectChanges();
+    expect(dispatched.actions).not.toContain(jasmine.objectContaining({type: ClinicianActions.loadClinicians.type}));
+
+    h.fixture.componentRef.setInput('tenantId', 7);
+    h.detectChanges();
+    expect(dispatched.actions).toContain(ClinicianActions.loadClinicians({tenantId: 7}));
   });
 });

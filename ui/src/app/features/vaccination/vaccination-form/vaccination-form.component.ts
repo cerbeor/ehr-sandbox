@@ -7,7 +7,8 @@ import {
   input,
   linkedSignal,
   output,
-  signal
+  signal,
+  untracked,
 } from '@angular/core';
 import {FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
@@ -144,7 +145,12 @@ export class VaccinationFormComponent {
   readonly liftRequired = signal(false);
 
   constructor() {
-    this.store.dispatch(ClinicianActions.refresh());
+    // Its clinician fields offer the clinicians of the tenant it saves into. The url may hold
+    // no tenant (/vxu-steps), so they are loaded for that tenant, not refreshed from the url.
+    effect(() => {
+      const tenantId = this.effectiveTenantId();
+      if (tenantId > 0) untracked(() => this.store.dispatch(ClinicianActions.loadClinicians({tenantId})));
+    });
 
     effect(() => {
       const vaccination = this.vaccination();

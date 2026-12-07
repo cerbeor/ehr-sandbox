@@ -21,7 +21,7 @@ import {dateSearchText, recordSearchText} from '../../shared/util/search-text';
 import {DashboardPanelComponent} from '../dashboard/dashboard-panel/dashboard-panel.component';
 import {PatientFormComponent} from '../patient/patient-form/patient-form.component';
 import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../patient/remote-history/remote-history-dialog.component';
-import {PATIENT_MATCH_TAGS, PatientMatch, patientMatch} from './patient-match';
+import {MATCH_ORDER, mrnOf, PATIENT_MATCH_TAGS, PatientMatch, patientMatch} from './patient-match';
 import {cardIssuer, readCardUnverified} from './qr-reading';
 import {cleanShlLink, readShlDocument, shlErrorText, ShlSummaryItem} from './shl-contents';
 import {ShlQrDialogComponent} from './shl-qr-dialog.component';
@@ -55,13 +55,6 @@ interface CardCheck {
   issuer?: string;
 }
 
-const MATCH_ORDER: Record<string, number> = {identifier: 0, demographics: 1, none: 2};
-
-/** The identifier a person would call the MRN: the MR one, else the first. */
-function mrnOf(patient: EhrPatient): string {
-  const identifiers = patient.identifiers ?? [];
-  return (identifiers.find((identifier) => identifier.type === 'MR') ?? identifiers[0])?.value ?? '';
-}
 
 /**
  * The old UI's SMART Health Links page: paste a link (with its passcode and,

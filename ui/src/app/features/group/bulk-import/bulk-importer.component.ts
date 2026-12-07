@@ -6,19 +6,21 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {BulkImportStatus} from '../../../core/models';
 import {GroupService} from '../../../core/services/group.service';
+import {selectGroupEntities} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
+import {BulkCompareDialogComponent, BulkCompareTarget, manifestFiles} from './bulk-compare-dialog.component';
 
 /**
  * Four-state bulk import panel lifted from the old GroupBulkCard.
  * - kickoff → status
  * - status / forceRefresh
  * - result (raw JSON) dialog
- * - result comparison dialog stub (uses same JSON view for now)
+ * - Compare and merge: the old Bulk import merging menu (BulkCompareDialogComponent)
  */
 @Component({
   selector: 'app-bulk-importer',
   standalone: true,
-  imports: [ButtonModule, DialogModule, TagModule],
+  imports: [ButtonModule, DialogModule, TagModule, BulkCompareDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="bulk-importer">
@@ -36,11 +38,14 @@ import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/ro
         <p-button label="Check status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" (onClick)="checkStatus(false)" />
         <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="checkStatus(true)" />
         <p-button label="View result" icon="pi pi-eye" size="small" severity="secondary" [outlined]="true" [disabled]="!importStatus()?.result" (onClick)="viewResult()" />
+        <p-button label="Compare and merge" icon="pi pi-arrow-right-arrow-left" size="small" [outlined]="true" [disabled]="!canCompare()" (onClick)="compare()" />
       </div>
     </div>
     <p-dialog header="Import result" [visible]="resultOpen()" (visibleChange)="resultOpen.set($event)" [modal]="true" [style]="{width: 'min(900px, 96vw)'}">
       <pre class="json-view">{{ resultText() }}</pre>
     </p-dialog>
+
+    <app-bulk-compare-dialog [target]="compareTarget()" (closed)="compareTarget.set(null)" />
   `,
   styles: [`
     .bulk-importer { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -61,6 +66,13 @@ export class BulkImporterComponent {
   readonly importStatus = signal<BulkImportStatus | null>(null);
   readonly resultOpen = signal(false);
   readonly resultText = computed(() => this.importStatus()?.result ?? '');
+  /** A result that lists files: what Compare and merge reads. */
+  readonly canCompare = computed(() => manifestFiles(this.importStatus()?.result).length > 0);
+  readonly compareTarget = signal<BulkCompareTarget | null>(null);
+
+  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  private readonly groupEntities = this.store.selectSignal(selectGroupEntities);
 
   constructor() {
     // Another group: the status shown was the previous group's.
@@ -68,15 +80,12 @@ export class BulkImporterComponent {
       this.groupId();
       this.importStatus.set(null);
       this.resultOpen.set(false);
+      this.compareTarget.set(null);
     });
   }
 
   private ctx() {
-    return {
-      tenantId: this.store.selectSignal(selectRouteTenantId)(),
-      facilityId: this.store.selectSignal(selectRouteFacilityId)(),
-      groupId: this.groupId(),
-    };
+    return {tenantId: this.tenantId(), facilityId: this.facilityId(), groupId: this.groupId()};
   }
 
   kickoff(): void {
@@ -110,5 +119,13 @@ export class BulkImporterComponent {
       return;
     }
     this.resultOpen.set(true);
+  }
+
+  compare(): void {
+    const {tenantId, facilityId, groupId} = this.ctx();
+    const result = this.importStatus()?.result;
+    if (tenantId <= 0 || facilityId <= 0 || groupId <= 0 || !result) return;
+    const name = this.groupEntities()[groupId]?.name;
+    this.compareTarget.set({tenantId, facilityId, groupId, label: name || `Group ${groupId}`, result});
   }
 }

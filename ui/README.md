@@ -282,7 +282,7 @@ Two gotchas the harness already handles, worth knowing:
   which builds the router slice the real router selectors read.
 
 Coverage thresholds in `karma.conf.js` are a **ratchet** — currently at the
-floor the suites reach (90/77/82/90: statements, branches, functions, lines). Raise them as suites land; the original target was
+floor the suites reach (91/78/83/90: statements, branches, functions, lines). Raise them as suites land; the original target was
 80/70/80/80. Route tables (`*.routes.ts`) are left out of the count
 (`codeCoverageExclude` in angular.json): their lazy `loadComponent` functions
 only run in the router, and the route spec imports them.
@@ -416,6 +416,23 @@ groups by name only, so the chips are matched to the facility's groups; one
 not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
 the url's group, its actions and their dialogs) and share
 `app-group-members` / `app-group-info` (`group-view.ts`).
+
+The bulk importer (`app-bulk-importer`, on both group pages and the Bulk data
+page) has Compare and merge once its result lists files: the old UI's Bulk
+import merging menu, `features/group/bulk-import/bulk-compare-dialog`. It
+reads the export's files through `POST …/groups/:g/$import-view-result` (the
+file's url as the body), the Patient file before the Immunization file:
+reading the patients is how the backend records which remote patient is
+which local one, and it sends back only the immunizations of matched
+patients, each with the local patient's id as its `patient`. A received
+patient has no id. The Patients tab matches them to the facility's patients
+as the SH Links page does (`patient-match.ts`: same identifier, else same
+name and birth date; group members tagged), then imports or merges one
+through the patient form. The Immunizations tab lists the local patients
+with received immunizations and hands a patient's to the Remote history
+dialog (`RemoteHistoryTarget.received`). Immunizations of a patient the
+facility lacks are left out by the backend: import the patient, then read
+the export again.
 
 Every table's search matches the whole record, as the old UI's tables did
 (they searched its JSON): every value, nested ones included (addresses,

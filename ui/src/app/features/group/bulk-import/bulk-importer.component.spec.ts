@@ -1,7 +1,8 @@
 import {MessageService} from 'primeng/api';
 import {of, throwError} from 'rxjs';
-import {ComponentHarness, renderComponent, resetFixtureIds} from '../../../../testing';
+import {aGroup, ComponentHarness, renderComponent, resetFixtureIds, setSelector} from '../../../../testing';
 import {GroupService} from '../../../core/services/group.service';
+import {selectGroupEntities} from '../../../core/store/group/group.selectors';
 import {BulkImporterComponent} from './bulk-importer.component';
 
 describe('BulkImporterComponent', () => {
@@ -35,6 +36,7 @@ describe('BulkImporterComponent', () => {
       ['Check status', false],
       ['Force refresh', false],
       ['View result', true],
+      ['Compare and merge', true],
     ]);
   });
 
@@ -84,5 +86,41 @@ describe('BulkImporterComponent', () => {
     h.detectChanges();
 
     expect([h.component.importStatus(), h.component.resultOpen()]).toEqual([null, false]);
+  });
+
+  describe('Compare and merge', () => {
+    const manifest = JSON.stringify({output: [{type: 'Patient', url: 'http://iis/bulk/Patient.ndjson'}]});
+
+    it('opens on a result that lists files, named after the group', () => {
+      setSelector(h.store, selectGroupEntities, {3: aGroup({id: 3, name: 'Cohort A'})});
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: manifest}));
+      h.component.checkStatus(false);
+      h.detectChanges();
+      expect(buttons().find((b) => b.textContent?.trim() === 'Compare and merge')?.disabled).toBeFalse();
+
+      h.component.compare();
+
+      expect(h.component.compareTarget()).toEqual({tenantId: 1, facilityId: 2, groupId: 3, label: 'Cohort A', result: manifest});
+    });
+
+    it('stays off for a result that lists no file, and names an unknown group by its id', () => {
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: '{"output":[]}'}));
+      h.component.checkStatus(false);
+      expect(h.component.canCompare()).toBeFalse();
+
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: manifest}));
+      h.component.checkStatus(false);
+      h.component.compare();
+      expect(h.component.compareTarget()?.label).toBe('Group 3');
+
+      h.fixture.componentRef.setInput('groupId', 4);
+      h.detectChanges();
+      expect(h.component.compareTarget()).toBeNull();
+    });
+
+    it('does nothing without a result', () => {
+      h.component.compare();
+      expect(h.component.compareTarget()).toBeNull();
+    });
   });
 });

@@ -1,7 +1,7 @@
 import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
-import {BulkImportStatus, EhrGroup} from '../models';
+import {BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../models';
 import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from './api.base';
 
 @Injectable({providedIn: 'root'})
@@ -115,15 +115,22 @@ export class GroupService extends ApiBase {
     );
   }
 
+  /**
+   * The records in one file of a finished bulk import (the url its manifest
+   * lists), read by the backend without saving them: patients, and the
+   * immunizations of patients it matched to local ones, each with that local
+   * patient's id as its patient. Read the Patient file first: reading it is
+   * how the backend learns which remote patient is which local one.
+   */
   getGroupBulkViewResult(
     tenantId: number,
     facilityId: number,
     groupId: number,
-    body: string,
-  ): Observable<[]> {
-    return this.http.post<[]>(
+    url: string,
+  ): Observable<(EhrPatient | VaccinationEvent)[]> {
+    return this.http.post<(EhrPatient | VaccinationEvent)[]>(
       this.groupsUrl(tenantId, facilityId, `/${groupId}/$import-view-result`),
-      body,
+      url,
       JSON_HEADERS,
     );
   }

@@ -9,6 +9,15 @@ export const PATIENT_MATCH_TAGS: Record<PatientMatch, {text: string; severity: '
   demographics: {text: 'Same name and birth date', severity: 'info'},
 };
 
+/** Sorts look-alikes first: identifier matches, then demographic ones, then the rest. */
+export const MATCH_ORDER: Record<PatientMatch | 'none', number> = {identifier: 0, demographics: 1, none: 2};
+
+/** The identifier a person would call the MRN: the MR one, else the first. */
+export function mrnOf(patient: EhrPatient): string {
+  const identifiers = patient.identifiers ?? [];
+  return (identifiers.find((identifier) => identifier.type === 'MR') ?? identifiers[0])?.value ?? '';
+}
+
 const normalized = (value: string | undefined | null): string => (value ?? '').trim().toLowerCase();
 
 function day(value: unknown): string {

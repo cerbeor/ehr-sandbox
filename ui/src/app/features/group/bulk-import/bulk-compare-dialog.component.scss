@@ -1,0 +1,51 @@
+@use 'variables' as v;
+
+.bulk-compare,
+.immunizations {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+}
+
+.immunizations {
+  padding-top: v.$spacing-sm;
+
+  app-dashboard-panel {
+    max-height: 60vh;
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--app-text-muted);
+}
+
+/* As in the old dialog: what was received beside the local records. */
+.tables {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: v.$spacing-md;
+  min-height: 0;
+  padding-top: v.$spacing-sm;
+
+  app-dashboard-panel {
+    max-height: 60vh;
+  }
+}
+
+.panel-note {
+  padding: v.$spacing-sm v.$spacing-md;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: v.$spacing-sm;
+}
+
+@media (max-width: v.$breakpoint-lg) {
+  .tables {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,7 +1,6 @@
 package org.immregistries.ehr.api.controllers;
 
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
-import com.github.javafaker.Faker;
 import jakarta.transaction.Transactional;
 import org.immregistries.ehr.api.ProcessingFlavor;
 import org.immregistries.ehr.api.entities.EhrPatient;
@@ -11,6 +10,7 @@ import org.immregistries.ehr.api.repositories.AuditRevisionEntityRepository;
 import org.immregistries.ehr.api.repositories.FacilityRepository;
 import org.immregistries.ehr.api.repositories.TenantRepository;
 import org.immregistries.ehr.api.security.UserDetailsServiceImpl;
+import org.immregistries.ehr.logic.FullRandomGenerator;
 import org.immregistries.ehr.logic.RandomGeneratorService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -37,6 +37,8 @@ public class FacilityController {
     @Autowired
     private RandomGeneratorService randomGeneratorService;
     @Autowired
+    private FullRandomGenerator fullRandomGenerator;
+    @Autowired
     private AuditRevisionEntityRepository auditRevisionEntityRepository;
     @Autowired
     private UserDetailsServiceImpl userDetailsService;
@@ -48,11 +50,7 @@ public class FacilityController {
 
     @GetMapping("/$random")
     public Facility getRandom(@PathVariable(TENANT_ID) Integer tenantId) {
-        Faker faker = new Faker();
-        Facility facility = new Facility();
-        facility.setTenant(tenantRepository.findById(tenantId).get());
-        facility.setNameDisplay(faker.company().name());
-        return facility;
+        return fullRandomGenerator.randomFacility(tenantRepository.findById(tenantId).get());
     }
 
     @GetMapping(FACILITY_ID_SUFFIX + "/$random_patient")

@@ -124,4 +124,30 @@ describe('FacilityFormComponent populate option', () => {
 
     expect(post).toHaveBeenCalledWith(1, jasmine.objectContaining({nameDisplay: 'New Clinic'}), true);
   });
+
+  it("fills the name, type and address from the backend's random facility", async () => {
+    resetFixtureIds();
+    const h = await renderComponent(FacilityFormComponent, {state: {route: {tenantId: 1}}});
+    const service = h.fixture.debugElement.injector.get(FacilityService);
+    const random = {
+      nameDisplay: 'Mayo Clinic',
+      type: 'PUB',
+      identifiers: [],
+      addresses: [{addressLine1: '12 Main St', addressCity: 'Springfield', addressState: 'IL', addressZip: '62701', addressCountry: 'USA'}],
+    } as unknown as Facility;
+    const getRandom = spyOn(service, 'getRandom').and.returnValue(of(random));
+
+    h.component.fillRandom();
+    h.detectChanges();
+
+    expect(getRandom).toHaveBeenCalledWith(1);
+    const form = h.component.form();
+    expect(form.get('nameDisplay')?.value).toBe('Mayo Clinic');
+    expect(form.get('type')?.value).toBe('PUB');
+    expect((form.get('identifiers') as FormArray).length).toBe(0);
+    const addresses = form.get('addresses') as FormArray;
+    expect(addresses.length).toBe(1);
+    expect(addresses.at(0).value).toEqual(jasmine.objectContaining({addressLine1: '12 Main St', addressCity: 'Springfield', addressState: 'IL', addressZip: '62701'}));
+  });
 });
+

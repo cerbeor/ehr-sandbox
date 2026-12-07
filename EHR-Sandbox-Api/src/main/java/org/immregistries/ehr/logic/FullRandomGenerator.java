@@ -8,6 +8,7 @@ import org.immregistries.codebase.client.generated.Code;
 import org.immregistries.codebase.client.generated.LinkTo;
 import org.immregistries.codebase.client.reference.CodesetType;
 import org.immregistries.ehr.CodeMapManager;
+import org.immregistries.ehr.api.ProcessingFlavor;
 import org.immregistries.ehr.api.entities.*;
 import org.immregistries.ehr.api.entities.embedabbles.*;
 import org.immregistries.ehr.api.repositories.TenantRepository;
@@ -343,7 +344,45 @@ public class FullRandomGenerator {
 
     }
 
-    private EhrAddress randomAddress() {
+    /**
+     * A facility to fill the form with: a hospital name, a type from the FACILITY_TYPE code set and an address. No
+     * identifier: the facility's first identifier would replace its id as the sending facility (MSH-4).
+     */
+    public Facility randomFacility(Tenant tenant) {
+        Faker faker = new Faker();
+        Facility facility = new Facility();
+        facility.setTenant(tenant);
+        // javafaker's hospital names are in capitals: "FAYETTE COUNTY MEMORIAL HOSPITAL".
+        facility.setNameDisplay(titleCase(faker.medical().hospitalName()));
+        Collection<Code> types = facilityTypes(tenant);
+        if (!types.isEmpty()) {
+            facility.setType(randomCode(types).getValue());
+        }
+        facility.getAddresses().add(randomAddress());
+        return facility;
+    }
+
+    /** "FAYETTE COUNTY MEMORIAL HOSPITAL" → "Fayette County Memorial Hospital". */
+    static String titleCase(String text) {
+        StringBuilder result = new StringBuilder(text.length());
+        boolean wordStart = true;
+        for (char c : text.toCharArray()) {
+            result.append(wordStart ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            wordStart = Character.isWhitespace(c) || c == '-' || c == '/' || c == '(';
+        }
+        return result.toString();
+    }
+
+    /** The FACILITY_TYPE codes, deprecated ones only for a PAINPERDU tenant (as the forms show them). */
+    private Collection<Code> facilityTypes(Tenant tenant) {
+        boolean deprecatedToo = tenant != null && ProcessingFlavor.PAIN_PERDU.isActiveIn(tenant.getNameDisplay());
+        return codeMapManager.getCodeMap().getCodesForTable(CodesetType.FACILITY_TYPE).stream()
+                .filter(code -> deprecatedToo || code.getCodeStatus() == null
+                        || !"Deprecated".equalsIgnoreCase(code.getCodeStatus().getStatus()))
+                .toList();
+    }
+
+    public EhrAddress randomAddress() {
         Faker faker = new Faker();
         EhrAddress ehrAddress = new EhrAddress();
         ehrAddress.setAddressLine1(faker.address().streetAddress());

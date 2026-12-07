@@ -3,6 +3,9 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {AutoCompleteModule} from 'primeng/autocomplete';
+import {ButtonModule} from 'primeng/button';
+import {InputGroupModule} from 'primeng/inputgroup';
+import {InputGroupAddonModule} from 'primeng/inputgroupaddon';
 import {DatePickerModule} from 'primeng/datepicker';
 import {InputTextModule} from 'primeng/inputtext';
 import {MessageModule} from 'primeng/message';
@@ -40,7 +43,10 @@ const TRUE_FALSE: FormOption[] = [
   imports: [
     ReactiveFormsModule,
     AutoCompleteModule,
+    ButtonModule,
     DatePickerModule,
+    InputGroupModule,
+    InputGroupAddonModule,
     InputTextModule,
     MessageModule,
     SelectModule,
@@ -161,12 +167,37 @@ const TRUE_FALSE: FormOption[] = [
           />
         }
         @default {
-          <input
-            pInputText
-            [id]="inputId()"
-            [formControl]="control()"
-            [class.short]="field().type === 'short'"
-          />
+          @if (field().fillRandom) {
+            <p-inputgroup>
+              <p-inputgroup-addon>
+                <p-button
+                  icon="pi pi-sparkles"
+                  [text]="true"
+                  severity="secondary"
+                  [ariaLabel]="'Random ' + field().title.toLowerCase()"
+                  [pTooltip]="'Random ' + field().title.toLowerCase()"
+                  tooltipPosition="top"
+                  (onClick)="fillRandom()"
+                />
+              </p-inputgroup-addon>
+              <input
+                pInputText
+                [id]="inputId()"
+                [formControl]="control()"
+                [attr.maxlength]="field().maxLength ?? null"
+                (input)="filterInput($event)"
+              />
+            </p-inputgroup>
+          } @else {
+            <input
+              pInputText
+              [id]="inputId()"
+              [formControl]="control()"
+              [class.short]="field().type === 'short'"
+              [attr.maxlength]="field().maxLength ?? null"
+              (input)="filterInput($event)"
+            />
+          }
         }
       }
 
@@ -229,6 +260,29 @@ export class FormFieldComponent {
 
   readonly inputId = computed(() => `${this.idPrefix()}${this.field().attributeName}`);
 
+  /** The field's random value, as if typed. */
+  fillRandom(): void {
+    const value = this.field().fillRandom?.();
+    if (value === undefined) return;
+    const control = this.control();
+    control.setValue(value);
+    control.markAsDirty();
+  }
+
+  /** Applies the field's inputFilter to what was just typed or pasted. */
+  filterInput(event: Event): void {
+    const filter = this.field().inputFilter;
+    const input = event.target as HTMLInputElement;
+    if (!filter) return;
+    const next = filter(input.value);
+    if (next === input.value) return;
+    const caret = input.selectionStart;
+    const kept = next.length === input.value.length;
+    input.value = next;
+    if (kept && caret !== null) input.setSelectionRange(caret, caret);
+    this.control().setValue(next);
+  }
+
   readonly hl7Label = computed(() => hl7LocationLabel(this.field().hl7Location));
 
   readonly isRequired = computed(() => {
@@ -274,6 +328,10 @@ export class FormFieldComponent {
     }
     if (errors['required']) {
       return `${this.field().title} is required`;
+    }
+    const tooLong = errors['maxlength'] as {requiredLength: number} | undefined;
+    if (tooLong) {
+      return `${this.field().title} takes at most ${tooLong.requiredLength} characters`;
     }
     const custom = errors['customIssue'];
     return typeof custom === 'string' ? custom : 'Invalid value';

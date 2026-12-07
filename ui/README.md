@@ -191,7 +191,11 @@ UI-only `label` an option carries before saving.
 Tenants are shown by `core/store/tenant/tenant-label.ts#tenantLabel`: the
 alias when it is not blank, else the name (top bar menu, wizards, headers,
 toasts; the top bar's filter also matches the name). Flavors are read from
-the name only.
+the name only. In the tenant form, typed or pasted spaces in the name become
+underscores (the field's `inputFilter`), and the alias takes at most 30
+characters (`maxLength`) with a random-alias button before it (`fillRandom`).
+Those three are generic text-field options of the form engine; values set
+from JSON or in code are not filtered, and an over-long one is invalid.
 
 The backend encodes flavors in the tenant name, so a tenant called
 "SINGLENAME Hospital" has the SINGLENAME flavor active. Every check goes

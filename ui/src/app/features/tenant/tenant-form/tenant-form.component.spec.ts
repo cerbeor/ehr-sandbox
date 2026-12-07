@@ -45,6 +45,9 @@ describe('TenantFormComponent', () => {
     expect(h.component.availableFlavors().map((f) => f.key)).toEqual(['SINGLENAME', 'R4']);
 
     type(h, 'North Clinic SINGLENAME');
+    // Typed spaces become underscores.
+    expect(nameInput().value).toBe('North_Clinic_SINGLENAME');
+    expect(h.component.form().get('nameDisplay')?.value).toBe('North_Clinic_SINGLENAME');
     expect([...h.component.activeFlavors()]).toEqual(['SINGLENAME']);
     expect(shownActive()).toEqual(['SINGLENAME']);
     expect(h.component.selectedFlavors().map((f) => f.key)).toEqual(['SINGLENAME']);
@@ -53,8 +56,8 @@ describe('TenantFormComponent', () => {
     expect(h.component.activeFlavors().size).toBe(0);
     expect(shownActive()).toEqual([]);
 
-    type(h, 'North Clinic_SINGLENAME R4');
-    // Mixed separators: the backend reads R4 (after a space, at the end), not SINGLENAME.
+    // Mixed separators (only from JSON or code now): the backend reads R4 (after a space, at the end), not SINGLENAME.
+    h.component.form().get('nameDisplay')?.setValue('North Clinic_SINGLENAME R4');
     expect([...h.component.activeFlavors()]).toEqual(['R4']);
 
     type(h, 'north clinic singlename');
@@ -94,5 +97,24 @@ describe('TenantFormComponent', () => {
     h.component.fillRandom();
     expect(h.component.activeFlavors().size).toBe(0);
     expect(h.component.form().get('nameDisplay')?.value).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{3}$/);
+  });
+
+  it('caps the alias at 30 characters and fills it at random from the button before it', async () => {
+    const h = await render();
+    const alias = document.querySelector<HTMLInputElement>('input[id$="alias"]')!;
+    expect(alias.getAttribute('maxlength')).toBe('30');
+
+    document.querySelector<HTMLButtonElement>('button[aria-label="Random alias"]')!.click();
+    h.detectChanges();
+    const value = h.component.form().get('alias')?.value as string;
+    expect(value).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+    expect(value.length).toBeLessThanOrEqual(30);
+    expect(alias.value).toBe(value);
+
+    // From the JSON tab: kept as given, and the form will not save it.
+    h.component.applyJson({nameDisplay: 'Clinic', alias: 'x'.repeat(31)});
+    expect(h.component.form().get('alias')?.hasError('maxlength')).toBeTrue();
+    h.component.submit();
+    expect(tenants.postTenant).not.toHaveBeenCalled();
   });
 });

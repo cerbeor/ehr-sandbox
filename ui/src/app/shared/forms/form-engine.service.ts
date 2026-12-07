@@ -164,6 +164,9 @@ export class FormEngineService {
     if (field.required && !liftRequired) {
       validators.push(Validators.required);
     }
+    if (field.maxLength) {
+      validators.push(Validators.maxLength(field.maxLength));
+    }
     if (field.validator) {
       validators.push(field.validator);
     }

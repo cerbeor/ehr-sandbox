@@ -85,6 +85,74 @@ describe('FormFieldComponent validation rendering', () => {
     expect(h.query('.error')).toBeNull();
   });
 
+  it("rewrites typed text with the field's inputFilter, keeping the caret", async () => {
+    const {h, group} = await render({
+      type: FormType.text,
+      title: 'Tenant name',
+      attributeName: 'nameDisplay',
+      inputFilter: (text: string) => text.replace(/\s/g, '_'),
+    } as FormField<never>);
+    const input = h.query<HTMLInputElement>('input')!;
+
+    input.value = 'North Clinic';
+    input.setSelectionRange(6, 6); // just after the space, as when typing it
+    input.dispatchEvent(new Event('input'));
+    h.detectChanges();
+
+    expect(input.value).toBe('North_Clinic');
+    expect(group.get('nameDisplay')?.value).toBe('North_Clinic');
+    expect(input.selectionStart).toBe(6);
+
+    // Set in code: left alone.
+    group.get('nameDisplay')?.setValue('From code');
+    h.detectChanges();
+    expect(input.value).toBe('From code');
+  });
+
+  it('caps a text field at maxLength: typing stops there, a longer value set in code is an error', async () => {
+    const {h, group} = await render({type: FormType.text, title: 'Alias', attributeName: 'alias', maxLength: 5} as FormField<never>);
+    const input = h.query<HTMLInputElement>('input')!;
+    expect(input.getAttribute('maxlength')).toBe('5');
+
+    const control = group.get('alias')!;
+    control.setValue('Too long');
+    control.markAsTouched();
+    h.detectChanges();
+    expect(h.text('.error')).toBe('Alias takes at most 5 characters');
+
+    control.setValue('Short');
+    h.detectChanges();
+    expect(h.query('.error')).toBeNull();
+  });
+
+  it('puts a random button before a field that has fillRandom', async () => {
+    const {h, group} = await render({type: FormType.text, title: 'Alias', attributeName: 'alias', fillRandom: () => 'Silver Creek'} as FormField<never>);
+    const button = h.query<HTMLButtonElement>('p-inputgroup-addon button')!;
+    expect(button.getAttribute('aria-label')).toBe('Random alias');
+    // The button comes first, then the input.
+    expect(h.query('p-inputgroup')!.firstElementChild!.tagName.toLowerCase()).toBe('p-inputgroup-addon');
+
+    button.click();
+    h.detectChanges();
+    expect(group.get('alias')?.value).toBe('Silver Creek');
+    expect(group.get('alias')?.dirty).toBeTrue();
+    expect(h.query<HTMLInputElement>('input')!.value).toBe('Silver Creek');
+  });
+
+  it('has no random button or length cap by default', async () => {
+    const {h} = await render();
+    expect(h.query('p-inputgroup')).toBeNull();
+    expect(h.query<HTMLInputElement>('input')!.hasAttribute('maxlength')).toBeFalse();
+  });
+
+  it('leaves typed text alone without an inputFilter', async () => {
+    const {h, group} = await render();
+    const input = h.query<HTMLInputElement>('input')!;
+    input.value = 'Ada Lovelace';
+    input.dispatchEvent(new Event('input'));
+    expect(group.get('nameLast')?.value).toBe('Ada Lovelace');
+  });
+
   it('renders a custom validator message', async () => {
     const {h, group} = await render({
       type: FormType.text,

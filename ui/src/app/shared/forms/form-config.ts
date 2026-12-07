@@ -58,6 +58,16 @@ export interface FormField<T = Record<string, unknown>> {
   asyncValidator?: AsyncValidatorFn;
   /** Live hint shown under the control. */
   hint?: (value: unknown) => string | undefined;
+  /**
+   * Text fields: rewrites what is typed or pasted, as it is entered (the
+   * caret keeps its place when the length is kept). Values set in code, from
+   * JSON or at random, are left as they are.
+   */
+  inputFilter?: (text: string) => string;
+  /** Text fields: the most characters it takes (typing stops there; a longer value set in code is invalid). */
+  maxLength?: number;
+  /** Text fields: a button before the input fills it with this value. */
+  fillRandom?: () => string;
   hl7Location?: Hl7Location;
   /** FormType.list: the shape of one entry. */
   itemFields?: FormField<never>[];

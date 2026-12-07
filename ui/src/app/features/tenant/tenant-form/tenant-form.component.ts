@@ -25,7 +25,7 @@ import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
 import {FormFooterComponent} from '../../../shared/forms/form-footer.component';
 import {FormConfig} from '../../../shared/forms/form-config';
 import {FormEngineService} from '../../../shared/forms/form-engine.service';
-import {TENANT_FORM_CONFIG} from './tenant-form.config';
+import {randomTenantName, TENANT_FORM_CONFIG} from './tenant-form.config';
 
 /**
  * Tenant create dialog. Uses the shared FormConfig/FormEngine for the name +
@@ -134,9 +134,6 @@ export class TenantFormComponent {
     return this.availableFlavors().filter(f => active.has(f.key));
   });
 
-  private readonly randomAdjectives = ['Sunny', 'Green', 'Blue', 'Silver', 'Golden', 'Bright', 'Clear', 'Swift', 'Grand', 'Noble'];
-  private readonly randomNouns = ['Valley', 'Ridge', 'Creek', 'Harbor', 'Meadow', 'Summit', 'Grove', 'Lake', 'Pines', 'Vista'];
-
   constructor() {
     effect((onCleanup) => {
       const form = this.form();
@@ -170,10 +167,7 @@ export class TenantFormComponent {
   }
 
   private fillRandomLocal(): void {
-    const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
-    const num = Math.floor(Math.random() * 900) + 100;
-    const name = `${pick(this.randomAdjectives)}${pick(this.randomNouns)}${num}`;
-    this.form().get('nameDisplay')?.setValue(name);
+    this.form().get('nameDisplay')?.setValue(randomTenantName());
   }
 
   applyJson(value: Record<string, unknown>): void {

@@ -3,7 +3,7 @@ import {facilitySwitchCommands, groupSwitchCommands, isGroupsPage, patientSwitch
 describe('context-url', () => {
   describe('tenantSwitchCommands', () => {
     const cases: [string, unknown[]][] = [
-      // Tenant pages follow, cut at their first id.
+      // Tenant pages follow, down to the page itself.
       ['/t/1/facilities', ['/t', 7, 'facilities']],
       ['/t/1/clinicians', ['/t', 7, 'clinicians']],
       ['/t/1/clinicians/12/edit', ['/t', 7, 'clinicians']],
@@ -35,6 +35,8 @@ describe('context-url', () => {
         // A facility page follows into that facility.
         ['/t/1/f/2/patients/9', ['/t', 7, 'f', 5, 'patients']],
         ['/t/1/f/2/home', ['/t', 7, 'f', 5, 'home']],
+        // A patient picked on the dashboard stays behind: dashboard/patients has no route.
+        ['/t/1/f/2/dashboard/patients/9', ['/t', 7, 'f', 5, 'dashboard']],
         // From outside a tenant, or a bare tenant url, its dashboard opens.
         ['/tenants', ['/t', 7, 'f', 5, 'dashboard']],
         ['/', ['/t', 7, 'f', 5, 'dashboard']],
@@ -57,8 +59,12 @@ describe('context-url', () => {
       // The facility page is kept, minus what belongs to the old facility.
       ['/t/1/f/2/patients', ['/t', 1, 'f', 5, 'patients']],
       ['/t/1/f/2/patients/9/vaccinations', ['/t', 1, 'f', 5, 'patients']],
-      ['/t/1/f/2/dashboard/patients/9', ['/t', 1, 'f', 5, 'dashboard', 'patients']],
-      ['/t/1/f/2/fhir/client', ['/t', 1, 'f', 5, 'fhir', 'client']],
+      // The bug: a patient picked on the dashboard gave dashboard/patients, which has no route,
+      // so the router's catch-all sent the user home.
+      ['/t/1/f/2/dashboard/patients/9', ['/t', 1, 'f', 5, 'dashboard']],
+      ['/t/1/f/2/dashboard/patients/9?tab=history', ['/t', 1, 'f', 5, 'dashboard']],
+      ['/t/1/f/2/groups/4/details', ['/t', 1, 'f', 5, 'groups']],
+      ['/t/1/f/2/fhir/client', ['/t', 1, 'f', 5, 'fhir']],
       ['/t/1/f/2/home', ['/t', 1, 'f', 5, 'home']],
       ['/t/1/f/2', ['/t', 1, 'f', 5, 'dashboard']],
       // From a tenant or global page, the new facility's dashboard opens.

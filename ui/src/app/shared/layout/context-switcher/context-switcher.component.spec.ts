@@ -166,6 +166,16 @@ describe('ContextSwitcherComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 4, 'patients']);
   });
 
+  it('switching facility with a patient picked on the dashboard opens the new dashboard, not the home page', async () => {
+    // …/dashboard/patients/9 used to give …/dashboard/patients, which has no route: the catch-all sent it home.
+    const h = await render({tenantId: 1, facilityId: 2, patientId: 9, url: '/t/1/f/2/dashboard/patients/9'});
+    const navigate = navigateSpy(h);
+
+    selectFor(h, 'Facility').triggerEventHandler('ngModelChange', 4);
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 4, 'dashboard']);
+  });
+
   it('does not navigate when the current entry is picked again or cleared', async () => {
     const h = await render({tenantId: 1, facilityId: 2});
     const navigate = navigateSpy(h);

@@ -122,6 +122,7 @@
             ],
             "scripts": [],
             "karmaConfig": "karma.conf.js",
+            "codeCoverageExclude": ["src/app/**/*.routes.ts", "src/app/app.routes.ts"],
             "stylePreprocessorOptions": {
               "includePaths": [
                 "node_modules/@cerbeor/sandbox-ui/theme/styles"

@@ -2,9 +2,13 @@
  * Where to go when the user picks another tenant or facility in the top bar.
  *
  * The page the user is on is kept, minus anything that belongs to the old
- * context: the path is cut at its first id (a patient, a group…), and query
- * parameters are dropped. Switching from /t/1/f/2/patients/9/vaccinations to
- * facility 5 gives /t/1/f/5/patients.
+ * context: only the page's own segment stays (a patient, a group… and what
+ * follows them go), and query parameters are dropped. Switching from
+ * /t/1/f/2/patients/9/vaccinations to facility 5 gives /t/1/f/5/patients,
+ * and from /t/1/f/2/dashboard/patients/9 gives /t/1/f/5/dashboard: a page's
+ * deeper segments may exist only with an id (there is no dashboard/patients
+ * route), and an unknown url ends on the home page. context-url.spec.ts
+ * checks this against every route of the app.
  */
 
 /** Pages mounted at the root, under a tenant and under a facility (see app.routes.ts). */
@@ -25,10 +29,12 @@ function parse(url: string): ParsedUrl {
   return {tail, inTenant, inFacility};
 }
 
-/** The tail up to (not including) its first id: ids belong to the old context. */
-function upToFirstId(tail: string[]): string[] {
-  const firstId = tail.findIndex((segment) => /^\d+$/.test(segment));
-  return firstId < 0 ? tail : tail.slice(0, firstId);
+/**
+ * The page the tail is on, as a one-segment list (empty when the tail is
+ * empty or starts with an id): what follows it belongs to the old context.
+ */
+function pageOf(tail: string[]): string[] {
+  return tail.length > 0 && !/^\d+$/.test(tail[0]) ? [tail[0]] : [];
 }
 
 /**
@@ -39,7 +45,7 @@ function upToFirstId(tail: string[]): string[] {
  */
 export function tenantSwitchCommands(url: string, tenantId: number, lastFacilityId?: number): unknown[] {
   const {tail, inTenant, inFacility} = parse(url);
-  const kept = upToFirstId(tail);
+  const kept = pageOf(tail);
   const tenantPage = inTenant && !inFacility && kept.length > 0;
   if (lastFacilityId !== undefined && !tenantPage) {
     return facilitySwitchCommands(url, tenantId, lastFacilityId);
@@ -67,7 +73,7 @@ export function patientSwitchCommands(url: string, tenantId: number, facilityId:
  */
 export function facilitySwitchCommands(url: string, tenantId: number, facilityId: number): unknown[] {
   const {tail, inFacility} = parse(url);
-  const kept = inFacility ? upToFirstId(tail) : [];
+  const kept = inFacility ? pageOf(tail) : [];
   return ['/t', tenantId, 'f', facilityId, ...(kept.length > 0 ? kept : ['dashboard'])];
 }
 

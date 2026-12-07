@@ -282,8 +282,10 @@ Two gotchas the harness already handles, worth knowing:
   which builds the router slice the real router selectors read.
 
 Coverage thresholds in `karma.conf.js` are a **ratchet** — currently at the
-floor the exemplars reach (45/30/25/45). Raise them as suites land; target is
-80/70/80/80.
+floor the suites reach (89/77/80/89: statements, branches, functions, lines). Raise them as suites land; the original target was
+80/70/80/80. Route tables (`*.routes.ts`) are left out of the count
+(`codeCoverageExclude` in angular.json): their lazy `loadComponent` functions
+only run in the router, and the route spec imports them.
 
 ## Layout
 
@@ -303,8 +305,13 @@ to keep the forms out of the initial bundle) and makes the created entry the
 context. Picking
 an entry only **navigates**; there is no "current
 selection" state. `context-url.ts` decides where: the current page is kept,
-cut at its first id (`/t/1/f/2/patients/9` → facility 5 → `/t/1/f/5/patients`),
-and a facility page switched to another tenant goes to that tenant's last
+reduced to its own first segment (`/t/1/f/2/patients/9` → facility 5 →
+`/t/1/f/5/patients`; `/t/1/f/2/dashboard/patients/9` → `/t/1/f/5/dashboard`,
+since `dashboard/patients` has no route and an unknown url ends, through the
+`**` route, on the home page). `context-url.routes.spec.ts` loads the real
+route table (lazy route files included) and checks that every switch, from
+every page of the app, lands on a route; a new nested route is checked with
+no change to the spec. A facility page switched to another tenant goes to that tenant's last
 used facility (same page), else to its facility list. `LastFacilityService`
 keeps one facility per tenant in localStorage: `ContextEffects` records a
 facility once it loads and forgets it when it fails to load. The tenants page

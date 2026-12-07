@@ -73,49 +73,57 @@ describe('VxuStepsComponent', () => {
     expect(h.component.chosenVaccination()).toBe(vaccination);
   });
 
-  it('picks what its forms create', () => {
+  // /vxu-steps has no ids in its url, so the store's refresh actions (which read them there) do nothing:
+  // after a form saves, the wizard reloads that table with its own picks.
+  it('picks what its forms create and reloads each table, the new entry in it', () => {
     h.component.tenantFormOpen.set(true);
+    dispatched.actions.length = 0;
     h.component.onTenantCreated(aTenant({id: 1}));
     expect(h.component.tenantFormOpen()).toBeFalse();
     expect(h.component.chosenTenant()?.id).toBe(1);
+    expect(dispatched.actions).toContain(TenantActions.refresh());
+    expect(dispatched.actions).not.toContain(FacilityActions.refresh());
 
+    dispatched.actions.length = 0;
     h.component.onFacilityCreated(aFacility({id: 2}));
     expect(h.component.chosenFacility()?.id).toBe(2);
-    expect(dispatched.actions).toContain(FacilityActions.refresh());
+    expect(dispatched.actions).toContain(FacilityActions.loadFacilities({tenantId: 1}));
 
+    dispatched.actions.length = 0;
     h.component.onPatientCreated(aPatient({id: 3}));
     expect(h.component.chosenPatient()?.id).toBe(3);
-    expect(dispatched.actions).toContain(PatientActions.refresh());
+    expect(dispatched.actions).toContain(PatientActions.loadPatients({tenantId: 1, facilityId: 2}));
 
+    dispatched.actions.length = 0;
     const vaccination = aVaccinationEvent({id: 5});
     h.component.onVaccinationCreated(vaccination);
     expect(h.component.chosenVaccination()).toBe(vaccination);
-    expect(dispatched.actions).toContain(VaccinationActions.refresh());
+    expect(dispatched.actions).toEqual([VaccinationActions.loadVaccinations({tenantId: 1, facilityId: 2, patientId: 3})]);
   });
 
-  it('reloads the table when a form answers with only an id', () => {
+  it('reloads the table, keeping the picks, when a form answers with only an id', () => {
     pickAll();
     dispatched.actions.length = 0;
 
     h.component.onPatientCreated(12);
-    expect(dispatched.actions).toEqual([PatientActions.refresh(), PatientActions.loadPatients({tenantId: 1, facilityId: 2})]);
+    expect(dispatched.actions).toEqual([PatientActions.loadPatients({tenantId: 1, facilityId: 2})]);
     expect(h.component.chosenPatient()?.id).toBe(3);
 
     dispatched.actions.length = 0;
     h.component.onVaccinationCreated(13);
-    expect(dispatched.actions).toEqual([
-      VaccinationActions.refresh(),
-      VaccinationActions.loadVaccinations({tenantId: 1, facilityId: 2, patientId: 3}),
-    ]);
+    expect(dispatched.actions).toEqual([VaccinationActions.loadVaccinations({tenantId: 1, facilityId: 2, patientId: 3})]);
   });
 
-  it('only refreshes on an id answer when the context is not built yet', () => {
+  it('reloads nothing it has no picks for', () => {
     dispatched.actions.length = 0;
 
     h.component.onPatientCreated(12);
     h.component.onVaccinationCreated(13);
+    h.component.onFacilityCreated(aFacility({id: 2}));
 
-    expect(dispatched.actions).toEqual([PatientActions.refresh(), VaccinationActions.refresh()]);
+    expect(dispatched.actions).not.toContain(jasmine.objectContaining({type: PatientActions.loadPatients.type}));
+    expect(dispatched.actions).not.toContain(jasmine.objectContaining({type: VaccinationActions.loadVaccinations.type}));
+    expect(dispatched.actions).not.toContain(jasmine.objectContaining({type: FacilityActions.loadFacilities.type}));
   });
 
   it('makes the picked registry the one step 6 sends to', () => {

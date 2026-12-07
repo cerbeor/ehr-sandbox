@@ -13,6 +13,7 @@ import {VaccinationActions} from '../../core/store/vaccination/vaccination.actio
 import {selectAllFacilities} from '../../core/store/facility/facility.selectors';
 import {selectAllPatients} from '../../core/store/patient/patient.selectors';
 import {RegistryActions} from '../../core/store/registry/registry.actions';
+import {TenantActions} from '../../core/store/tenant/tenant.actions';
 import {selectAllRegistries, selectCurrentRegistry, selectRegistriesLoading} from '../../core/store/registry/registry.selectors';
 import {selectAllVaccinations} from '../../core/store/vaccination/vaccination.selectors';
 import {selectAllTenants} from '../../core/store/tenant/tenant.selectors';
@@ -270,48 +271,55 @@ export class VxuStepsComponent {
   readonly patientFormOpen = signal(false);
   readonly vaccinationFormOpen = signal(false);
 
+  /*
+   * The store's refresh actions read their ids from the url, and /vxu-steps has
+   * none: after a form saves, each table is reloaded with the wizard's own picks.
+   */
+
   onTenantCreated(tenant: Tenant): void {
     this.tenantFormOpen.set(false);
     this.pickTenant(tenant);
-    this.store.dispatch(FacilityActions.refresh());
+    this.store.dispatch(TenantActions.refresh());
   }
 
   onFacilityCreated(facility: Facility): void {
     this.facilityFormOpen.set(false);
     this.pickFacility(facility);
-    this.store.dispatch(FacilityActions.refresh());
+    this.reloadFacilities();
   }
 
+  /** A form may answer with the saved record or only its id: the table is reloaded either way. */
   onPatientCreated(saved: EhrPatient | number): void {
     this.patientFormOpen.set(false);
-    if (typeof saved === 'number') {
-      this.store.dispatch(PatientActions.refresh());
-      if (this.chosenTenant()?.id !== undefined && this.chosenFacility()?.id !== undefined) {
-        this.store.dispatch(PatientActions.loadPatients({
-          tenantId: this.chosenTenant()!.id,
-          facilityId: this.chosenFacility()!.id!
-        }));
-      }
-    } else {
-      this.pickPatient(saved);
-      this.store.dispatch(PatientActions.refresh());
-    }
+    if (typeof saved !== 'number') this.pickPatient(saved);
+    this.reloadPatients();
   }
 
   onVaccinationCreated(saved: VaccinationEvent | number): void {
     this.vaccinationFormOpen.set(false);
-    if (typeof saved === 'number') {
-      this.store.dispatch(VaccinationActions.refresh());
-      if (this.chosenTenant()?.id !== undefined && this.chosenFacility()?.id !== undefined && this.chosenPatient()?.id !== undefined) {
-        this.store.dispatch(VaccinationActions.loadVaccinations({
-          tenantId: this.chosenTenant()!.id,
-          facilityId: this.chosenFacility()!.id!,
-          patientId: this.chosenPatient()!.id!,
-        }));
-      }
-    } else {
-      this.pickVaccination(saved);
-      this.store.dispatch(VaccinationActions.refresh());
+    if (typeof saved !== 'number') this.pickVaccination(saved);
+    this.reloadVaccinations();
+  }
+
+  private reloadFacilities(): void {
+    const tenantId = this.chosenTenant()?.id;
+    if (tenantId !== undefined) this.store.dispatch(FacilityActions.loadFacilities({tenantId}));
+  }
+
+  private reloadPatients(): void {
+    const tenantId = this.chosenTenant()?.id;
+    const facilityId = this.chosenFacility()?.id;
+    if (tenantId !== undefined && facilityId !== undefined) {
+      this.store.dispatch(PatientActions.loadPatients({tenantId, facilityId}));
+    }
+  }
+
+  private reloadVaccinations(): void {
+    const tenantId = this.chosenTenant()?.id;
+    const facilityId = this.chosenFacility()?.id;
+    const patientId = this.chosenPatient()?.id;
+    if (tenantId !== undefined && facilityId !== undefined && patientId !== undefined) {
+      this.store.dispatch(VaccinationActions.loadVaccinations({tenantId, facilityId, patientId}));
     }
   }
 

@@ -88,10 +88,18 @@ describe('SchoolClassDashboardComponent', () => {
     const h = await render(11);
 
     expect(h.component.members().map((m) => m.name)).toEqual(['Ada Lovelace']);
+    expect(h.query('app-group-members button[aria-label="Remove Ada Lovelace from the class"]')).not.toBeNull();
     expect(h.text('app-school-class-info')).toContain('Lincoln Elementary');
     expect(h.text('app-school-class-info')).toContain('Grade 5');
     const report = h.queryAll<HTMLButtonElement>('.report button');
     expect(report.map((b) => [b.textContent?.trim(), b.disabled])).toEqual([['Report to IIS (HL7v2)', true]]);
+  });
+
+  it('speaks of students and the class in its students table', async () => {
+    const h = await render(12);
+    expect(h.text('app-group-members')).toContain('No students in this class');
+    expect(h.query<HTMLInputElement>('.panel--members input')?.placeholder).toBe('Search students');
+    expect(h.text('.panel--members')).toContain('Add student');
   });
 
   it('does not show an ordinary group as a class', async () => {

@@ -123,7 +123,7 @@ interface SchoolClassRow extends DataRow {
           [count]="group() ? members().length : undefined"
         >
           @if (group()) {
-            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" />
+            <app-group-members [members]="members()" kind="schoolClass" (add)="addPatient()" (remove)="removeMember($event)" />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
           }

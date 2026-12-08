@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, input, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
@@ -40,6 +40,23 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
   return parts.join(' · ') + (c.exclude ? ' (exclude)' : '');
 }
 
+const MEMBER_TEXTS = {
+  group: {
+    noun: 'group',
+    search: 'Search members',
+    empty: 'No members in this group.',
+    add: 'Add patient',
+    addTooltip: 'Add patients of this facility to the group',
+  },
+  schoolClass: {
+    noun: 'class',
+    search: 'Search students',
+    empty: 'No students in this class',
+    add: 'Add student',
+    addTooltip: 'Add patients of this facility to the class',
+  },
+};
+
 /** A group's members, with Add patient in the toolbar and a remove button per row. */
 @Component({
   selector: 'app-group-members',
@@ -53,16 +70,16 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
       [loading]="false"
       [paginated]="false"
       [searchFields]="['searchText']"
-      searchPlaceholder="Search members"
-      emptyMessage="No members in this group."
+      [searchPlaceholder]="text().search"
+      [emptyMessage]="text().empty"
       [clickable]="false"
     >
       <ng-container toolbar>
         <p-button
           icon="pi pi-user-plus"
-          label="Add patient"
+          [label]="text().add"
           size="small"
-          pTooltip="Add patients of this facility to the group"
+          [pTooltip]="text().addTooltip"
           tooltipPosition="bottom"
           (onClick)="add.emit()"
         />
@@ -75,9 +92,9 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
               size="small"
               severity="danger"
               [text]="true"
-              pTooltip="Remove from the group"
+              [pTooltip]="'Remove from the ' + text().noun"
               tooltipPosition="left"
-              [ariaLabel]="'Remove ' + row.name + ' from the group'"
+              [ariaLabel]="'Remove ' + row.name + ' from the ' + text().noun"
               (onClick)="remove.emit(row)"
             />
           }
@@ -91,6 +108,9 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
 })
 export class GroupMembersComponent {
   readonly members = input.required<MemberRow[]>();
+  /** A group's members, or a school class's students: only the wording changes. */
+  readonly kind = input<'group' | 'schoolClass'>('group');
+  readonly text = computed(() => MEMBER_TEXTS[this.kind()]);
   readonly add = output<void>();
   readonly remove = output<MemberRow>();
 

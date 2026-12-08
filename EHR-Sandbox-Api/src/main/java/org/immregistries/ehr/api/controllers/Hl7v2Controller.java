@@ -103,6 +103,35 @@ public class Hl7v2Controller {
     }
 
     /**
+     * Sends a group's school class report through SOAP to the registry, as
+     * typed in the body (it may be edited, or wrong on purpose). The
+     * acknowledgment is answered, not stored: feedback is kept per patient,
+     * and a report is about a whole class.
+     *
+     * @param registryId ImmunizationRegistryId of receiver
+     * @param message    Hl7v2 message in body
+     * @return Response entity with Acknowledgement object or Error message
+     */
+    @PostMapping(GROUP_ID_PATH + "/school-class-report")
+    public ResponseEntity<?> schoolClassReportSend(@RequestParam(REGISTRY_ID) Integer registryId,
+                                                   @PathVariable(FACILITY_ID) Integer facilityId,
+                                                   @PathVariable(GROUP_ID) Integer groupId,
+                                                   @RequestBody String message) {
+        ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
+        ImmunizationRegistry immunizationRegistry = immunizationRegistryService.getImmunizationRegistry(registryId);
+        try {
+            Connector connector = getConnector(immunizationRegistry);
+            String ack = connector.submitMessage(message, false);
+            AcknowledgmentObject acknowledgmentObject = processAck(registryId, Optional.of(facilityId), Optional.empty(), Optional.empty(), message, ack);
+            return ResponseEntity.ok(acknowledgmentObject);
+        } catch (Exception e1) {
+            logger.error("ERROR {}", "SOAP Client", e1);
+            return ResponseEntity.internalServerError().body("SOAP Error: " + e1.getMessage());
+        }
+    }
+
+    /**
      * @param registryId ImmunizationRegistryId of receiver
      * @param facilityId Sending facility (optional)
      * @param patientId  Sent patient (optional)

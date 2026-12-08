@@ -35,8 +35,8 @@ interface SchoolClassRow extends DataRow {
  * whose picked row (`school-classes/:groupId`) opens on its tools, then its
  * students, its details, and its report to the IIS.
  *
- * The report panel shows the class's HL7v2 report as the backend prints it
- * (a skeleton message); sending it is not available yet.
+ * The report panel prints and sends the class's HL7v2 message, one per
+ * student (SchoolClassReportComponent).
  */
 @Component({
   selector: 'app-school-class-dashboard',

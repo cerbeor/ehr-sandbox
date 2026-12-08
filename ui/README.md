@@ -436,8 +436,8 @@ and reuses the members table and picker. Its Report to IIS panel
 (`app-school-class-report`) reports the class one message per student: pick
 a student, and the shared message composer, with a school class
 `MessageKindConfig`, shows the message the backend prints for them (`GET
-…/patients/:p/school-class-message?groupId=`, `SchoolMessagePrinter`, a
-skeleton message), printed again whenever the class changes in the store or
+…/patients/:p/school-class-message?groupId=`, `SchoolMessagePrinter`: a
+Z22 VXU reporting no vaccination, with the student's grade in an OBX), printed again whenever the class changes in the store or
 another student is picked; Send posts it as edited to the picked IIS (`POST
 …?groupId=&registryId=`) and shows the acknowledgment, which the backend
 stores on the student as a VXU's.

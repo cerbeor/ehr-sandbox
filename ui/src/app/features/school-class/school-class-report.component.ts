@@ -18,7 +18,8 @@ import {memberRows} from '../group/group-view';
  * picked IIS (`POST …?groupId=&registryId=`), showing the acknowledgment,
  * which the backend stores on the student as a VXU's. Printed again whenever
  * the class changes (an edit, a student added or removed), another student
- * is picked, or on Reset. The message itself is still a skeleton.
+ * is picked, or on Reset. The message follows a roster prototype: a Z22 VXU
+ * reporting no vaccination, with the student's grade in an OBX.
  */
 @Component({
   selector: 'app-school-class-report',
@@ -96,7 +97,7 @@ export class SchoolClassReportComponent {
     return {
       label: 'School class message',
       placeholder: 'The message is printed when a student is picked.',
-      hint: "The school class message is a skeleton: its type, profile and class segments are still to be defined. The acknowledgment is stored with the student's feedback.",
+      hint: "A VXU (Z22) reporting no vaccination, with the student's grade in an OBX, after the roster prototype: some of its fields are still open. The acknowledgment is stored with the student's feedback.",
       generate: (ctx) => this.groupService.getSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId),
       send: (ctx, _vaccinationId, message, registryId) =>
         this.groupService.postSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId, message, registryId),

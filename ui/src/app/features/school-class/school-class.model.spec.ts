@@ -1,6 +1,17 @@
 import {aGroup} from '../../../testing';
 import {SCHOOL_CLASS_CODE} from '../../core/models';
-import {gradeLabel, kindLabel, SCHOOL_CLASS_SYSTEM, SchoolClass, schoolYearLabel, toSchoolClass, toSchoolClassGroup} from './school-class.model';
+import {
+  exitReasonLabel,
+  gradeLabel,
+  kindLabel,
+  SCHOOL_CLASS_SYSTEM,
+  SchoolClass,
+  schoolYearLabel,
+  toGroupMember,
+  toSchoolClass,
+  toSchoolClassGroup,
+  toStudentEnrollment,
+} from './school-class.model';
 
 describe('school-class.model', () => {
   const full: SchoolClass = {
@@ -89,5 +100,53 @@ describe('school-class.model', () => {
     expect(schoolYearLabel(new Date(2026, 0, 1), new Date(2026, 5, 1))).toBe('2026');
     expect(schoolYearLabel(null, new Date(2027, 5, 1))).toBe('2027');
     expect(schoolYearLabel(null, undefined)).toBe('');
+  });
+
+  it("reads a student's enrollment from their membership, dates sent as strings included", () => {
+    const enrollment = toStudentEnrollment({
+      patientId: 4,
+      periodStart: '2026-09-01',
+      periodEnd: '2027-06-15',
+      gradePeriodStart: '2026-08-25',
+      exitReason: 'moved',
+    });
+
+    expect(enrollment.enrolledFrom).toEqual(new Date(2026, 8, 1));
+    expect(enrollment.enrolledTo).toEqual(new Date(2027, 5, 15));
+    expect(enrollment.gradeFrom).toEqual(new Date(2026, 7, 25));
+    expect(enrollment.gradeTo).toBeNull();
+    expect(enrollment.yearStart).toBeNull();
+    expect(enrollment.exitReason).toBe('moved');
+    expect(toStudentEnrollment(undefined)).toEqual({
+      enrolledFrom: null,
+      enrolledTo: null,
+      gradeFrom: null,
+      gradeTo: null,
+      yearStart: null,
+      yearEnd: null,
+      exitReason: '',
+    });
+  });
+
+  it('saves an enrollment as member fields, leaving out the empty ones so they are cleared', () => {
+    const start = new Date(2026, 8, 1);
+    const member = toGroupMember({enrolledFrom: start, enrolledTo: null, yearEnd: new Date(2027, 5, 1), exitReason: ''});
+
+    expect(member).toEqual({
+      periodStart: start,
+      periodEnd: undefined,
+      gradePeriodStart: undefined,
+      gradePeriodEnd: undefined,
+      schoolYearStart: undefined,
+      schoolYearEnd: new Date(2027, 5, 1),
+      exitReason: undefined,
+    });
+    expect(JSON.parse(JSON.stringify(member))).toEqual({periodStart: start.toJSON(), schoolYearEnd: new Date(2027, 5, 1).toJSON()});
+  });
+
+  it('labels an exit reason, or shows the one typed', () => {
+    expect(exitReasonLabel('transferred')).toBe('Transferred to another school');
+    expect(exitReasonLabel('expelled')).toBe('expelled');
+    expect(exitReasonLabel(undefined)).toBe('');
   });
 });

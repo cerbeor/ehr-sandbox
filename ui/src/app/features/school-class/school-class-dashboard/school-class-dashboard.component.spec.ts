@@ -4,6 +4,7 @@ import {aGroup, aHumanName, aPatient, ComponentHarness, renderComponent, resetFi
 import {SCHOOL_CLASS_CODE} from '../../../core/models';
 import {FhirResourceService} from '../../../core/services/fhir/fhir-resource.service';
 import {GroupService} from '../../../core/services/group.service';
+import {GroupActions} from '../../../core/store/group/group.actions';
 import {adapter as groupAdapter, initialState as groupInitial} from '../../../core/store/group/group.reducer';
 import {SCHOOL_CLASS_SYSTEM} from '../school-class.model';
 import {SchoolClassDashboardComponent} from './school-class-dashboard.component';
@@ -100,6 +101,24 @@ describe('SchoolClassDashboardComponent', () => {
     expect(h.text('app-group-members')).toContain('No students in this class');
     expect(h.query<HTMLInputElement>('.panel--members input')?.placeholder).toBe('Search students');
     expect(h.text('.panel--members')).toContain('Add student');
+  });
+
+  it("edits a student's enrollment, then shows the class as saved", async () => {
+    const h = await render(11);
+    const dispatch = spyOn(h.store, 'dispatch').and.callThrough();
+
+    h.query<HTMLButtonElement>('app-group-members button[aria-label="Edit the enrollment of Ada Lovelace"]')!.click();
+    h.detectChanges();
+
+    expect(h.component.enrolling()?.id).toBe(31);
+    expect(document.body.querySelector('app-student-enrollment-form')).not.toBeNull();
+    expect(document.body.querySelector('.p-dialog-title')?.textContent).toContain('Enrollment of Ada Lovelace');
+
+    const saved = aGroup({id: 11, code: SCHOOL_CLASS_CODE, patientList: [ada], members: [{patientId: 31, exitReason: 'moved'}]});
+    h.component.onEnrollmentSaved(saved);
+
+    expect(dispatch).toHaveBeenCalledWith(GroupActions.loadGroupSuccess({group: saved}));
+    expect(h.component.enrolling()).toBeNull();
   });
 
   it('does not show an ordinary group as a class', async () => {

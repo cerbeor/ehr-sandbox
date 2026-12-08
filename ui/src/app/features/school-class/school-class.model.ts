@@ -1,4 +1,4 @@
-import {EhrGroup, EhrGroupCharacteristic, EhrIdentifier, SCHOOL_CLASS_CODE} from '../../core/models';
+import {EhrGroup, EhrGroupCharacteristic, EhrIdentifier, GroupMember, SCHOOL_CLASS_CODE} from '../../core/models';
 import {FormOption} from '../../shared/forms/form-config';
 import {parseApiDate} from '../../shared/util/date';
 
@@ -130,4 +130,60 @@ export function kindLabel(schoolClass: SchoolClass): string {
   if (schoolClass.kind === 'course') return schoolClass.subject ? `Course: ${schoolClass.subject}` : 'Course';
   if (schoolClass.kind === 'homeroom') return 'Homeroom';
   return schoolClass.kind ?? '';
+}
+
+/**
+ * A student's enrollment in a class, as its form sees it: stored as the
+ * group's member for that student (GroupMember: the membership's period is
+ * the enrollment).
+ */
+export interface StudentEnrollment {
+  enrolledFrom?: Date | null;
+  enrolledTo?: Date | null;
+  gradeFrom?: Date | null;
+  gradeTo?: Date | null;
+  /** The student's own school year; none means the class's. */
+  yearStart?: Date | null;
+  yearEnd?: Date | null;
+  exitReason?: string;
+}
+
+/** Why an enrollment ended, as the backend's message codes them (SchoolMessagePrinter.EXIT_REASONS). */
+export const EXIT_REASON_OPTIONS: FormOption[] = [
+  {code: 'transferred', display: 'Transferred to another school'},
+  {code: 'graduated', display: 'Graduated or completed'},
+  {code: 'moved', display: 'Moved out of the area'},
+  {code: 'withdrawn', display: 'Withdrawn'},
+  {code: 'deceased', display: 'Deceased'},
+  {code: 'other', display: 'Other'},
+];
+
+export function toStudentEnrollment(member: GroupMember | undefined): StudentEnrollment {
+  return {
+    enrolledFrom: parseApiDate(member?.periodStart) ?? null,
+    enrolledTo: parseApiDate(member?.periodEnd) ?? null,
+    gradeFrom: parseApiDate(member?.gradePeriodStart) ?? null,
+    gradeTo: parseApiDate(member?.gradePeriodEnd) ?? null,
+    yearStart: parseApiDate(member?.schoolYearStart) ?? null,
+    yearEnd: parseApiDate(member?.schoolYearEnd) ?? null,
+    exitReason: member?.exitReason ?? '',
+  };
+}
+
+/** The member fields to save for `value`: an empty field clears it. */
+export function toGroupMember(value: StudentEnrollment): GroupMember {
+  return {
+    periodStart: value.enrolledFrom ?? undefined,
+    periodEnd: value.enrolledTo ?? undefined,
+    gradePeriodStart: value.gradeFrom ?? undefined,
+    gradePeriodEnd: value.gradeTo ?? undefined,
+    schoolYearStart: value.yearStart ?? undefined,
+    schoolYearEnd: value.yearEnd ?? undefined,
+    exitReason: value.exitReason || undefined,
+  };
+}
+
+/** "Transferred to another school", or the reason as typed. */
+export function exitReasonLabel(code: string | undefined): string {
+  return EXIT_REASON_OPTIONS.find((option) => option.code === code)?.display ?? code ?? '';
 }

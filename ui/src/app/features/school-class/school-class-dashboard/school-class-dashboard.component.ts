@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, signal} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
@@ -10,10 +10,12 @@ import {recordSearchText} from '../../../shared/util/search-text';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 import {GroupPickerComponent} from '../../group/group-picker/group-picker.component';
 import {GroupPage} from '../../group/group-page';
-import {GroupMembersComponent} from '../../group/group-view';
+import {GroupActions} from '../../../core/store/group/group.actions';
+import {GroupMembersComponent, MemberRow} from '../../group/group-view';
 import {SchoolClassFormComponent} from '../school-class-form/school-class-form.component';
 import {SchoolClassInfoComponent} from '../school-class-info.component';
 import {SchoolClassReportComponent} from '../school-class-report.component';
+import {StudentEnrollmentFormComponent} from '../student-enrollment-form/student-enrollment-form.component';
 import {gradeLabel, kindLabel, schoolYearLabel, toSchoolClass} from '../school-class.model';
 
 interface SchoolClassRow extends DataRow {
@@ -36,7 +38,9 @@ interface SchoolClassRow extends DataRow {
  * students, its details, and its report to the IIS.
  *
  * The report panel prints and sends the class's HL7v2 message, one per
- * student (SchoolClassReportComponent).
+ * student (SchoolClassReportComponent). Each student's enrollment (its
+ * period, grade period, own school year, exit reason) is edited from the
+ * students table.
  */
 @Component({
   selector: 'app-school-class-dashboard',
@@ -55,6 +59,7 @@ interface SchoolClassRow extends DataRow {
     SchoolClassFormComponent,
     SchoolClassInfoComponent,
     SchoolClassReportComponent,
+    StudentEnrollmentFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -125,7 +130,13 @@ interface SchoolClassRow extends DataRow {
           [count]="group() ? members().length : undefined"
         >
           @if (group()) {
-            <app-group-members [members]="members()" kind="schoolClass" (add)="addPatient()" (remove)="removeMember($event)" />
+            <app-group-members
+              [members]="members()"
+              kind="schoolClass"
+              (add)="addPatient()"
+              (remove)="removeMember($event)"
+              (edit)="enrolling.set($event)"
+            />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
           }
@@ -172,6 +183,25 @@ interface SchoolClassRow extends DataRow {
       >
         @if (pickerOpen() && groupId() > 0) {
           <app-group-picker [groupId]="groupId()" (closed)="pickerOpen.set(false)" />
+        }
+      </p-dialog>
+
+      <p-dialog
+        [header]="'Enrollment of ' + (enrolling()?.name ?? 'the student')"
+        [visible]="!!enrolling()"
+        (visibleChange)="$event || enrolling.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        styleClass="form-dialog"
+      >
+        @if (enrolling(); as student) {
+          <app-student-enrollment-form
+            [groupId]="groupId()"
+            [patientId]="student.id"
+            [member]="student.member"
+            (saved)="onEnrollmentSaved($event)"
+            (cancelled)="enrolling.set(null)"
+          />
         }
       </p-dialog>
 
@@ -230,5 +260,14 @@ export class SchoolClassDashboardComponent extends GroupPage {
   create(): void {
     this.editingGroup.set(undefined);
     this.formOpen.set(true);
+  }
+
+  /** The student whose enrollment is being edited. */
+  readonly enrolling = signal<MemberRow | null>(null);
+
+  onEnrollmentSaved(group: EhrGroup): void {
+    this.store.dispatch(GroupActions.loadGroupSuccess({group}));
+    this.enrolling.set(null);
+    this.messageService.add({severity: 'success', summary: 'Enrollment saved', life: 2500});
   }
 }

@@ -28,6 +28,14 @@ describe('GroupService', () => {
     expect(await byName).toEqual(groups);
   });
 
+  it("sets a member's enrollment, and answers the group as saved", async () => {
+    const saved = firstValueFrom(h.service.putEnrollment(1, 2, 3, 8, {periodStart: '2026-09-01', exitReason: 'moved'}));
+    const req = h.expectOne('PUT', `${base}/3/$enrollment?patientId=8`);
+    expect(req.request.body).toEqual({periodStart: '2026-09-01', exitReason: 'moved'});
+    req.flush({id: 3, name: 'Grade 3 A'});
+    expect((await saved).name).toBe('Grade 3 A');
+  });
+
   it("reads a student's school class message as text", async () => {
     const message = firstValueFrom(h.service.getSchoolClassMessage(1, 2, 8, 3));
     const req = h.expectOne('GET', '/ehr/tenants/1/facilities/2/patients/8/school-class-message?groupId=3');

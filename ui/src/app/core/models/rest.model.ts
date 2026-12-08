@@ -211,8 +211,29 @@ export interface EhrGroup {
   code?: string;
   immunizationRegistry?: ImmunizationRegistry;
   patientList?: (EhrPatient)[];
+  /** The memberships, by patient id (read only: they change through $add, $remove and $enrollment). */
+  members?: GroupMember[];
   identifiers?: EhrIdentifier[];
   ehrGroupCharacteristics?: EhrGroupCharacteristic[];
+}
+
+/**
+ * A patient's membership in a group, as FHIR's Group.member: the period and
+ * inactive. A school class's members are enrollments, with the school fields
+ * (absent from a plain membership).
+ */
+export interface GroupMember {
+  patientId?: number;
+  periodStart?: Date | string;
+  periodEnd?: Date | string;
+  inactive?: boolean;
+  gradePeriodStart?: Date | string;
+  gradePeriodEnd?: Date | string;
+  /** The student's own school year; none means the class's. */
+  schoolYearStart?: Date | string;
+  schoolYearEnd?: Date | string;
+  /** An EXIT_REASON_OPTIONS code, or any text; it makes the enrollment inactive. */
+  exitReason?: string;
 }
 
 

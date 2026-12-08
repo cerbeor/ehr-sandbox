@@ -1,7 +1,7 @@
 import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
-import {AcknowledgementObject, BulkImportStatus, EhrGroup, EhrPatient, Feedback, VaccinationEvent} from '../models';
+import {AcknowledgementObject, BulkImportStatus, EhrGroup, EhrPatient, Feedback, GroupMember, VaccinationEvent} from '../models';
 import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from './api.base';
 
 @Injectable({providedIn: 'root'})
@@ -65,6 +65,25 @@ export class GroupService extends ApiBase {
     return this.http.post<EhrGroup>(
       this.groupsUrl(tenantId, facilityId, `/${groupId}/$add`),
       null,
+      {...JSON_HEADERS, params: new HttpParams().set('patientId', patientId)},
+    );
+  }
+
+  /**
+   * Sets a member's membership fields (`…/groups/:g/$enrollment?patientId=`):
+   * the period and, for a school class's student, the enrollment's; an empty
+   * field is cleared. The group as saved.
+   */
+  putEnrollment(
+    tenantId: number,
+    facilityId: number,
+    groupId: number,
+    patientId: number,
+    member: GroupMember,
+  ): Observable<EhrGroup> {
+    return this.http.put<EhrGroup>(
+      this.groupsUrl(tenantId, facilityId, `/${groupId}/$enrollment`),
+      member,
       {...JSON_HEADERS, params: new HttpParams().set('patientId', patientId)},
     );
   }

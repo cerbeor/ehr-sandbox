@@ -1,9 +1,12 @@
+import {DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, input, output} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
-import {EhrGroup, EhrPatient} from '../../core/models';
+import {EhrGroup, EhrPatient, GroupMember} from '../../core/models';
+import {parseApiDate} from '../../shared/util/date';
+import {exitReasonLabel} from '../school-class/school-class.model';
 import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
 import {recordSearchText} from '../../shared/util/search-text';
 
@@ -14,6 +17,13 @@ export interface MemberRow extends DataRow {
   id: number;
   name: string;
   mrn: string;
+  /** The patient's membership, when the group lists it. */
+  member?: GroupMember;
+  /** The membership's period start, for sorting; shown with its end. */
+  enrolled?: Date;
+  enrolledTo?: Date;
+  /** The exit reason, "Inactive", or empty. */
+  status: string;
 }
 
 export function registryName(group: EhrGroup): string {
@@ -26,13 +36,21 @@ export function facilityName(group: EhrGroup): string {
 }
 
 export function memberRows(group: EhrGroup | undefined): MemberRow[] {
-  return (group?.patientList ?? []).map((patient) => ({
-    patient,
-    id: patient.id ?? -1,
-    searchText: recordSearchText(patient, patientDisplayName(patient)),
-    name: patientDisplayName(patient) || '—',
-    mrn: patient.identifiers?.find((identifier) => identifier.type === 'MR')?.value ?? patient.identifiers?.[0]?.value ?? '',
-  }));
+  return (group?.patientList ?? []).map((patient) => {
+    const member = group?.members?.find((m) => m.patientId === patient.id);
+    const status = member?.exitReason ? exitReasonLabel(member.exitReason) : member?.inactive ? 'Inactive' : '';
+    return {
+      patient,
+      id: patient.id ?? -1,
+      searchText: recordSearchText(patient, patientDisplayName(patient), status),
+      name: patientDisplayName(patient) || '—',
+      mrn: patient.identifiers?.find((identifier) => identifier.type === 'MR')?.value ?? patient.identifiers?.[0]?.value ?? '',
+      member,
+      enrolled: parseApiDate(member?.periodStart),
+      enrolledTo: parseApiDate(member?.periodEnd),
+      status,
+    };
+  });
 }
 
 export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteristics']>[number]): string {
@@ -61,12 +79,12 @@ const MEMBER_TEXTS = {
 @Component({
   selector: 'app-group-members',
   standalone: true,
-  imports: [ButtonModule, TooltipModule, DataTableComponent],
+  imports: [DatePipe, ButtonModule, TagModule, TooltipModule, DataTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <sui-data-table
       [rows]="members()"
-      [columns]="columns"
+      [columns]="columns()"
       [loading]="false"
       [paginated]="false"
       [searchFields]="['searchText']"
@@ -86,7 +104,33 @@ const MEMBER_TEXTS = {
       </ng-container>
       <ng-template #cell let-row let-column="column">
         @switch (column.field) {
+          @case ('enrolled') {
+            @if (row.enrolled || row.enrolledTo) {
+              <span class="period">{{ row.enrolled ? (row.enrolled | date: 'mediumDate') : '…' }} – {{ row.enrolledTo ? (row.enrolledTo | date: 'mediumDate') : '…' }}</span>
+            } @else {
+              <span class="muted">—</span>
+            }
+          }
+          @case ('status') {
+            @if (row.status) {
+              <p-tag [value]="row.status" severity="warn" [rounded]="true" />
+            } @else {
+              <span class="muted">Enrolled</span>
+            }
+          }
           @case ('remove') {
+            @if (kind() === 'schoolClass') {
+              <p-button
+                icon="pi pi-pencil"
+                size="small"
+                severity="secondary"
+                [text]="true"
+                pTooltip="Edit the enrollment"
+                tooltipPosition="left"
+                [ariaLabel]="'Edit the enrollment of ' + row.name"
+                (onClick)="edit.emit(row)"
+              />
+            }
             <p-button
               icon="pi pi-times"
               size="small"
@@ -105,6 +149,10 @@ const MEMBER_TEXTS = {
       </ng-template>
     </sui-data-table>
   `,
+  styles: `
+    .period { white-space: nowrap; font-size: 0.85rem; }
+    .muted { color: var(--app-text-muted); }
+  `,
 })
 export class GroupMembersComponent {
   readonly members = input.required<MemberRow[]>();
@@ -113,13 +161,26 @@ export class GroupMembersComponent {
   readonly text = computed(() => MEMBER_TEXTS[this.kind()]);
   readonly add = output<void>();
   readonly remove = output<MemberRow>();
+  /** A school class's student: edit their enrollment. */
+  readonly edit = output<MemberRow>();
 
-  readonly columns: DataColumn[] = [
-    {field: 'mrn', header: 'MRN', mono: true, width: '10rem'},
-    {field: 'name', header: 'Name'},
-    {field: 'remove', header: '', noSort: true, width: '4rem'},
-  ];
+  /** A school class's students show their enrollment and its status too. */
+  readonly columns = computed(() => (this.kind() === 'schoolClass' ? SCHOOL_CLASS_MEMBER_COLUMNS : GROUP_MEMBER_COLUMNS));
 }
+
+const GROUP_MEMBER_COLUMNS: DataColumn[] = [
+  {field: 'mrn', header: 'MRN', mono: true, width: '10rem'},
+  {field: 'name', header: 'Name'},
+  {field: 'remove', header: '', noSort: true, width: '4rem'},
+];
+
+const SCHOOL_CLASS_MEMBER_COLUMNS: DataColumn[] = [
+  {field: 'mrn', header: 'MRN', mono: true, width: '8rem'},
+  {field: 'name', header: 'Name'},
+  {field: 'enrolled', header: 'Enrolled'},
+  {field: 'status', header: 'Status', width: '9rem'},
+  {field: 'remove', header: '', noSort: true, width: '6rem'},
+];
 
 /** A group's identity: name, description, type, code, IIS, characteristics, identifiers. */
 @Component({

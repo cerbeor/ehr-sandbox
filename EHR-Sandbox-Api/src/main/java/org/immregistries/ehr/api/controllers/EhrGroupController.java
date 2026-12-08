@@ -29,6 +29,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.immregistries.ehr.logic.SchoolMessagePrinter;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -45,6 +48,9 @@ import static org.immregistries.ehr.api.controllers.ControllerHelper.*;
 @RestController
 @RequestMapping({GROUP_PATH})
 public class EhrGroupController {
+    @PersistenceContext
+    private EntityManager entityManager;
+
 
     public static long DEFAULT_DELAY = 60;
     @Autowired
@@ -116,7 +122,7 @@ public class EhrGroupController {
             /**
              * Set read only Json fields
              */
-            ehrGroup.setPatientList(oldEntity.getPatientList());
+            ehrGroup.setMembers(new LinkedHashSet<>(oldEntity.getMembers()));
             if (ehrGroup.getImmunizationRegistry() == null) {
                 EhrGroup newEntity = ehrGroupRepository.save(ehrGroup);
                 return new ResponseEntity<>(newEntity, HttpStatus.ACCEPTED);
@@ -317,8 +323,16 @@ public class EhrGroupController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Patient Not found"));
         ImmunizationRegistry immunizationRegistry = ehrGroup.getImmunizationRegistry();
         if (immunizationRegistry == null) {
-            Set<EhrPatient> set = ehrGroup.getPatientList();
-            set.add(ehrPatient);
+            if (ehrGroup.member(ehrPatient.getId()).isEmpty()) {
+                GroupMember member = ehrGroup.addMember(ehrGroup.newMember(ehrPatient));
+                // A student is enrolled for the class's school year, until edited.
+                if (member instanceof SchoolEnrollment) {
+                    SchoolMessagePrinter.schoolYear(ehrGroup).ifPresent(year -> {
+                        member.setPeriodStart(year.getPeriodStart());
+                        member.setPeriodEnd(year.getPeriodEnd());
+                    });
+                }
+            }
             EhrGroup newEntity = ehrGroupRepository.save(ehrGroup);
             return newEntity;
         } else {
@@ -349,6 +363,42 @@ public class EhrGroupController {
         }
     }
 
+    /**
+     * Sets a member's membership fields from the body: its period and
+     * inactive, and for a school class's student their enrollment's (grade
+     * period, own school year, exit reason; an exit reason makes it
+     * inactive). A plain membership of a school class, from before
+     * enrollments or before the group became a class, becomes an enrollment.
+     */
+    @PutMapping(GROUP_ID_SUFFIX + "/$enrollment")
+    @Transactional
+    public EhrGroup enrollment(@PathVariable(FACILITY_ID) Integer facilityId,
+                               @PathVariable(GROUP_ID) Integer groupId,
+                               @RequestParam("patientId") Integer patientId,
+                               @RequestBody SchoolEnrollment fields) {
+        EhrGroup ehrGroup = ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
+        GroupMember member = ehrGroup.member(patientId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Not a member of the group"));
+        if (ehrGroup.isSchoolClass() && !(member instanceof SchoolEnrollment)) {
+            // Joined inheritance: the membership becomes an enrollment by gaining its school_enrollment row.
+            entityManager.createNativeQuery("insert into school_enrollment (group_id, patient_id) values (?1, ?2)")
+                    .setParameter(1, groupId)
+                    .setParameter(2, patientId)
+                    .executeUpdate();
+            entityManager.clear(); // forgets the plain member, so the group is read again with the enrollment
+            ehrGroup = ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
+            member = ehrGroup.member(patientId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Not a member of the group"));
+        }
+        member.copyMembershipFrom(fields);
+        if (member instanceof SchoolEnrollment enrollment && StringUtils.isNotBlank(enrollment.getExitReason())) {
+            enrollment.setInactive(true);
+        }
+        return ehrGroupRepository.save(ehrGroup);
+    }
+
     @PostMapping(GROUP_ID_SUFFIX + "/$remove")
     public EhrGroup remove_member(@PathVariable(GROUP_ID) Integer groupId, @RequestParam("patientId") Integer patientId) {
         EhrGroup ehrGroup = ehrGroupRepository.findById(groupId).get();
@@ -356,7 +406,7 @@ public class EhrGroupController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "Patient Not found"));
         ImmunizationRegistry immunizationRegistry = ehrGroup.getImmunizationRegistry();
         if (immunizationRegistry == null) {
-            ehrGroup.getPatientList().remove(ehrPatient);
+            ehrGroup.getMembers().removeIf(member -> ehrPatient.getId().equals(member.getPatientId()));
             ehrGroupRepository.save(ehrGroup);
             return ehrGroup;
         } else {

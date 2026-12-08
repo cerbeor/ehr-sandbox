@@ -3,12 +3,15 @@ package org.immregistries.ehr.logic;
 import org.immregistries.ehr.api.entities.EhrGroup;
 import org.immregistries.ehr.api.entities.EhrPatient;
 import org.immregistries.ehr.api.entities.Facility;
+import org.immregistries.ehr.api.entities.GroupMember;
+import org.immregistries.ehr.api.entities.SchoolEnrollment;
 import org.immregistries.ehr.api.entities.embedabbles.EhrGroupCharacteristic;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 import java.util.Date;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -17,8 +20,9 @@ import java.util.function.Supplier;
  * The school class message, one per student: a VXU^V04 of profile Z22 that
  * reports no vaccination (RXA CVX 998, NA) and carries the student's grade
  * in an OBX (LOINC 64990-5), after the roster prototype's field mapping.
- * Several of its fields are still open questions of that prototype (the
- * OQ-n below); the choices made for them are the EHR's, for now.
+ * The student's SchoolEnrollment adds OBXs for its periods, school year and
+ * exit reason. Several of its fields are still open questions of that
+ * prototype (the OQ-n below); the choices made for them are the EHR's, for now.
  *
  * The class's school data are group characteristics of SCHOOL_CLASS_SYSTEM,
  * one per field, as the UI saves them (ui/src/app/features/school-class/school-class.model.ts):
@@ -28,7 +32,7 @@ import java.util.function.Supplier;
 public class SchoolMessagePrinter extends HL7printer {
 
     /** The group code marking a school class (the UI's SCHOOL_CLASS_CODE). */
-    public static final String SCHOOL_CLASS_CODE = "SCHOOL_CLASS";
+    public static final String SCHOOL_CLASS_CODE = EhrGroup.SCHOOL_CLASS_CODE;
     /** The code system of a school class's characteristics. */
     public static final String SCHOOL_CLASS_SYSTEM = "urn:ehr-sandbox:school-class";
 
@@ -53,6 +57,11 @@ public class SchoolMessagePrinter extends HL7printer {
     public static final String STUDENT_ID_TYPE = "PI";
     /** The grade observation: LOINC 64990-5 (OQ-4). */
     static final String GRADE_OBSERVATION = "64990-5^Grade in school, if applicable^LN";
+    /** The enrollment's observations, local codes (OQ-8). */
+    static final String ENROLLMENT_OBSERVATION = "ENROLLMENT^Enrollment period^L";
+    static final String GRADE_PERIOD_OBSERVATION = "GRADE-PERIOD^Grade period^L";
+    static final String SCHOOL_YEAR_OBSERVATION = "SCHOOL-YEAR^School year^L";
+    static final String EXIT_REASON_OBSERVATION = "EXIT-REASON^Exit or withdrawal reason^L";
     /** ORC-3's filler order number, as nothing was administered. */
     static final String NOTHING_ADMINISTERED_ORDER = "9999";
     static final String NO_VACCINE = "998^No vaccine administered^CVX";
@@ -98,12 +107,19 @@ public class SchoolMessagePrinter extends HL7printer {
 
     /**
      * The class's segments: an ORC and an RXA reporting no vaccination, then
-     * the grade OBX. RXA-3 is the report's date, today (OQ-7); OBX-14 the
-     * grade's as-of date, the school year's start, else today (OQ-7). The
-     * enrollment and grade periods are not reported yet (OQ-8).
+     * the grade OBX and, from the student's enrollment, one OBX per value it
+     * has (OQ-8, local codes until a vocabulary is picked): the enrollment
+     * period, the grade period, the school year (the student's own, else the
+     * class's), each as a DR start^end, and the exit reason (CE). RXA-3 is the
+     * report's date, today (OQ-7); the grade's OBX-14 its as-of date, the
+     * school year's start, else today.
      */
     protected void printSchoolClass(StringBuilder sb, EhrGroup schoolClass, EhrPatient student) {
         String today = formatDate(this.today.get());
+        Optional<SchoolEnrollment> enrollment = schoolClass.member(student.getId())
+                .filter(SchoolEnrollment.class::isInstance)
+                .map(SchoolEnrollment.class::cast);
+        Optional<GroupMember> membership = schoolClass.member(student.getId());
         // ORC-1 RE, ORC-3 the filler order number, under the sender's patient identifiers' authority.
         segment(sb, "ORC", "RE", "", NOTHING_ADMINISTERED_ORDER + "^" + mrnAssigner(student));
         // RXA-1 0, RXA-2 1, RXA-3 date, RXA-5 no vaccine, RXA-6 999, RXA-20 NA, RXA-21 A (OQ-9).
@@ -117,21 +133,66 @@ public class SchoolMessagePrinter extends HL7printer {
         rxa[19] = "NA";
         rxa[20] = "A";
         segment(sb, "RXA", rxa);
-        // OBX-1 1, OBX-2 CE, OBX-3 the grade observation, OBX-4 1, OBX-5 the grade, OBX-11 F, OBX-14 as-of date.
-        String asOf = schoolYear(schoolClass)
-                .map(EhrGroupCharacteristic::getPeriodStart)
-                .map(this::formatDate)
-                .orElse(today);
+
+        String yearStart = "";
+        String yearEnd = "";
+        if (enrollment.isPresent() && (enrollment.get().getSchoolYearStart() != null || enrollment.get().getSchoolYearEnd() != null)) {
+            yearStart = formatDate(enrollment.get().getSchoolYearStart());
+            yearEnd = formatDate(enrollment.get().getSchoolYearEnd());
+        } else if (schoolYear(schoolClass).isPresent()) {
+            yearStart = formatDate(schoolYear(schoolClass).get().getPeriodStart());
+            yearEnd = formatDate(schoolYear(schoolClass).get().getPeriodEnd());
+        }
+        int setId = 0;
+        obx(sb, ++setId, "CE", GRADE_OBSERVATION, gradeCode(characteristic(schoolClass, GRADE)),
+                StringUtils.defaultIfBlank(yearStart, today));
+        if (membership.isPresent() && (membership.get().getPeriodStart() != null || membership.get().getPeriodEnd() != null)) {
+            obx(sb, ++setId, "DR", ENROLLMENT_OBSERVATION,
+                    range(membership.get().getPeriodStart(), membership.get().getPeriodEnd()), "");
+        }
+        if (enrollment.isPresent() && (enrollment.get().getGradePeriodStart() != null || enrollment.get().getGradePeriodEnd() != null)) {
+            obx(sb, ++setId, "DR", GRADE_PERIOD_OBSERVATION,
+                    range(enrollment.get().getGradePeriodStart(), enrollment.get().getGradePeriodEnd()), "");
+        }
+        if (StringUtils.isNotBlank(yearStart) || StringUtils.isNotBlank(yearEnd)) {
+            obx(sb, ++setId, "DR", SCHOOL_YEAR_OBSERVATION, yearStart + "^" + yearEnd, "");
+        }
+        if (enrollment.isPresent() && StringUtils.isNotBlank(enrollment.get().getExitReason())) {
+            obx(sb, ++setId, "CE", EXIT_REASON_OBSERVATION, exitReasonCode(enrollment.get().getExitReason()), "");
+        }
+    }
+
+    /** OBX-1 set id, OBX-2 type, OBX-3 observation, OBX-4 1, OBX-5 value, OBX-11 F, OBX-14 as-of date. */
+    private static void obx(StringBuilder sb, int setId, String type, String observation, String value, String asOf) {
         String[] obx = new String[14];
         Arrays.fill(obx, "");
-        obx[0] = "1";
-        obx[1] = "CE";
-        obx[2] = GRADE_OBSERVATION;
+        obx[0] = String.valueOf(setId);
+        obx[1] = type;
+        obx[2] = observation;
         obx[3] = "1";
-        obx[4] = gradeCode(characteristic(schoolClass, GRADE));
+        obx[4] = value;
         obx[10] = "F";
         obx[13] = asOf;
         segment(sb, "OBX", obx);
+    }
+
+    /** A DR value: start^end, either may be empty. */
+    private String range(Date start, Date end) {
+        return formatDate(start) + "^" + formatDate(end);
+    }
+
+    /** The exit reasons the UI offers, as code and display (OQ-8: a local table until one is picked). */
+    static final Map<String, String> EXIT_REASONS = Map.of(
+            "transferred", "Transferred to another school",
+            "graduated", "Graduated or completed",
+            "moved", "Moved out of the area",
+            "withdrawn", "Withdrawn",
+            "deceased", "Deceased",
+            "other", "Other");
+
+    /** OBX-5's exit reason: code^display^L for a known one, else the text as its own code. */
+    static String exitReasonCode(String reason) {
+        return reason + "^" + EXIT_REASONS.getOrDefault(reason, "") + "^L";
     }
 
     private static final String[] ORDINALS = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth",

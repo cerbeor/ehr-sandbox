@@ -5,6 +5,7 @@ import org.immregistries.ehr.CodeMapManager;
 import org.immregistries.ehr.api.entities.EhrGroup;
 import org.immregistries.ehr.api.entities.EhrPatient;
 import org.immregistries.ehr.api.entities.Facility;
+import org.immregistries.ehr.api.entities.SchoolEnrollment;
 import org.immregistries.ehr.api.entities.embedabbles.EhrGroupCharacteristic;
 import org.immregistries.ehr.api.entities.embedabbles.EhrHumanName;
 import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
@@ -113,11 +114,13 @@ class SchoolMessagePrinterTest {
                 characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.SCHOOL_ID, "EXAMPLE-SCHOOL-0456"),
                 characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.GRADE, "03"),
                 year);
-        group.setPatientList(new LinkedHashSet<>(List.of(student(9, "Grace", "Hopper"), ada)));
+        group.addMember(group.newMember(student(9, "Grace", "Hopper")));
+        group.addMember(group.newMember(ada));
 
         List<String> segments = segments(clinic(), group, ada);
 
-        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID", "ORC", "RXA", "OBX");
+        // The class's year has no end here; the student's enrollment has no fields yet.
+        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID", "ORC", "RXA", "OBX", "OBX");
         String[] msh = segments.get(0).split("\\|", -1);
         assertThat(msh[8]).isEqualTo("VXU^V04^VXU_V04");
         assertThat(msh[20]).isEqualTo("Z22^CDCPHINVS");
@@ -127,6 +130,7 @@ class SchoolMessagePrinterTest {
         assertThat(segments.get(2)).isEqualTo("ORC|RE||9999^EXAMPLE-SIS");
         assertThat(segments.get(3)).isEqualTo("RXA|0|1|20261026||998^No vaccine administered^CVX|999||||||||||||||NA|A");
         assertThat(segments.get(4)).isEqualTo("OBX|1|CE|64990-5^Grade in school, if applicable^LN|1|3^Third grade^L||||||F|||20260901");
+        assertThat(segments.get(5)).isEqualTo("OBX|2|DR|SCHOOL-YEAR^School year^L|1|20260901^||||||F|||");
     }
 
     @Test
@@ -139,6 +143,36 @@ class SchoolMessagePrinterTest {
         assertThat(segments.get(1).split("\\|", -1)[3]).isEqualTo("9^^^EHR^MR");
         assertThat(segments.get(2)).isEqualTo("ORC|RE||9999^EHR");
         assertThat(segments.get(4)).isEqualTo("OBX|1|CE|64990-5^Grade in school, if applicable^LN|1|||||||F|||20261026");
+    }
+
+    @Test
+    void reportsTheStudentsEnrollmentOneObxPerValue() {
+        EhrPatient ada = student(4, "Ada", "Lovelace");
+        EhrGroupCharacteristic year = characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.SCHOOL_YEAR, "2026–2027");
+        year.setPeriodStart(date(2026, 9, 1));
+        year.setPeriodEnd(date(2027, 6, 15));
+        EhrGroup group = schoolClass(characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.GRADE, "KG"), year);
+        SchoolEnrollment enrollment = (SchoolEnrollment) group.addMember(group.newMember(ada));
+        enrollment.setPeriodStart(date(2026, 9, 1));
+        enrollment.setPeriodEnd(date(2027, 1, 31));
+        enrollment.setGradePeriodStart(date(2026, 8, 25));
+        enrollment.setSchoolYearStart(date(2026, 8, 20));
+        enrollment.setSchoolYearEnd(date(2027, 6, 1));
+        enrollment.setExitReason("transferred");
+
+        List<String> segments = segments(clinic(), group, ada);
+
+        assertThat(segments.subList(4, segments.size())).containsExactly(
+                "OBX|1|CE|64990-5^Grade in school, if applicable^LN|1|KG^Kindergarten^L||||||F|||20260820",
+                "OBX|2|DR|ENROLLMENT^Enrollment period^L|1|20260901^20270131||||||F|||",
+                "OBX|3|DR|GRADE-PERIOD^Grade period^L|1|20260825^||||||F|||",
+                "OBX|4|DR|SCHOOL-YEAR^School year^L|1|20260820^20270601||||||F|||",
+                "OBX|5|CE|EXIT-REASON^Exit or withdrawal reason^L|1|transferred^Transferred to another school^L||||||F|||");
+    }
+
+    @Test
+    void codesAnExitReasonItDoesNotKnowAsItself() {
+        assertThat(SchoolMessagePrinter.exitReasonCode("expelled")).isEqualTo("expelled^^L");
     }
 
     @Test

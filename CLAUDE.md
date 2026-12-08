@@ -68,7 +68,7 @@ Specs run in random order and a spec with no expectations fails (both deliberate
 
 Package root `org.immregistries.ehr`:
 
-- **Data model is a hierarchy owned by a user**: User → Tenant → Facility → Patient → VaccinationEvent, plus Clinicians, Groups, and ImmunizationRegistry (a remote IIS connection config, per user). Entities in `api/entities`, Spring Data repos in `api/repositories`, Envers auditing for history.
+- **Data model is a hierarchy owned by a user**: User → Tenant → Facility → Patient → VaccinationEvent, plus Clinicians, Groups (members are `GroupMember` entities on `group_members`, with FHIR's member period and inactive; a school class's are joined `SchoolEnrollment`s with the school fields), and ImmunizationRegistry (a remote IIS connection config, per user). Entities in `api/entities`, Spring Data repos in `api/repositories`, Envers auditing for history.
 - **REST paths mirror that hierarchy** (`/tenants/{id}/facilities/{id}/patients/{id}/vaccinations/...`, `/registry/{id}/...`). Path constants live in `ControllerHelper`. Operations use FHIR-style `$` suffixes (`$random`, `$populate`, `$children`).
 - **Authorization is path-based**: `api/security/AuthorizationPathFilter` parses each URL segment and verifies every id belongs to the current user (and to its parent), then stores resolved ids/tenant name as request attributes. When adding endpoints with new path segments, the filter must know about them. JWT handling is in `JwtUtils` / `AuthenticationTokenFilter`.
 - **Tenant "flavors"** are encoded in the tenant name (e.g. a tenant named "SINGLENAME …"); both backend and UI key behavior off name substrings.

@@ -5,6 +5,7 @@ import org.hl7.fhir.r5.model.*;
 import org.immregistries.ehr.api.entities.EhrGroup;
 import org.immregistries.ehr.api.entities.EhrPatient;
 import org.immregistries.ehr.api.entities.Facility;
+import org.immregistries.ehr.api.entities.GroupMember;
 import org.immregistries.ehr.api.entities.ImmunizationRegistry;
 import org.immregistries.ehr.api.entities.embedabbles.EhrGroupCharacteristic;
 import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
@@ -16,8 +17,9 @@ import org.immregistries.ehr.logic.mapping.interfaces.IOrganizationMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -59,15 +61,26 @@ public class GroupMapperR5 implements IGroupMapper<Group> {
         EhrGroup ehrGroup = toEhrGroup(group);
         ehrGroup.setFacility(facility);
         ehrGroup.setImmunizationRegistry(immunizationRegistry);
-        Set<Integer> patientIds = new HashSet<>(group.getMember().size());
+        // Each resolved patient's member component (the first, when listed twice), for its period and inactive.
+        Map<Integer, Group.GroupMemberComponent> components = new LinkedHashMap<>(group.getMember().size());
         for (Group.GroupMemberComponent g : group.getMember()) {
             Integer id = resourceIdentificationService.getLocalPatientId(g.getEntity(), immunizationRegistry, facility);
             if (id != null) { // an unresolved member is left out (findAllById refuses null)
-                patientIds.add(id);
+                components.putIfAbsent(id, g);
             }
         }
-        if (!patientIds.isEmpty()) {
-            ehrGroup.setPatientList(new HashSet<EhrPatient>((Collection<EhrPatient>) ehrPatientRepository.findAllById(patientIds)));
+        if (!components.isEmpty()) {
+            for (EhrPatient patient : ehrPatientRepository.findAllById(components.keySet())) {
+                Group.GroupMemberComponent component = components.get(patient.getId());
+                GroupMember member = ehrGroup.addMember(ehrGroup.newMember(patient));
+                if (component != null && component.hasPeriod()) {
+                    member.setPeriodStart(component.getPeriod().getStart());
+                    member.setPeriodEnd(component.getPeriod().getEnd());
+                }
+                if (component != null && component.hasInactive()) {
+                    member.setInactive(component.getInactive());
+                }
+            }
         }
         for (Identifier identifier : group.getIdentifier()) {
             ehrGroup.getIdentifiers().add(new EhrIdentifier(identifier));
@@ -102,11 +115,19 @@ public class GroupMapperR5 implements IGroupMapper<Group> {
                 }
             }
         }
-        if (ehrGroup.getPatientList() != null) {
-            for (EhrPatient patient : ehrGroup.getPatientList()) {
-                EhrIdentifier ehrIdentifier = patient.getMrnEhrIdentifier();
-                group.addMember().setEntity(new Reference()
-                        .setIdentifier(ehrIdentifier.toR5()));
+        for (GroupMember member : ehrGroup.getMembers()) {
+            EhrPatient patient = member.getPatient();
+            if (patient == null) {
+                continue;
+            }
+            EhrIdentifier ehrIdentifier = patient.getMrnEhrIdentifier();
+            Group.GroupMemberComponent component = group.addMember().setEntity(new Reference()
+                    .setIdentifier(ehrIdentifier.toR5()));
+            if (member.getPeriodStart() != null || member.getPeriodEnd() != null) {
+                component.setPeriod(new Period().setStart(member.getPeriodStart()).setEnd(member.getPeriodEnd()));
+            }
+            if (member.getInactive() != null) {
+                component.setInactive(member.getInactive());
             }
         }
 

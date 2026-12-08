@@ -76,6 +76,7 @@ public class GroupProviderR4 implements IGroupProvider<Group>, EhrFhirProviderR4
         EhrGroup ehrGroup = groupMapperR4.toEhrGroup(group, facility, null);
         ehrGroup.setImmunizationRegistry(old.getImmunizationRegistry());
         ehrGroup.setId(old.getId());
+        ehrGroup.keepMembershipsOf(old);
         ehrGroup = ehrGroupRepository.save(ehrGroup);
         return new MethodOutcome()
                 .setId(new IdType().setValue(EhrUtils.convert(ehrGroup.getId())))
@@ -94,6 +95,7 @@ public class GroupProviderR4 implements IGroupProvider<Group>, EhrFhirProviderR4
         } else {
             EhrGroup ehrGroup = groupMapperR4.toEhrGroup(group, facility, immunizationRegistry);
             ehrGroup.setId(old.get().getId());
+            ehrGroup.keepMembershipsOf(old.get());
             ehrGroupRepository.save(ehrGroup);
             return new MethodOutcome().setResource(groupMapperR4.toFhir(ehrGroup));
         }

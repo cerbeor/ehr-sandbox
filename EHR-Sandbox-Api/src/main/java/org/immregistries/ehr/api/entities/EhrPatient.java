@@ -116,32 +116,29 @@ public class EhrPatient extends EhrEntity implements EhrEntityWithIdentifiers {
     @OrderBy("identifier_type")
     private Set<EhrIdentifier> identifiers = new LinkedHashSet<>();
 
+    /** The patient's group memberships, saved by their groups. */
     @NotAudited
-    @ManyToMany
-    @JoinTable(name = "group_members",
-            joinColumns = @JoinColumn(name = "patient_id"),
-            inverseJoinColumns = @JoinColumn(name = "group_id"))
+    @OneToMany(mappedBy = "patient")
     @JsonIgnore
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
-    @OrderBy("group_id")
-    private Set<EhrGroup> ehrGroups = new LinkedHashSet<>();
+    private Set<GroupMember> groupMemberships = new LinkedHashSet<>();
 
     @JsonInclude()
     @Transient
     public Set<String> getGroupNames() {
-        if (ehrGroups.isEmpty()) {
+        if (groupMemberships == null || groupMemberships.isEmpty()) {
             return new HashSet<>(0);
         } else {
-            return this.ehrGroups.stream().map(EhrGroup::getName).collect(Collectors.toSet());
+            return this.groupMemberships.stream().map(GroupMember::getGroup).filter(Objects::nonNull)
+                    .map(EhrGroup::getName).collect(Collectors.toSet());
         }
     }
 
-    public Set<EhrGroup> getEhrGroups() {
-        return ehrGroups;
+    public Set<GroupMember> getGroupMemberships() {
+        return groupMemberships;
     }
 
-    public void setEhrGroups(Set<EhrGroup> ehrGroups) {
-        this.ehrGroups = ehrGroups;
+    public void setGroupMemberships(Set<GroupMember> groupMemberships) {
+        this.groupMemberships = groupMemberships;
     }
 
     @Transient

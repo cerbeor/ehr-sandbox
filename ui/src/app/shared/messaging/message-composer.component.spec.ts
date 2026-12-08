@@ -4,11 +4,16 @@ import {of, throwError} from 'rxjs';
 import {anAcknowledgement, aRegistry, renderComponent} from '../../../testing';
 import {MessageComposerComponent} from './message-composer.component';
 import {MessageKindConfig} from './message-kind.config';
+import {initialState as registryInitial} from '../../core/store/registry/registry.reducer';
 
 describe('MessageComposerComponent', () => {
   const context = {tenantId: 1, facilityId: 2, patientId: 3};
 
-  async function render(inputs: Record<string, unknown> = {}) {
+  async function render(
+    inputs: Record<string, unknown> = {},
+    registries = [aRegistry({id: 4, receivingFacility: 'NEWIIS'})],
+    currentRegistryId: number | null = null,
+  ) {
     const send = jasmine.createSpy('send').and.returnValue(of(anAcknowledgement()));
     const kind: MessageKindConfig = {
       label: 'VXU',
@@ -16,10 +21,11 @@ describe('MessageComposerComponent', () => {
       send,
       generate: () => of('MSH|^~\\&|EHR|FAC|IIS|OLD|20260101||VXU^V04|1|P|2.5.1'),
     };
-    const h = await renderComponent(MessageComposerComponent, {inputs: {context, kind, ...inputs}});
-    TestBed.inject(HttpTestingController)
-      .expectOne('/ehr/registry')
-      .flush([aRegistry({id: 4, receivingFacility: 'NEWIIS'})]);
+    const h = await renderComponent(MessageComposerComponent, {
+      inputs: {context, kind, ...inputs},
+      state: {registry: {...registryInitial, selectedId: currentRegistryId} as never},
+    });
+    TestBed.inject(HttpTestingController).expectOne('/ehr/registry').flush(registries);
     h.detectChanges();
     return {...h, send};
   }
@@ -50,15 +56,35 @@ describe('MessageComposerComponent', () => {
     const h = await render();
     await h.fixture.whenStable();
 
-    expect(h.text('sui-code-editor .cm-content')).toContain('MSH|^~\\&|EHR|FAC|IIS|OLD|');
+    // MSH-6 already names the IIS it will go to (the only one, as none is picked).
+    expect(h.text('sui-code-editor .cm-content')).toContain('MSH|^~\\&|EHR|FAC|IIS|NEWIIS|');
   });
 
-  it('sends to the default registry when none is given', async () => {
-    const h = await render();
+  it("sends to the app's current IIS when none is picked, and says which", async () => {
+    const h = await render({}, [aRegistry({id: 4, name: 'IIS A', default: true}), aRegistry({id: 6, name: 'IIS B'})], 6);
 
     h.component.send();
 
-    expect(h.send.calls.mostRecent().args[3]).toBeUndefined();
-    expect(h.component.hl7()).toContain('|OLD|');
+    expect(h.send.calls.mostRecent().args[3]).toBe(6);
+    expect(h.component.registryPlaceholder()).toBe('Current IIS (IIS B)');
+  });
+
+  it("falls back to the user's default IIS", async () => {
+    const h = await render({}, [aRegistry({id: 4, name: 'IIS A'}), aRegistry({id: 6, name: 'IIS B', default: true})]);
+    expect(h.component.targetRegistryId()).toBe(6);
+  });
+
+  it('falls back to the first IIS when there is no default, nor a current one it knows', async () => {
+    const h = await render({}, [aRegistry({id: 4, name: 'IIS A'}), aRegistry({id: 6, name: 'IIS B'})], 99);
+    expect(h.component.targetRegistryId()).toBe(4);
+  });
+
+  it('cannot send without any IIS connection, and says so', async () => {
+    const h = await render({}, []);
+
+    const send = h.queryAll<HTMLButtonElement>('button').find((b) => b.textContent?.trim() === 'Send');
+    expect(send?.disabled).toBeTrue();
+    expect(h.text('.composer-no-iis')).toContain('No IIS connection to send to');
+    expect(h.component.registryPlaceholder()).toBe('No IIS connection');
   });
 });

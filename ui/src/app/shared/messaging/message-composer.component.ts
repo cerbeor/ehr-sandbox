@@ -7,8 +7,10 @@ import {MessageModule} from 'primeng/message';
 import {ProgressBarModule} from 'primeng/progressbar';
 import {SelectModule} from 'primeng/select';
 import {TooltipModule} from 'primeng/tooltip';
+import {Store} from '@ngrx/store';
 import {AcknowledgementObject, Feedback, ImmunizationRegistry} from '../../core/models';
 import {ImmunizationRegistryService} from '../../core/services/immunization-registry.service';
+import {selectCurrentRegistryId} from '../../core/store/registry/registry.selectors';
 import {MessagingContext} from '../../core/services/fhir/messaging.service';
 import {AckDisplayComponent} from './ack-display.component';
 import {MessageKindConfig} from './message-kind.config';
@@ -46,7 +48,7 @@ import {MessageKindConfig} from './message-kind.config';
               optionValue="id"
               [ngModel]="selectedRegistryId()"
               (ngModelChange)="selectedRegistryId.set($event)"
-              placeholder="Default registry"
+              [placeholder]="registryPlaceholder()"
               [showClear]="true"
               styleClass="w-full"
             />
@@ -72,7 +74,10 @@ import {MessageKindConfig} from './message-kind.config';
       </div>
 
       <div class="composer-actions">
-        <p-button label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!hl7().trim()" (onClick)="send()" />
+        <p-button label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!hl7().trim() || !targetRegistryId()" (onClick)="send()" />
+        @if (!targetRegistryId() && registriesLoaded()) {
+          <small class="composer-no-iis">No IIS connection to send to: add one in IIS Settings.</small>
+        }
         <p-button label="Reset" severity="secondary" [text]="true" (onClick)="reset()" />
       </div>
 
@@ -91,7 +96,8 @@ import {MessageKindConfig} from './message-kind.config';
     .composer-registry { min-width: 220px; flex: 1; }
     .composer-registry label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 0.25rem; }
     .composer-msh6 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
-    .composer-actions { display: flex; gap: 0.5rem; }
+    .composer-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .composer-no-iis { color: var(--p-text-muted-color); font-size: 0.8rem; }
     .composer-editor { display: flex; flex-direction: column; gap: 0.5rem; }
     .composer-editor-toolbar { display: flex; align-items: center; gap: 0.25rem; }
     .composer-editor-label { font-size: 0.85rem; font-weight: 600; color: var(--p-text-color); }
@@ -126,13 +132,36 @@ export class MessageComposerComponent {
   readonly registryOptions = computed(() =>
     this.registries().map((r) => ({id: r.id, name: r.name ?? `Registry ${r.id}`})),
   );
+  readonly registriesLoaded = signal(false);
+  /** The app's current IIS (picked in the app, else the default one, else the first), once the store has them. */
+  private readonly currentRegistryId = inject(Store).selectSignal(selectCurrentRegistryId);
+  /**
+   * Where Send goes when no IIS is picked: the app's current IIS, else the
+   * user's default IIS, else the first. The send endpoints need an IIS, so
+   * "none picked" can no longer mean "send without one".
+   */
+  readonly fallbackRegistryId = computed<number | undefined>(() => {
+    const registries = this.registries();
+    const current = this.currentRegistryId();
+    if (current !== null && current !== undefined && registries.some((r) => r.id === current)) return current;
+    return (registries.find((r) => r.default) ?? registries[0])?.id;
+  });
+  /** The IIS Send goes to: the picked one, else the fallback. */
+  readonly targetRegistryId = computed(() => this.selectedRegistryId() ?? this.fallbackRegistryId());
+  readonly registryPlaceholder = computed(() => {
+    const id = this.fallbackRegistryId();
+    const fallback = this.registryOptions().find((r) => r.id === id);
+    return fallback ? `Current IIS (${fallback.name})` : 'No IIS connection';
+  });
 
   constructor() {
     // Load registries once
     this.registryService.readImmRegistries().subscribe({
-      next: (regs) => this.registries.set(regs),
-      error: () => {
+      next: (regs) => {
+        this.registries.set(regs);
+        this.registriesLoaded.set(true);
       },
+      error: () => this.registriesLoaded.set(true),
     });
 
     // Pre-fill from kind.generate or initialHl7 when kind/context changes
@@ -165,7 +194,7 @@ export class MessageComposerComponent {
 
     // Rewrite MSH-6 when registry changes (if enabled)
     effect(() => {
-      const id = this.selectedRegistryId();
+      const id = this.targetRegistryId();
       if (!this.rewriteMsh6() || id === undefined) return;
       const reg = this.registries().find((r) => r.id === id);
       if (reg?.receivingFacility) {
@@ -178,7 +207,7 @@ export class MessageComposerComponent {
     const kind = this.kind();
     const ctx = this.context();
     const vaccId = this.vaccinationId();
-    const registryId = this.selectedRegistryId();
+    const registryId = this.targetRegistryId();
     this.sending.set(true);
     this.error.set(null);
     this.ack.set(undefined);
@@ -223,7 +252,7 @@ export class MessageComposerComponent {
   }
 
   private applyMsh6(msg: string): string {
-    const id = this.selectedRegistryId();
+    const id = this.targetRegistryId();
     if (!this.rewriteMsh6() || id === undefined) return msg;
     const reg = this.registries().find((r) => r.id === id);
     return reg?.receivingFacility ? this.updateMsh6(msg, reg.receivingFacility) : msg;

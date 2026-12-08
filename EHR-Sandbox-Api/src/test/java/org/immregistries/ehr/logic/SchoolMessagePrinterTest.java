@@ -7,6 +7,7 @@ import org.immregistries.ehr.api.entities.EhrPatient;
 import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.entities.embedabbles.EhrGroupCharacteristic;
 import org.immregistries.ehr.api.entities.embedabbles.EhrHumanName;
+import org.immregistries.ehr.api.entities.embedabbles.EhrIdentifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,13 +22,14 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Arrays;
 import java.util.Date;
+import java.util.GregorianCalendar;
 import java.util.LinkedHashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 
-/** The school class message's skeleton, one per student: MSH, then the student's PID; the class's segment is still to write. */
+/** The school class message, one per student: a Z22 VXU reporting no vaccination, with the grade in an OBX. */
 @ExtendWith(MockitoExtension.class)
 class SchoolMessagePrinterTest {
 
@@ -75,21 +77,79 @@ class SchoolMessagePrinterTest {
         return group;
     }
 
-    @Test
-    void printsTheHeaderThenTheStudentsPid() {
+    private static Date date(int year, int month, int day) {
+        return new GregorianCalendar(year, month - 1, day).getTime();
+    }
+
+    private static EhrIdentifier identifier(String type, String system, String value) {
+        EhrIdentifier identifier = new EhrIdentifier();
+        identifier.setType(type);
+        identifier.setSystem(system);
+        identifier.setValue(value);
+        return identifier;
+    }
+
+    private List<String> segments(Facility facility, EhrGroup group, EhrPatient student) {
         lenient().when(codeMapManager.getCodeMap()).thenReturn(codeMap);
+        printer.today = () -> date(2026, 10, 26);
+        return Arrays.asList(printer.buildStudentMessage(facility, group, student).split("\r"));
+    }
+
+    private static Facility clinic() {
         Facility facility = new Facility();
         facility.setId(1);
         facility.setNameDisplay("Clinic");
+        return facility;
+    }
+
+    @Test
+    void reportsTheStudentsGradeInAZ22VxuWithoutVaccination() {
         EhrPatient ada = student(4, "Ada", "Lovelace");
-        EhrGroup group = schoolClass();
+        ada.getIdentifiers().add(identifier("MR", "EXAMPLE-SIS", "SIS-000001"));
+        ada.getIdentifiers().add(identifier("PI", "EXAMPLE-SEA", "900000001"));
+        EhrGroupCharacteristic year = characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.SCHOOL_YEAR, "2026–2027");
+        year.setPeriodStart(date(2026, 9, 1));
+        EhrGroup group = schoolClass(
+                characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.SCHOOL_ID, "EXAMPLE-SCHOOL-0456"),
+                characteristic(SchoolMessagePrinter.SCHOOL_CLASS_SYSTEM, SchoolMessagePrinter.GRADE, "03"),
+                year);
         group.setPatientList(new LinkedHashSet<>(List.of(student(9, "Grace", "Hopper"), ada)));
 
-        List<String> segments = Arrays.asList(printer.buildStudentMessage(facility, group, ada).split("\r"));
+        List<String> segments = segments(clinic(), group, ada);
 
-        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID");
-        assertThat(segments.get(0).split("\\|")[8]).isEqualTo(SchoolMessagePrinter.MESSAGE_TYPE);
-        assertThat(segments.get(1)).startsWith("PID|1|").contains("Lovelace^Ada").doesNotContain("Hopper");
+        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID", "ORC", "RXA", "OBX");
+        String[] msh = segments.get(0).split("\\|", -1);
+        assertThat(msh[8]).isEqualTo("VXU^V04^VXU_V04");
+        assertThat(msh[20]).isEqualTo("Z22^CDCPHINVS");
+        assertThat(msh[21]).isEqualTo("EXAMPLE-SCHOOL-0456");
+        assertThat(segments.get(1).split("\\|", -1)[3]).isEqualTo("SIS-000001^^^EXAMPLE-SIS^MR~900000001^^^EXAMPLE-SEA^PI");
+        assertThat(segments.get(1)).contains("Lovelace^Ada").doesNotContain("Hopper");
+        assertThat(segments.get(2)).isEqualTo("ORC|RE||9999^EXAMPLE-SIS");
+        assertThat(segments.get(3)).isEqualTo("RXA|0|1|20261026||998^No vaccine administered^CVX|999||||||||||||||NA|A");
+        assertThat(segments.get(4)).isEqualTo("OBX|1|CE|64990-5^Grade in school, if applicable^LN|1|3^Third grade^L||||||F|||20260901");
+    }
+
+    @Test
+    void fallsBackToTheFacilityAndTodayWhenTheClassSaysNothing() {
+        EhrPatient grace = student(9, "Grace", "Hopper");
+
+        List<String> segments = segments(clinic(), schoolClass(), grace);
+
+        assertThat(segments.get(0).split("\\|", -1)[21]).isEqualTo("Clinic");
+        assertThat(segments.get(1).split("\\|", -1)[3]).isEqualTo("9^^^EHR^MR");
+        assertThat(segments.get(2)).isEqualTo("ORC|RE||9999^EHR");
+        assertThat(segments.get(4)).isEqualTo("OBX|1|CE|64990-5^Grade in school, if applicable^LN|1|||||||F|||20261026");
+    }
+
+    @Test
+    void codesTheGradeAsTheProfilesExample() {
+        assertThat(SchoolMessagePrinter.gradeCode("PK")).isEqualTo("PK^Pre-kindergarten^L");
+        assertThat(SchoolMessagePrinter.gradeCode("KG")).isEqualTo("KG^Kindergarten^L");
+        assertThat(SchoolMessagePrinter.gradeCode("01")).isEqualTo("1^First grade^L");
+        assertThat(SchoolMessagePrinter.gradeCode("12")).isEqualTo("12^Twelfth grade^L");
+        assertThat(SchoolMessagePrinter.gradeCode("13")).isEqualTo("13^^L");
+        assertThat(SchoolMessagePrinter.gradeCode("UG")).isEqualTo("UG^^L");
+        assertThat(SchoolMessagePrinter.gradeCode("")).isEmpty();
     }
 
     @Test

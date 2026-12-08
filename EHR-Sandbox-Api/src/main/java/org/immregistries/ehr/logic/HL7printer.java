@@ -23,7 +23,7 @@ import java.util.*;
  * What every HL7v2 message the EHR prints shares: the MSH, PID, PD1 and NK1
  * segments, names, addresses, phone numbers and codes. Each message has its
  * own printer: VxuPrinter (VXU^V04), QbpPrinter (QBP^Q11, made from a VXU)
- * and SchoolMessagePrinter (the school class report, a skeleton).
+ * and SchoolMessagePrinter (a student's school class message, a Z22 VXU).
  */
 public abstract class HL7printer {
 
@@ -107,12 +107,8 @@ public abstract class HL7printer {
         // PID-2
         sb.append("|");
         // PID-3
-        EhrIdentifier mrn = patient.getMrnEhrIdentifier();
-        if (mrn != null) {
-            sb.append("|").append(mrn.getValue()).append("^^^").append(StringUtils.defaultIfBlank(mrn.getSystem(), "")).append("^MR");
-        } else {
-            sb.append("|").append(patient.getId()).append("^^^EHR^MR");
-        }
+        sb.append("|");
+        printPatientIdentifiers(sb, patient);
         // PID-4
         sb.append("|");
         // PID-5
@@ -234,7 +230,30 @@ public abstract class HL7printer {
     }
 
 
+    /** PID-3: the patient's MR, else their EHR id. */
+    protected void printPatientIdentifiers(StringBuilder sb, EhrPatient patient) {
+        sb.append(mrnValue(patient)).append("^^^").append(mrnAssigner(patient)).append("^MR");
+    }
+
+    /** The value PID-3's MR repetition carries: the MR identifier's, else the EHR id. */
+    protected static String mrnValue(EhrPatient patient) {
+        EhrIdentifier mrn = patient.getMrnEhrIdentifier();
+        return mrn != null ? mrn.getValue() : String.valueOf(patient.getId());
+    }
+
+    /** The assigning authority of PID-3's MR repetition: the MR identifier's system, else EHR. */
+    protected static String mrnAssigner(EhrPatient patient) {
+        EhrIdentifier mrn = patient.getMrnEhrIdentifier();
+        return mrn != null ? StringUtils.defaultIfBlank(mrn.getSystem(), "") : "EHR";
+    }
+
     public void createMSH(StringBuilder sb, String messageType, String profileId, Facility facility) {
+        createMSH(sb, messageType, profileId, facility,
+                Objects.nonNull(facility) ? StringUtils.defaultIfBlank(facility.getNameDisplay(), "") : null);
+    }
+
+    /** The MSH, with `msh22` as MSH-22 (none printed when null). */
+    public void createMSH(StringBuilder sb, String messageType, String profileId, Facility facility, String msh22) {
         // TODO Check that this is accurate as previous implementation did not fit the MSH doc
         String sendingApp = "EHR Sandbox" + " v" + EhrApiApplication.VERSION;
         String sendingFacIdentifier;
@@ -316,10 +335,10 @@ public abstract class HL7printer {
         sb.append("|");
 //      MSH.21
         sb.append(profileId).append("^CDCPHINVS");
-        if (Objects.nonNull(facility)) {
+        if (Objects.nonNull(msh22)) {
             sb.append("|");
 //      MSH.22
-            sb.append(StringUtils.defaultIfBlank(facility.getNameDisplay(), ""));
+            sb.append(msh22);
         }
         sb.append("\r");
     }

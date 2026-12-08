@@ -90,8 +90,8 @@ public class Hl7v2Controller {
     }
 
     /**
-     * The school class message of a student (SchoolMessagePrinter, a skeleton
-     * until the message is defined): one message per student, reporting their
+     * The school class message of a student (SchoolMessagePrinter: a Z22 VXU
+     * reporting no vaccination, with the grade in an OBX): one message per student, reporting their
      * class `groupId`, sent by the student's facility. The class must be one of
      * the facility's groups; the patient need not be one of its members, nor
      * the group a school class: a sandbox may send wrong data.

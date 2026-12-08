@@ -134,4 +134,12 @@ export class GroupService extends ApiBase {
       JSON_HEADERS,
     );
   }
+
+  /**
+   * The group's school class report (`…/groups/:g/school-class-report`):
+   * the HL7v2 message the backend prints for a school class, as text.
+   */
+  getSchoolClassReport(tenantId: number, facilityId: number, groupId: number): Observable<string> {
+    return this.http.get(this.groupsUrl(tenantId, facilityId, `/${groupId}/school-class-report`), TEXT_OPTIONS);
+  }
 }

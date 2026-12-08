@@ -11,8 +11,6 @@
 
 .muted { color: var(--app-text-muted); }
 
-.report { display: flex; flex-direction: column; align-items: flex-start; gap: v.$spacing-md; padding: v.$spacing-md; }
-.hint { margin: 0; font-size: 0.85rem; color: var(--app-text-muted); }
 
 .placeholder { margin: 0; padding: v.$spacing-lg v.$spacing-sm; text-align: center; font-size: 0.82rem; color: var(--app-text-muted); }
 

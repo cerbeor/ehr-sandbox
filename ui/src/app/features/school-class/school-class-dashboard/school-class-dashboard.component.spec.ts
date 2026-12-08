@@ -41,7 +41,8 @@ describe('SchoolClassDashboardComponent', () => {
 
   async function render(groupId?: number): Promise<Harness> {
     resetFixtureIds();
-    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['removeMember', 'postGroup', 'putGroup']);
+    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['removeMember', 'postGroup', 'putGroup', 'getSchoolClassReport']);
+    groupService.getSchoolClassReport.and.returnValue(of('MSH|report'));
     fhirResources = jasmine.createSpyObj<FhirResourceService>('FhirResourceService', ['getGroupResource']);
     return renderComponent(SchoolClassDashboardComponent, {
       providers: [
@@ -84,15 +85,14 @@ describe('SchoolClassDashboardComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'school-classes']);
   });
 
-  it("shows the picked class's students, details and the report placeholder", async () => {
+  it("shows the picked class's students, details and report", async () => {
     const h = await render(11);
 
     expect(h.component.members().map((m) => m.name)).toEqual(['Ada Lovelace']);
     expect(h.query('app-group-members button[aria-label="Remove Ada Lovelace from the class"]')).not.toBeNull();
     expect(h.text('app-school-class-info')).toContain('Lincoln Elementary');
     expect(h.text('app-school-class-info')).toContain('Grade 5');
-    const report = h.queryAll<HTMLButtonElement>('.report button');
-    expect(report.map((b) => [b.textContent?.trim(), b.disabled])).toEqual([['Report to IIS (HL7v2)', true]]);
+    expect(groupService.getSchoolClassReport).toHaveBeenCalledWith(1, 2, 11);
   });
 
   it('speaks of students and the class in its students table', async () => {

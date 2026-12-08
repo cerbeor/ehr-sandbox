@@ -13,6 +13,7 @@ import {GroupPage} from '../../group/group-page';
 import {GroupMembersComponent} from '../../group/group-view';
 import {SchoolClassFormComponent} from '../school-class-form/school-class-form.component';
 import {SchoolClassInfoComponent} from '../school-class-info.component';
+import {SchoolClassReportComponent} from '../school-class-report.component';
 import {gradeLabel, kindLabel, schoolYearLabel, toSchoolClass} from '../school-class.model';
 
 interface SchoolClassRow extends DataRow {
@@ -34,8 +35,8 @@ interface SchoolClassRow extends DataRow {
  * whose picked row (`school-classes/:groupId`) opens on its tools, then its
  * students, its details, and its report to the IIS.
  *
- * Skeleton: the report is a new HL7v2 message, not written yet; its panel
- * holds the disabled action where it will go.
+ * The report panel shows the class's HL7v2 report as the backend prints it
+ * (a skeleton message); sending it is not available yet.
  */
 @Component({
   selector: 'app-school-class-dashboard',
@@ -53,6 +54,7 @@ interface SchoolClassRow extends DataRow {
     GroupPickerComponent,
     SchoolClassFormComponent,
     SchoolClassInfoComponent,
+    SchoolClassReportComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -138,21 +140,8 @@ interface SchoolClassRow extends DataRow {
         </app-dashboard-panel>
 
         <app-dashboard-panel class="panel panel--report" title="Report to IIS" icon="pi pi-send">
-          @if (group()) {
-            <div class="report">
-              <p class="hint">
-                The class, its school data and its students will be sent to the IIS as an HL7v2 message.
-                The message is not written yet.
-              </p>
-              <p-button
-                icon="pi pi-send"
-                label="Report to IIS (HL7v2)"
-                size="small"
-                [disabled]="true"
-                pTooltip="Not available yet: the school class message is to be written"
-                tooltipPosition="top"
-              />
-            </div>
+          @if (group(); as g) {
+            <app-school-class-report [tenantId]="tenantId()" [facilityId]="facilityId()" [schoolClass]="g" />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
           }

@@ -28,6 +28,14 @@ describe('GroupService', () => {
     expect(await byName).toEqual(groups);
   });
 
+  it("reads a group's school class report as text", async () => {
+    const report = firstValueFrom(h.service.getSchoolClassReport(1, 2, 3));
+    const req = h.expectOne('GET', `${base}/3/school-class-report`);
+    expect(req.request.responseType).toBe('text');
+    req.flush('MSH|^~\\&|EHR');
+    expect(await report).toBe('MSH|^~\\&|EHR');
+  });
+
   it('asks for a random group', async () => {
     const result = firstValueFrom(h.service.getRandom(1, 2));
     h.expectOne('GET', `${base}/$random`).flush(aGroup({id: 4}));

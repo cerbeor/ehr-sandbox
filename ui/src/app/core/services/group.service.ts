@@ -136,30 +136,35 @@ export class GroupService extends ApiBase {
   }
 
   /**
-   * The group's school class report (`…/groups/:g/school-class-report`):
-   * the HL7v2 message the backend prints for a school class, as text.
+   * A student's school class message (`…/patients/:p/school-class-message?groupId=`):
+   * the HL7v2 message the backend prints to report the student's class, as
+   * text. One message per student.
    */
-  getSchoolClassReport(tenantId: number, facilityId: number, groupId: number): Observable<string> {
-    return this.http.get(this.groupsUrl(tenantId, facilityId, `/${groupId}/school-class-report`), TEXT_OPTIONS);
+  getSchoolClassMessage(tenantId: number, facilityId: number, patientId: number, groupId: number): Observable<string> {
+    return this.http.get(this.patientUrl(tenantId, facilityId, patientId, '/school-class-message'), {
+      ...TEXT_OPTIONS,
+      params: new HttpParams().set('groupId', groupId),
+    });
   }
 
   /**
-   * Sends a school class report, as typed, to the registry over SOAP
-   * (`POST …/groups/:g/school-class-report?registryId=`): the IIS's
-   * acknowledgment, parsed. It is not stored (feedback is kept per patient).
+   * Sends a student's school class message, as typed, to the registry over
+   * SOAP (`POST …/patients/:p/school-class-message?groupId=&registryId=`):
+   * the IIS's acknowledgment, parsed and stored on the student as a VXU's.
    */
-  postSchoolClassReport(
+  postSchoolClassMessage(
     tenantId: number,
     facilityId: number,
+    patientId: number,
     groupId: number,
-    report: string,
+    message: string,
     registryId?: number,
   ): Observable<AcknowledgementObject<Feedback>> {
-    let params = new HttpParams();
+    let params = new HttpParams().set('groupId', groupId);
     if (registryId && registryId > 0) params = params.set('registryId', registryId);
     return this.http.post<AcknowledgementObject<Feedback>>(
-      this.groupsUrl(tenantId, facilityId, `/${groupId}/school-class-report`),
-      report,
+      this.patientUrl(tenantId, facilityId, patientId, '/school-class-message'),
+      message,
       {...JSON_HEADERS, params},
     );
   }

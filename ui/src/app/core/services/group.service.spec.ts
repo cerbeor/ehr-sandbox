@@ -28,23 +28,24 @@ describe('GroupService', () => {
     expect(await byName).toEqual(groups);
   });
 
-  it("reads a group's school class report as text", async () => {
-    const report = firstValueFrom(h.service.getSchoolClassReport(1, 2, 3));
-    const req = h.expectOne('GET', `${base}/3/school-class-report`);
+  it("reads a student's school class message as text", async () => {
+    const message = firstValueFrom(h.service.getSchoolClassMessage(1, 2, 8, 3));
+    const req = h.expectOne('GET', '/ehr/tenants/1/facilities/2/patients/8/school-class-message?groupId=3');
     expect(req.request.responseType).toBe('text');
     req.flush('MSH|^~\\&|EHR');
-    expect(await report).toBe('MSH|^~\\&|EHR');
+    expect(await message).toBe('MSH|^~\\&|EHR');
   });
 
-  it('sends a school class report to the picked registry', async () => {
-    const ack = firstValueFrom(h.service.postSchoolClassReport(1, 2, 3, 'MSH|report', 4));
-    const req = h.expectOne('POST', `${base}/3/school-class-report?registryId=4`);
-    expect(req.request.body).toBe('MSH|report');
+  it("sends a student's school class message to the picked registry", async () => {
+    const url = '/ehr/tenants/1/facilities/2/patients/8/school-class-message';
+    const ack = firstValueFrom(h.service.postSchoolClassMessage(1, 2, 8, 3, 'MSH|message', 4));
+    const req = h.expectOne('POST', `${url}?groupId=3&registryId=4`);
+    expect(req.request.body).toBe('MSH|message');
     req.flush({rawResult: 'MSA|AA'});
     expect((await ack).rawResult).toBe('MSA|AA');
 
-    void firstValueFrom(h.service.postSchoolClassReport(1, 2, 3, 'MSH|report'));
-    h.expectOne('POST', `${base}/3/school-class-report`).flush({});
+    void firstValueFrom(h.service.postSchoolClassMessage(1, 2, 8, 3, 'MSH|message'));
+    h.expectOne('POST', `${url}?groupId=3`).flush({});
   });
 
   it('asks for a random group', async () => {

@@ -433,10 +433,13 @@ mostly homerooms, some courses, a school of the grade's level, the current
 school year), the backend's random group knowing nothing of schools. Its Class
 card is `wide` (a `FormCard` option: the slot a card holding a list takes). The dashboard extends `GroupPage` (`listsSchoolClasses()`)
 and reuses the members table and picker. Its Report to IIS panel
-(`app-school-class-report`) shows the class's HL7v2 report as the backend
-prints it (`GET …/groups/:g/school-class-report`, `SchoolMessagePrinter`, a
-skeleton message), printed again whenever the class changes in the store;
-sending it is not available yet.
+(`app-school-class-report`) is the shared message composer with a school
+class `MessageKindConfig`: the backend prints the report (`GET
+…/groups/:g/school-class-report`, `SchoolMessagePrinter`, a skeleton
+message), printed again whenever the class changes in the store; Send posts
+it as edited to the picked IIS (`POST …?registryId=`, the app's current IIS
+by default) and shows the acknowledgment, which the backend does not store
+(feedback is kept per patient).
 
 The bulk importer (`app-bulk-importer`, on both group pages and the Bulk data
 page) has Compare and merge once its result lists files: the old UI's Bulk

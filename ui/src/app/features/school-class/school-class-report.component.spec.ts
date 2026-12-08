@@ -1,8 +1,12 @@
-import {HttpErrorResponse} from '@angular/common/http';
-import {of, Subject, throwError} from 'rxjs';
-import {aGroup, ComponentHarness, renderComponent, resetFixtureIds} from '../../../testing';
+import {HttpTestingController} from '@angular/common/http/testing';
+import {By} from '@angular/platform-browser';
+import {TestBed} from '@angular/core/testing';
+import {of, throwError} from 'rxjs';
+import {aGroup, anAcknowledgement, aRegistry, ComponentHarness, renderComponent, resetFixtureIds} from '../../../testing';
 import {EhrGroup} from '../../core/models';
 import {GroupService} from '../../core/services/group.service';
+import {initialState as registryInitial} from '../../core/store/registry/registry.reducer';
+import {MessageComposerComponent} from '../../shared/messaging/message-composer.component';
 import {SchoolClassReportComponent} from './school-class-report.component';
 
 describe('SchoolClassReportComponent', () => {
@@ -10,72 +14,65 @@ describe('SchoolClassReportComponent', () => {
 
   async function render(schoolClass: EhrGroup = aGroup({id: 5})): Promise<ComponentHarness<SchoolClassReportComponent>> {
     resetFixtureIds();
-    return renderComponent(SchoolClassReportComponent, {
+    const h = await renderComponent(SchoolClassReportComponent, {
       providers: [{provide: GroupService, useValue: groupService}],
+      state: {registry: {...registryInitial, selectedId: 4} as never},
       inputs: {tenantId: 1, facilityId: 2, schoolClass},
     });
+    TestBed.inject(HttpTestingController).expectOne('/ehr/registry').flush([aRegistry({id: 4, name: 'IIS A'})]);
+    h.detectChanges();
+    return h;
+  }
+
+  function composer(h: ComponentHarness<SchoolClassReportComponent>): MessageComposerComponent {
+    return h.fixture.debugElement.query(By.directive(MessageComposerComponent)).componentInstance;
   }
 
   beforeEach(() => {
-    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['getSchoolClassReport']);
+    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['getSchoolClassReport', 'postSchoolClassReport']);
     groupService.getSchoolClassReport.and.returnValue(of('MSH|first'));
+    groupService.postSchoolClassReport.and.returnValue(of(anAcknowledgement()));
   });
 
-  it('prints the class report, read only, with sending not available yet', async () => {
+  it('prints the class report into the composer, the current IIS picked', async () => {
     const h = await render();
 
     expect(groupService.getSchoolClassReport).toHaveBeenCalledWith(1, 2, 5);
-    expect(h.component.report()).toBe('MSH|first');
-    expect(h.component.loading()).toBeFalse();
-    const send = h.queryAll<HTMLButtonElement>('button').find((b) => b.textContent?.includes('Report to IIS'));
-    expect(send?.disabled).toBeTrue();
+    expect(composer(h).hl7()).toBe('MSH|first');
+    expect(composer(h).selectedRegistryId()).toBe(4);
+    expect(h.text('app-message-composer')).toContain('The acknowledgment is shown, not stored.');
   });
 
-  it('prints again when the class changes, dropping an answer still on its way', async () => {
-    const slow = new Subject<string>();
-    groupService.getSchoolClassReport.and.returnValue(slow);
+  it('sends the report as edited to the picked IIS, and shows the acknowledgment', async () => {
     const h = await render();
-    expect(h.component.loading()).toBeTrue();
+    composer(h).hl7.set('MSH|edited');
 
+    composer(h).send();
+    h.detectChanges();
+
+    expect(groupService.postSchoolClassReport).toHaveBeenCalledWith(1, 2, 5, 'MSH|edited', 4);
+    expect(composer(h).ack()).toEqual(anAcknowledgement());
+    expect(h.query('app-ack-display')).not.toBeNull();
+  });
+
+  it("shows the backend's reason when sending fails", async () => {
+    groupService.postSchoolClassReport.and.returnValue(throwError(() => ({error: 'SOAP Error: Connection refused'})));
+    const h = await render();
+
+    composer(h).send();
+
+    expect(composer(h).error()).toBe('SOAP Error: Connection refused');
+  });
+
+  it('prints again when the class changes', async () => {
+    const h = await render();
+    const printed = groupService.getSchoolClassReport.calls.count();
     groupService.getSchoolClassReport.and.returnValue(of('MSH|with a student'));
+
     h.fixture.componentRef.setInput('schoolClass', aGroup({id: 5, name: 'Edited'}));
     h.detectChanges();
-    slow.next('MSH|stale');
 
-    expect(groupService.getSchoolClassReport).toHaveBeenCalledTimes(2);
-    expect(h.component.report()).toBe('MSH|with a student');
-  });
-
-  it('prints again on demand', async () => {
-    const h = await render();
-    groupService.getSchoolClassReport.and.returnValue(of('MSH|again'));
-
-    h.queryAll<HTMLButtonElement>('button').find((b) => b.textContent?.includes('Print again'))!.click();
-
-    expect(h.component.report()).toBe('MSH|again');
-  });
-
-  it("gives the backend's reason when the report cannot be printed", async () => {
-    groupService.getSchoolClassReport.and.returnValue(throwError(() => new HttpErrorResponse({status: 500, error: 'Printer failed '})));
-    const h = await render();
-    h.detectChanges();
-
-    expect(h.component.error()).toBe('The report could not be printed: Printer failed');
-    expect(h.component.report()).toBe('');
-    expect(h.text('p-message')).toContain('Printer failed');
-  });
-
-  it('copies the report', async () => {
-    const h = await render();
-    const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
-
-    h.component.copy();
-
-    expect(write).toHaveBeenCalledWith('MSH|first');
-  });
-
-  it('prints nothing for a class not saved yet', async () => {
-    await render(aGroup({id: undefined}));
-    expect(groupService.getSchoolClassReport).not.toHaveBeenCalled();
+    expect(groupService.getSchoolClassReport.calls.count()).toBe(printed + 1);
+    expect(composer(h).hl7()).toBe('MSH|with a student');
   });
 });

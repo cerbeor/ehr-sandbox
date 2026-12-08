@@ -36,6 +36,17 @@ describe('GroupService', () => {
     expect(await report).toBe('MSH|^~\\&|EHR');
   });
 
+  it('sends a school class report to the picked registry', async () => {
+    const ack = firstValueFrom(h.service.postSchoolClassReport(1, 2, 3, 'MSH|report', 4));
+    const req = h.expectOne('POST', `${base}/3/school-class-report?registryId=4`);
+    expect(req.request.body).toBe('MSH|report');
+    req.flush({rawResult: 'MSA|AA'});
+    expect((await ack).rawResult).toBe('MSA|AA');
+
+    void firstValueFrom(h.service.postSchoolClassReport(1, 2, 3, 'MSH|report'));
+    h.expectOne('POST', `${base}/3/school-class-report`).flush({});
+  });
+
   it('asks for a random group', async () => {
     const result = firstValueFrom(h.service.getRandom(1, 2));
     h.expectOne('GET', `${base}/$random`).flush(aGroup({id: 4}));

@@ -1,7 +1,7 @@
 import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
-import {BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../models';
+import {AcknowledgementObject, BulkImportStatus, EhrGroup, EhrPatient, Feedback, VaccinationEvent} from '../models';
 import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from './api.base';
 
 @Injectable({providedIn: 'root'})
@@ -141,5 +141,26 @@ export class GroupService extends ApiBase {
    */
   getSchoolClassReport(tenantId: number, facilityId: number, groupId: number): Observable<string> {
     return this.http.get(this.groupsUrl(tenantId, facilityId, `/${groupId}/school-class-report`), TEXT_OPTIONS);
+  }
+
+  /**
+   * Sends a school class report, as typed, to the registry over SOAP
+   * (`POST …/groups/:g/school-class-report?registryId=`): the IIS's
+   * acknowledgment, parsed. It is not stored (feedback is kept per patient).
+   */
+  postSchoolClassReport(
+    tenantId: number,
+    facilityId: number,
+    groupId: number,
+    report: string,
+    registryId?: number,
+  ): Observable<AcknowledgementObject<Feedback>> {
+    let params = new HttpParams();
+    if (registryId && registryId > 0) params = params.set('registryId', registryId);
+    return this.http.post<AcknowledgementObject<Feedback>>(
+      this.groupsUrl(tenantId, facilityId, `/${groupId}/school-class-report`),
+      report,
+      {...JSON_HEADERS, params},
+    );
   }
 }

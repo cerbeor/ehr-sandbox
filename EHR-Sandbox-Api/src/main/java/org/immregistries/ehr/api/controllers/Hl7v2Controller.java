@@ -4,10 +4,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.immregistries.ehr.api.ImmunizationRegistryService;
 import org.immregistries.ehr.api.entities.*;
 import org.immregistries.ehr.api.repositories.AcknowledgmentObjectRepository;
+import org.immregistries.ehr.api.repositories.EhrGroupRepository;
 import org.immregistries.ehr.api.repositories.EhrPatientRepository;
 import org.immregistries.ehr.api.repositories.FeedbackRepository;
 import org.immregistries.ehr.api.repositories.VaccinationEventRepository;
 import org.immregistries.ehr.logic.QbpPrinter;
+import org.immregistries.ehr.logic.SchoolMessagePrinter;
 import org.immregistries.ehr.logic.VxuPrinter;
 import org.immregistries.smm.tester.connectors.Connector;
 import org.immregistries.smm.tester.connectors.SoapConnector;
@@ -37,6 +39,9 @@ public class Hl7v2Controller {
     private QbpPrinter qbpPrinter;
 
     @Autowired
+    private SchoolMessagePrinter schoolMessagePrinter;
+
+    @Autowired
     private FeedbackController feedbackController;
     @Autowired
     private AcknowledgmentObjectRepository acknowledgmentObjectRepository;
@@ -46,6 +51,8 @@ public class Hl7v2Controller {
     private EhrPatientRepository ehrPatientRepository;
     @Autowired
     private VaccinationEventRepository vaccinationEventRepository;
+    @Autowired
+    private EhrGroupRepository ehrGroupRepository;
     @Autowired
     private ImmunizationRegistryService immunizationRegistryService;
 
@@ -79,6 +86,20 @@ public class Hl7v2Controller {
         Facility facility = vaccinationEvent.getAdministeringFacility();
         String vxu = vxuPrinter.buildVxu(facility, patient, Set.of(vaccinationEvent));
         return ResponseEntity.ok(vxu);
+    }
+
+    /**
+     * The school class report of a group (SchoolMessagePrinter, a skeleton until
+     * the message is defined), sent by the group's facility. Any group of the
+     * facility is printed, school class or not: a sandbox may send wrong data.
+     */
+    @GetMapping(GROUP_ID_PATH + "/school-class-report")
+    public ResponseEntity<String> schoolClassReport(@PathVariable(FACILITY_ID) Integer facilityId,
+                                                    @PathVariable(GROUP_ID) Integer groupId) {
+        EhrGroup schoolClass = ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
+        String report = schoolMessagePrinter.buildSchoolClassReport(schoolClass.getFacility(), schoolClass);
+        return ResponseEntity.ok(report);
     }
 
     /**

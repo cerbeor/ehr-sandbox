@@ -23,12 +23,11 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 
-/** The school class report's skeleton: MSH, then a PID per student; the class's own segment is still to write. */
+/** The school class message's skeleton, one per student: MSH, then the student's PID; the class's segment is still to write. */
 @ExtendWith(MockitoExtension.class)
 class SchoolMessagePrinterTest {
 
@@ -77,20 +76,20 @@ class SchoolMessagePrinterTest {
     }
 
     @Test
-    void printsTheHeaderThenOnePidPerStudentInIdOrder() {
+    void printsTheHeaderThenTheStudentsPid() {
         lenient().when(codeMapManager.getCodeMap()).thenReturn(codeMap);
         Facility facility = new Facility();
         facility.setId(1);
         facility.setNameDisplay("Clinic");
+        EhrPatient ada = student(4, "Ada", "Lovelace");
         EhrGroup group = schoolClass();
-        group.setPatientList(new LinkedHashSet<>(List.of(student(9, "Grace", "Hopper"), student(4, "Ada", "Lovelace"))));
+        group.setPatientList(new LinkedHashSet<>(List.of(student(9, "Grace", "Hopper"), ada)));
 
-        List<String> segments = Arrays.asList(printer.buildSchoolClassReport(facility, group).split("\r"));
+        List<String> segments = Arrays.asList(printer.buildStudentMessage(facility, group, ada).split("\r"));
 
-        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID", "PID");
+        assertThat(segments).extracting(s -> s.substring(0, 3)).containsExactly("MSH", "PID");
         assertThat(segments.get(0).split("\\|")[8]).isEqualTo(SchoolMessagePrinter.MESSAGE_TYPE);
-        assertThat(segments.get(1)).startsWith("PID|1|").contains("Lovelace^Ada");
-        assertThat(segments.get(2)).startsWith("PID|2|").contains("Hopper^Grace");
+        assertThat(segments.get(1)).startsWith("PID|1|").contains("Lovelace^Ada").doesNotContain("Hopper");
     }
 
     @Test
@@ -107,14 +106,5 @@ class SchoolMessagePrinterTest {
         assertThat(SchoolMessagePrinter.schoolYear(group)).contains(year);
         assertThat(SchoolMessagePrinter.isSchoolClass(group)).isTrue();
         assertThat(SchoolMessagePrinter.isSchoolClass(new EhrGroup())).isFalse();
-    }
-
-    @Test
-    void aClassWithoutStudentsHasOnlyItsHeader() {
-        lenient().when(codeMapManager.getCodeMap()).thenReturn(codeMap);
-        EhrGroup group = schoolClass();
-        group.setPatientList(Set.of());
-
-        assertThat(printer.buildSchoolClassReport(new Facility(), group).split("\r")).hasSize(1);
     }
 }

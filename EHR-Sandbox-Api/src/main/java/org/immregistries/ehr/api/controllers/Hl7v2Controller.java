@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -89,47 +90,56 @@ public class Hl7v2Controller {
     }
 
     /**
-     * The school class report of a group (SchoolMessagePrinter, a skeleton until
-     * the message is defined), sent by the group's facility. Any group of the
-     * facility is printed, school class or not: a sandbox may send wrong data.
+     * The school class message of a student (SchoolMessagePrinter, a skeleton
+     * until the message is defined): one message per student, reporting their
+     * class `groupId`, sent by the student's facility. The class must be one of
+     * the facility's groups; the patient need not be one of its members, nor
+     * the group a school class: a sandbox may send wrong data.
      */
-    @GetMapping(GROUP_ID_PATH + "/school-class-report")
-    public ResponseEntity<String> schoolClassReport(@PathVariable(FACILITY_ID) Integer facilityId,
-                                                    @PathVariable(GROUP_ID) Integer groupId) {
+    @GetMapping(PATIENT_ID_PATH + "/school-class-message")
+    public ResponseEntity<String> schoolClassMessage(@PathVariable(FACILITY_ID) Integer facilityId,
+                                                     @PathVariable(PATIENT_ID) Integer patientId,
+                                                     @RequestParam(GROUP_ID) Integer groupId) {
         EhrGroup schoolClass = ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
-        String report = schoolMessagePrinter.buildSchoolClassReport(schoolClass.getFacility(), schoolClass);
-        return ResponseEntity.ok(report);
+        EhrPatient student = ehrPatientRepository.findById(patientId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No patient found"));
+        String message = schoolMessagePrinter.buildStudentMessage(student.getFacility(), schoolClass, student);
+        return ResponseEntity.ok(message);
     }
 
+
     /**
-     * Sends a group's school class report through SOAP to the registry, as
+     * Sends a student's school class message through SOAP to the registry, as
      * typed in the body (it may be edited, or wrong on purpose). The
-     * acknowledgment is answered, not stored: feedback is kept per patient,
-     * and a report is about a whole class.
+     * acknowledgment and its feedback are stored on the student, as a VXU's,
+     * but tied to none of their vaccinations.
      *
      * @param registryId ImmunizationRegistryId of receiver
+     * @param groupId    the student's class
      * @param message    Hl7v2 message in body
      * @return Response entity with Acknowledgement object or Error message
      */
-    @PostMapping(GROUP_ID_PATH + "/school-class-report")
-    public ResponseEntity<?> schoolClassReportSend(@RequestParam(REGISTRY_ID) Integer registryId,
-                                                   @PathVariable(FACILITY_ID) Integer facilityId,
-                                                   @PathVariable(GROUP_ID) Integer groupId,
-                                                   @RequestBody String message) {
+    @PostMapping(PATIENT_ID_PATH + "/school-class-message")
+    public ResponseEntity<?> schoolClassMessageSend(@RequestParam(REGISTRY_ID) Integer registryId,
+                                                    @PathVariable(FACILITY_ID) Integer facilityId,
+                                                    @PathVariable(PATIENT_ID) Integer patientId,
+                                                    @RequestParam(GROUP_ID) Integer groupId,
+                                                    @RequestBody String message) {
         ehrGroupRepository.findByFacilityIdAndId(facilityId, groupId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No group found"));
         ImmunizationRegistry immunizationRegistry = immunizationRegistryService.getImmunizationRegistry(registryId);
         try {
             Connector connector = getConnector(immunizationRegistry);
             String ack = connector.submitMessage(message, false);
-            AcknowledgmentObject acknowledgmentObject = processAck(registryId, Optional.of(facilityId), Optional.empty(), Optional.empty(), message, ack);
+            AcknowledgmentObject acknowledgmentObject = processAck(registryId, Optional.of(facilityId), Optional.of(patientId), List.of(), message, ack);
             return ResponseEntity.ok(acknowledgmentObject);
         } catch (Exception e1) {
             logger.error("ERROR {}", "SOAP Client", e1);
             return ResponseEntity.internalServerError().body("SOAP Error: " + e1.getMessage());
         }
     }
+
 
     /**
      * @param registryId ImmunizationRegistryId of receiver
@@ -222,23 +232,26 @@ public class Hl7v2Controller {
     }
 
     public AcknowledgmentObject processAck(Integer registryId, Optional<Integer> facilityId, Optional<Integer> patientId, Optional<Integer> vaccinationId, String message, String ack) {
-        AcknowledgmentObject acknowledgmentObject;
+        List<VaccinationEvent> vaccinations;
         if (vaccinationId.isEmpty() && patientId.isPresent()) {
-            acknowledgmentObject = feedbackController.extractAckInfo(
-                    Optional.of(registryId),
-                    facilityId,
-                    patientId,
-                    vaccinationEventRepository.findByPatientId(patientId.get()),
-                    ack);
-
+            vaccinations = vaccinationEventRepository.findByPatientId(patientId.get());
         } else {
-            acknowledgmentObject = feedbackController.extractAckInfo(
-                    Optional.of(registryId),
-                    facilityId,
-                    patientId,
-                    vaccinationId,
-                    ack);
+            vaccinations = vaccinationId.flatMap(vaccinationEventRepository::findById).stream().toList();
         }
+        return processAck(registryId, facilityId, patientId, vaccinations, message, ack);
+    }
+
+    /**
+     * Reads the registry's acknowledgment, tied to `vaccinations`, and stores it
+     * with its feedback when it is about a facility's patient.
+     */
+    public AcknowledgmentObject processAck(Integer registryId, Optional<Integer> facilityId, Optional<Integer> patientId, List<VaccinationEvent> vaccinations, String message, String ack) {
+        AcknowledgmentObject acknowledgmentObject = feedbackController.extractAckInfo(
+                Optional.of(registryId),
+                facilityId,
+                patientId,
+                vaccinations,
+                ack);
         acknowledgmentObject.setRawSource(message);
         if (facilityId.isPresent() && patientId.isPresent()) {
             acknowledgmentObject = acknowledgmentObjectRepository.save(acknowledgmentObject);

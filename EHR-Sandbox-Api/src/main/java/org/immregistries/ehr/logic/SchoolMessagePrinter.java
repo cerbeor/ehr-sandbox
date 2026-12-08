@@ -6,17 +6,15 @@ import org.immregistries.ehr.api.entities.Facility;
 import org.immregistries.ehr.api.entities.embedabbles.EhrGroupCharacteristic;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Skeleton of the school class report: a school class (an EHR group with the
- * reserved code SCHOOL_CLASS_CODE) and its students, sent to the IIS as an
- * HL7v2 message still to be defined. For now it prints the MSH, a placeholder
- * for the class's own segment(s), and one PID per student. Not called by any
- * endpoint yet.
+ * Skeleton of the school class message: one HL7v2 message per student,
+ * reporting that student's school class (an EHR group with the reserved code
+ * SCHOOL_CLASS_CODE) to the IIS. The message is still to be defined: for now
+ * it prints the MSH, the student's PID, and a placeholder for the class's
+ * segment(s).
  *
  * The class's school data are group characteristics of SCHOOL_CLASS_SYSTEM,
  * one per field, as the UI saves them (ui/src/app/features/school-class/school-class.model.ts):
@@ -53,39 +51,21 @@ public class SchoolMessagePrinter extends HL7printer {
         return group != null && SCHOOL_CLASS_CODE.equals(group.getCode());
     }
 
-    public String buildSchoolClassReport(Facility facility, EhrGroup schoolClass) {
+    /** The message reporting `student` in `schoolClass`, sent by `facility`. */
+    public String buildStudentMessage(Facility facility, EhrGroup schoolClass, EhrPatient student) {
         StringBuilder sb = new StringBuilder();
         createMSH(sb, MESSAGE_TYPE, PROFILE_ID, facility);
-        printSchoolClass(sb, schoolClass);
-        int count = 0;
-        for (EhrPatient student : students(schoolClass)) {
-            count++;
-            printStudent(sb, student, count, facility);
-        }
+        printQueryPID(sb, student, 1);
+        printSchoolClass(sb, schoolClass, student);
         return sb.toString();
     }
 
     /**
-     * TODO the segment(s) carrying the class: school name and id, grade,
-     * section, teacher, kind and subject, school year (see characteristic and
-     * schoolYear). Prints nothing yet.
+     * TODO the segment(s) carrying the student's class: school name and id,
+     * grade, section, teacher, kind and subject, school year (see
+     * characteristic and schoolYear). Prints nothing yet.
      */
-    protected void printSchoolClass(StringBuilder sb, EhrGroup schoolClass) {
-    }
-
-    /** One student: their PID, as in a VXU. TODO any segment the report adds per student (e.g. enrollment). */
-    protected void printStudent(StringBuilder sb, EhrPatient student, int pidCount, Facility facility) {
-        printQueryPID(sb, student, pidCount);
-    }
-
-    /** The class's students, in a stable order (by id). */
-    protected List<EhrPatient> students(EhrGroup schoolClass) {
-        if (schoolClass.getPatientList() == null) {
-            return List.of();
-        }
-        return schoolClass.getPatientList().stream()
-                .sorted(Comparator.comparing(EhrPatient::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+    protected void printSchoolClass(StringBuilder sb, EhrGroup schoolClass, EhrPatient student) {
     }
 
     /** The value of a school characteristic (CLASS_KIND, GRADE…), "" when the class has none. */

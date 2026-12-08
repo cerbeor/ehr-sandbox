@@ -1,5 +1,5 @@
 import {Component, signal} from '@angular/core';
-import {FormControl, FormGroup} from '@angular/forms';
+import {FormArray, FormControl, FormGroup} from '@angular/forms';
 import {renderComponent} from '../../../testing';
 import {FormConfig, FormType} from './form-config';
 import {EntityFormComponent} from './entity-form.component';
@@ -56,5 +56,27 @@ describe('EntityFormComponent fill random', () => {
     h.detectChanges();
 
     expect(h.query('.fill-random')).toBeNull();
+  });
+});
+
+describe('EntityFormComponent card widths', () => {
+  @Component({
+    standalone: true,
+    imports: [EntityFormComponent],
+    template: `<app-entity-form [config]="config" [form]="form" />`,
+  })
+  class WideHostComponent {
+    readonly config = [
+      {title: 'Class', wide: true, fields: [{type: FormType.text, title: 'Name', attributeName: 'name'}]},
+      {title: 'School', fields: [{type: FormType.text, title: 'School', attributeName: 'school'}]},
+      {title: 'Tags', fields: [{type: FormType.list, title: 'Tag', attributeName: 'tags', itemFields: []}]},
+    ] as unknown as FormConfig<never>;
+    readonly form = new FormGroup({name: new FormControl(''), school: new FormControl(''), tags: new FormArray([])});
+  }
+
+  it('widens a card asked to be wide, as a card holding a list', async () => {
+    const h = await renderComponent(WideHostComponent);
+
+    expect(h.queryAll<HTMLElement>('app-form-card').map((card) => card.classList.contains('card--wide'))).toEqual([true, false, true]);
   });
 });

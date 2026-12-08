@@ -6,8 +6,10 @@ import {GRADE_OPTIONS, KIND_OPTIONS, SchoolClass} from '../school-class.model';
 export const SCHOOL_CLASS_FORM_CONFIG: FormCard<SchoolClass>[] = [
   {
     title: 'Class',
+    // Wide, so its fields are long enough for a class name, a school name or a teacher.
+    wide: true,
     fields: [
-      {type: FormType.text, title: 'Name', attributeName: 'name', required: true},
+      {type: FormType.text, title: 'Name', attributeName: 'name', required: true, span: 2},
       {type: FormType.select, title: 'Kind', attributeName: 'kind', options: KIND_OPTIONS},
       {
         type: FormType.text,
@@ -18,7 +20,7 @@ export const SCHOOL_CLASS_FORM_CONFIG: FormCard<SchoolClass>[] = [
       {type: FormType.select, title: 'Grade', attributeName: 'grade', options: GRADE_OPTIONS},
       {type: FormType.text, title: 'Section', attributeName: 'section'},
       {type: FormType.text, title: 'Teacher', attributeName: 'teacher'},
-      {type: FormType.textarea, title: 'Description', attributeName: 'description'},
+      {type: FormType.textarea, title: 'Description', attributeName: 'description', span: 3},
     ],
   },
   {

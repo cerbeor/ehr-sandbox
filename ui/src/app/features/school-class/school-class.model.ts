@@ -47,8 +47,8 @@ const TEXT_CHARACTERISTICS = {
 const YEAR_CHARACTERISTIC = 'school-year';
 
 export const KIND_OPTIONS: FormOption[] = [
-  {code: 'homeroom', display: 'Homeroom (grade class)'},
-  {code: 'course', display: 'Optional course (e.g. a language class)'},
+  {code: 'homeroom', display: 'Homeroom', definition: "The grade's class"},
+  {code: 'course', display: 'Optional course', definition: 'e.g. a language class'},
 ];
 
 /** Pre-kindergarten to grade 12, coded as in CEDS (PK, KG, 01–12). */

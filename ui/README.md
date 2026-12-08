@@ -428,7 +428,10 @@ of the system `urn:ehr-sandbox:school-class`, one per filled field, the school
 year as the characteristic's period (`school-class.model.ts` converts both
 ways and keeps other systems' characteristics), so the FHIR Group carries them
 too. Their form (`app-school-class-form`) has no remote IIS: a class is never
-created on an IIS. The dashboard extends `GroupPage` (`listsSchoolClasses()`)
+created on an IIS. Its Fill random is made in the UI (`school-class.random.ts`:
+mostly homerooms, some courses, a school of the grade's level, the current
+school year), the backend's random group knowing nothing of schools. Its Class
+card is `wide` (a `FormCard` option: the slot a card holding a list takes). The dashboard extends `GroupPage` (`listsSchoolClasses()`)
 and reuses the members table and picker; its Report to IIS panel is a
 placeholder for the HL7v2 school class message, not written yet.
 

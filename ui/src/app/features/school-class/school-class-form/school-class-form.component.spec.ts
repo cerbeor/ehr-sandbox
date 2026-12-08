@@ -67,6 +67,27 @@ describe('SchoolClassFormComponent', () => {
     expect([put.id, put.name, put.code]).toEqual([3, '5th grade A', SCHOOL_CLASS_CODE]);
   });
 
+  it('offers Fill random when creating, filling a whole class', async () => {
+    const h = await render();
+    expect(h.query('.fill-random')).not.toBeNull();
+
+    h.component.fillRandom();
+
+    const value = h.component.form().getRawValue();
+    expect([value.name, value.schoolName, value.grade, value.teacher].every(Boolean)).toBeTrue();
+    expect(value.yearStart instanceof Date).toBeTrue();
+  });
+
+  it('does not offer Fill random on an edit', async () => {
+    const h = await render(aGroup({id: 3, code: SCHOOL_CLASS_CODE}));
+    expect(h.query('.fill-random')).toBeNull();
+  });
+
+  it('lays the Class card wide', async () => {
+    const h = await render();
+    expect(h.queryAll<HTMLElement>('app-form-card').map((card) => card.classList.contains('card--wide'))).toEqual([true, false, false, true]);
+  });
+
   it('fills the form from edited JSON', async () => {
     const h = await render();
     h.component.applyJson({name: 'From JSON', teacher: 'Mr. Chen'});

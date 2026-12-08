@@ -55,7 +55,7 @@ import {FormEngineService} from './form-engine.service';
             <div class="cards">
               @for (card of config(); track card.title) {
                 <app-form-card
-                  [class.card--wide]="hasList(card)"
+                  [class.card--wide]="card.wide || hasList(card)"
                   [card]="card"
                   [form]="form()"
                   [comparison]="comparison()"

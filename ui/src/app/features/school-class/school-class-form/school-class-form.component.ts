@@ -10,6 +10,7 @@ import {EntityFormComponent} from '../../../shared/forms/entity-form.component';
 import {FormEngineService} from '../../../shared/forms/form-engine.service';
 import {FormFooterComponent} from '../../../shared/forms/form-footer.component';
 import {SchoolClass, toSchoolClass, toSchoolClassGroup} from '../school-class.model';
+import {randomSchoolClass} from '../school-class.random';
 import {SCHOOL_CLASS_FORM_CONFIG} from './school-class-form.config';
 
 /**
@@ -25,7 +26,7 @@ import {SCHOOL_CLASS_FORM_CONFIG} from './school-class-form.config';
   template: `
     <form [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
-        <app-entity-form [config]="config" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
+        <app-entity-form [allowRandom]="isCreating()" (fillRandom)="fillRandom()" [config]="config" [form]="form()" [liftRequired]="liftRequired()" (jsonChange)="applyJson($event)" />
         @if (saveError(); as error) {
           <p-message severity="error" [text]="error" styleClass="full-width" />
         }
@@ -67,6 +68,11 @@ export class SchoolClassFormComponent {
     effect(() => {
       this.engine.reset(this.form(), this.config, toSchoolClass(this.schoolClass()));
     });
+  }
+
+  /** A random class: its school, grade, teacher and the current school year. */
+  fillRandom(): void {
+    this.engine.reset(this.form(), this.config, randomSchoolClass());
   }
 
   applyJson(value: Record<string, unknown>): void {

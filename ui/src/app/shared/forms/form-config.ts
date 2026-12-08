@@ -118,6 +118,8 @@ export interface FormCard<T = Record<string, unknown>, F = T> {
   path?: string;
   /** Explanatory note rendered under the card. */
   note?: string;
+  /** Takes a wide slot of the form's grid, as a card holding a list does, so its fields are longer. */
+  wide?: boolean;
   fields: FormField<F>[];
   hl7Location?: Hl7Location;
 }

@@ -10,7 +10,8 @@ import org.immregistries.ehr.api.repositories.AcknowledgmentObjectRepository;
 import org.immregistries.ehr.api.repositories.EhrPatientRepository;
 import org.immregistries.ehr.api.repositories.FeedbackRepository;
 import org.immregistries.ehr.api.repositories.VaccinationEventRepository;
-import org.immregistries.ehr.logic.HL7printer;
+import org.immregistries.ehr.logic.QbpPrinter;
+import org.immregistries.ehr.logic.VxuPrinter;
 import org.immregistries.smm.tester.connectors.Connector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +37,10 @@ public class FhirMessagingController {
     private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
     @Autowired
-    private HL7printer hl7printer;
+    private VxuPrinter vxuPrinter;
+
+    @Autowired
+    private QbpPrinter qbpPrinter;
     @Autowired
     @Qualifier("fhirContextR4")
     private FhirContext fhirContextR4;
@@ -60,7 +64,7 @@ public class FhirMessagingController {
         EhrPatient ehrPatient = ehrPatientRepository.findById(patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No patient found"));
         Facility facility = ehrPatient.getFacility();
-        String qbp = hl7printer.buildQbp(facility, ehrPatient);
+        String qbp = qbpPrinter.buildQbp(facility, ehrPatient);
         MessageParser messageParser = new MessageParser();
         try {
             Bundle bundle = messageParser.convert(qbp);
@@ -75,7 +79,7 @@ public class FhirMessagingController {
         EhrPatient ehrPatient = ehrPatientRepository.findById(patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No patient found"));
         Facility facility = ehrPatient.getFacility();
-        String vxu = hl7printer.buildVxu(facility, ehrPatient, ehrPatient.getVaccinationEvents());
+        String vxu = vxuPrinter.buildVxu(facility, ehrPatient, ehrPatient.getVaccinationEvents());
         MessageParser messageParser = new MessageParser();
         try {
             Bundle bundle = messageParser.convert(vxu);
@@ -93,7 +97,7 @@ public class FhirMessagingController {
         Vaccine vaccine = vaccinationEvent.getVaccine();
         EhrPatient patient = vaccinationEvent.getPatient();
         Facility facility = vaccinationEvent.getAdministeringFacility();
-        String vxu = hl7printer.buildVxu(facility, patient, Set.of(vaccinationEvent));
+        String vxu = vxuPrinter.buildVxu(facility, patient, Set.of(vaccinationEvent));
 
         MessageParser messageParser = new MessageParser();
         try {

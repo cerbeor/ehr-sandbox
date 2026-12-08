@@ -39,7 +39,7 @@ public class FhirTransactionWriterR4 implements IFhirTransactionWriter {
     @Autowired
     ResourceIdentificationService resourceIdentificationService;
     @Autowired
-    HL7printer hl7printer;
+    VxuPrinter vxuPrinter;
 
 
     /**
@@ -56,7 +56,7 @@ public class FhirTransactionWriterR4 implements IFhirTransactionWriter {
         bundle.setType(Bundle.BundleType.TRANSACTION);
         {
             StringBuilder sb = new StringBuilder();
-            hl7printer.createMSH(sb, "VXU^V04^VXU_V04", "Z22", facility);
+            vxuPrinter.createMSH(sb, "VXU^V04^VXU_V04", "Z22", facility);
             msh = sb.toString();
         }
 

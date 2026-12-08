@@ -7,7 +7,8 @@ import org.immregistries.ehr.api.repositories.AcknowledgmentObjectRepository;
 import org.immregistries.ehr.api.repositories.EhrPatientRepository;
 import org.immregistries.ehr.api.repositories.FeedbackRepository;
 import org.immregistries.ehr.api.repositories.VaccinationEventRepository;
-import org.immregistries.ehr.logic.HL7printer;
+import org.immregistries.ehr.logic.QbpPrinter;
+import org.immregistries.ehr.logic.VxuPrinter;
 import org.immregistries.smm.tester.connectors.Connector;
 import org.immregistries.smm.tester.connectors.SoapConnector;
 import org.slf4j.Logger;
@@ -30,7 +31,10 @@ public class Hl7v2Controller {
     private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
     @Autowired
-    private HL7printer hl7printer;
+    private VxuPrinter vxuPrinter;
+
+    @Autowired
+    private QbpPrinter qbpPrinter;
 
     @Autowired
     private FeedbackController feedbackController;
@@ -51,7 +55,7 @@ public class Hl7v2Controller {
         EhrPatient ehrPatient = ehrPatientRepository.findById(patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No patient found"));
         Facility facility = ehrPatient.getFacility();
-        String qbp = hl7printer.buildQbp(facility, ehrPatient);
+        String qbp = qbpPrinter.buildQbp(facility, ehrPatient);
         return ResponseEntity.ok(qbp);
     }
 
@@ -61,7 +65,7 @@ public class Hl7v2Controller {
         EhrPatient ehrPatient = ehrPatientRepository.findById(patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_ACCEPTABLE, "No patient found"));
         Facility facility = ehrPatient.getFacility();
-        String vxu = hl7printer.buildVxu(facility, ehrPatient, ehrPatient.getVaccinationEvents());
+        String vxu = vxuPrinter.buildVxu(facility, ehrPatient, ehrPatient.getVaccinationEvents());
         return ResponseEntity.ok(vxu);
     }
 
@@ -73,7 +77,7 @@ public class Hl7v2Controller {
         Vaccine vaccine = vaccinationEvent.getVaccine();
         EhrPatient patient = vaccinationEvent.getPatient();
         Facility facility = vaccinationEvent.getAdministeringFacility();
-        String vxu = hl7printer.buildVxu(facility, patient, Set.of(vaccinationEvent));
+        String vxu = vxuPrinter.buildVxu(facility, patient, Set.of(vaccinationEvent));
         return ResponseEntity.ok(vxu);
     }
 

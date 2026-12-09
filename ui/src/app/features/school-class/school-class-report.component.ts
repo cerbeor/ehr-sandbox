@@ -11,6 +11,23 @@ import {MessageKindConfig} from '../../shared/messaging/message-kind.config';
 import {memberRows} from '../group/group-view';
 
 /**
+ * The school class message as a message kind: the student is the context's
+ * patient; the backend prints it (`GET …/patients/:p/school-class-message?groupId=`)
+ * and sends it (`POST …?groupId=&registryId=`), storing the acknowledgment
+ * on the student. Used by the report panel and the students table's Message tool.
+ */
+export function schoolClassMessageKind(groupService: GroupService, groupId: number): MessageKindConfig {
+  return {
+    label: 'School class message',
+    placeholder: 'The message is printed when a student is picked.',
+    hint: "A VXU (Z22) reporting no vaccination, with the student's grade in an OBX, after the roster prototype: some of its fields are still open. The acknowledgment is stored with the student's feedback.",
+    generate: (ctx) => groupService.getSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId),
+    send: (ctx, _vaccinationId, message, registryId) =>
+      groupService.postSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId, message, registryId),
+  };
+}
+
+/**
  * A school class's report to the IIS: one HL7v2 message per student. Pick a
  * student; the shared message composer shows the message the backend prints
  * for them (`GET …/patients/:p/school-class-message?groupId=`,
@@ -92,15 +109,7 @@ export class SchoolClassReportComponent {
 
   /** A new kind for each version of the class and each student, so the composer prints the message again. */
   readonly kind = computed<MessageKindConfig>(() => {
-    const groupId = this.schoolClass().id ?? -1;
     this.studentId();
-    return {
-      label: 'School class message',
-      placeholder: 'The message is printed when a student is picked.',
-      hint: "A VXU (Z22) reporting no vaccination, with the student's grade in an OBX, after the roster prototype: some of its fields are still open. The acknowledgment is stored with the student's feedback.",
-      generate: (ctx) => this.groupService.getSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId),
-      send: (ctx, _vaccinationId, message, registryId) =>
-        this.groupService.postSchoolClassMessage(ctx.tenantId, ctx.facilityId, ctx.patientId, groupId, message, registryId),
-    };
+    return schoolClassMessageKind(this.groupService, this.schoolClass().id ?? -1);
   });
 }

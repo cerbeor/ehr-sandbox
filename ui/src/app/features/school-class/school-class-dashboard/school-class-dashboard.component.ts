@@ -14,7 +14,10 @@ import {GroupActions} from '../../../core/store/group/group.actions';
 import {GroupMembersComponent, MemberRow} from '../../group/group-view';
 import {SchoolClassFormComponent} from '../school-class-form/school-class-form.component';
 import {SchoolClassInfoComponent} from '../school-class-info.component';
-import {SchoolClassReportComponent} from '../school-class-report.component';
+import {SchoolClassReportComponent, schoolClassMessageKind} from '../school-class-report.component';
+import {MessageComposerComponent} from '../../../shared/messaging/message-composer.component';
+import {MessagingContext} from '../../../core/services/fhir/messaging.service';
+import {selectCurrentRegistryId} from '../../../core/store/registry/registry.selectors';
 import {StudentEnrollmentFormComponent} from '../student-enrollment-form/student-enrollment-form.component';
 import {gradeLabel, kindLabel, schoolYearLabel, toSchoolClass} from '../school-class.model';
 
@@ -40,7 +43,8 @@ interface SchoolClassRow extends DataRow {
  * The report panel prints and sends the class's HL7v2 message, one per
  * student (SchoolClassReportComponent). Each student's enrollment (its
  * period, grade period, own school year, exit reason) is edited from the
- * students table.
+ * students table, whose rows open on their tools: Message (the student's
+ * school class message, in a dialog), Edit enrollment, Remove.
  */
 @Component({
   selector: 'app-school-class-dashboard',
@@ -60,6 +64,7 @@ interface SchoolClassRow extends DataRow {
     SchoolClassInfoComponent,
     SchoolClassReportComponent,
     StudentEnrollmentFormComponent,
+    MessageComposerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -136,6 +141,7 @@ interface SchoolClassRow extends DataRow {
               (add)="addPatient()"
               (remove)="removeMember($event)"
               (edit)="enrolling.set($event)"
+              (message)="messaging.set($event)"
             />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
@@ -207,6 +213,20 @@ interface SchoolClassRow extends DataRow {
         }
       </p-dialog>
 
+      <p-dialog
+        [header]="'School class message – ' + (messaging()?.name ?? 'the student')"
+        [visible]="!!messaging()"
+        (visibleChange)="$event || messaging.set(null)"
+        [modal]="true"
+        [draggable]="false"
+        [dismissableMask]="false"
+        styleClass="messaging-dialog"
+      >
+        @if (messaging()) {
+          <app-message-composer [context]="messagingContext()" [kind]="messageKind()" [registryId]="currentRegistryId()" />
+        }
+      </p-dialog>
+
       <sui-json-viewer-dialog [header]="jsonTitle()" />
     </div>
   `,
@@ -263,6 +283,17 @@ export class SchoolClassDashboardComponent extends GroupPage {
     this.editingGroup.set(undefined);
     this.formOpen.set(true);
   }
+
+  /** The student whose school class message the dialog prints and sends (the Message tool). */
+  readonly messaging = signal<MemberRow | null>(null);
+  readonly messagingContext = computed<MessagingContext>(() => ({
+    tenantId: this.tenantId(),
+    facilityId: this.facilityId(),
+    patientId: this.messaging()?.id ?? -1,
+  }));
+  readonly messageKind = computed(() => schoolClassMessageKind(this.groupService, this.groupId()));
+  /** The app's current IIS, picked by default in the dialog, as in the report panel. */
+  readonly currentRegistryId = this.store.selectSignal(selectCurrentRegistryId);
 
   /** The student whose enrollment is being edited. */
   readonly enrolling = signal<MemberRow | null>(null);

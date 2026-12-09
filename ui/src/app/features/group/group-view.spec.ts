@@ -32,24 +32,43 @@ describe('group-view', () => {
       return renderComponent(GroupMembersComponent, {inputs: {members: memberRows(schoolClass), kind}});
     }
 
-    it("shows a school class's enrollments, and edits one", async () => {
-      const h = await render('schoolClass');
-      let edited: MemberRow | undefined;
-      h.component.edit.subscribe((row) => (edited = row));
+    function openRow(h: ComponentHarness<GroupMembersComponent>, name: string): void {
+      h.queryAll<HTMLTableRowElement>('tbody tr').find((tr) => tr.textContent?.includes(name))!.click();
+      h.detectChanges();
+    }
 
-      expect(h.queryAll<HTMLElement>('th').map((th) => th.textContent?.trim())).toEqual(['MRN', 'Name', 'Enrolled', 'Status', '']);
+    function tool(h: ComponentHarness<GroupMembersComponent>, label: string): HTMLButtonElement {
+      return h.queryAll<HTMLButtonElement>('sui-record-tools button').find((b) => b.textContent?.trim() === label)!;
+    }
+
+    it("shows a school class's enrollments, without inline buttons", async () => {
+      const h = await render('schoolClass');
+
+      expect(h.queryAll<HTMLElement>('th').map((th) => th.textContent?.trim()).filter(Boolean)).toEqual(['MRN', 'Name', 'Enrolled', 'Status']);
       expect(h.text('tbody')).toContain('Sep 1, 2026 – Jun 15, 2027');
       expect(h.text('tbody')).toContain('Transferred to a public school in a different state');
-      h.query<HTMLButtonElement>('button[aria-label="Edit the enrollment of Grace Hopper"]')!.click();
+      expect(h.query('tbody button[aria-label^="Remove"]')).toBeNull();
+    });
 
-      expect(edited?.id).toBe(9);
+    it("opens a student's row on their tools, each emitting the student", async () => {
+      const h = await render('schoolClass');
+      const emitted: string[] = [];
+      h.component.message.subscribe((row) => emitted.push(`message ${row.id}`));
+      h.component.edit.subscribe((row) => emitted.push(`edit ${row.id}`));
+      h.component.remove.subscribe((row: MemberRow) => emitted.push(`remove ${row.id}`));
+
+      openRow(h, 'Grace Hopper');
+      for (const label of ['Message', 'Edit enrollment', 'Remove']) tool(h, label).click();
+
+      expect(emitted).toEqual(['message 9', 'edit 9', 'remove 9']);
     });
 
     it("keeps a plain group's members to their MRN and name, without enrollment", async () => {
       const h = await render('group');
 
       expect(h.queryAll<HTMLElement>('th').map((th) => th.textContent?.trim())).toEqual(['MRN', 'Name', '']);
-      expect(h.query('button[aria-label^="Edit the enrollment"]')).toBeNull();
+      expect(h.query('tbody button[aria-label="Remove Ada Lovelace from the group"]')).not.toBeNull();
+      expect(h.query('sui-record-tools')).toBeNull();
     });
   });
 });

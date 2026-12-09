@@ -3,12 +3,13 @@ import {ChangeDetectionStrategy, Component, computed, input, output} from '@angu
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
-import {DataColumn, DataRow, DataTableComponent} from '@cerbeor/sandbox-ui/ui';
+import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {EhrGroup, EhrPatient, GroupMember} from '../../core/models';
 import {parseApiDate} from '../../shared/util/date';
 import {exitReasonLabel} from '../school-class/school-class.model';
 import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
 import {recordSearchText} from '../../shared/util/search-text';
+import {STUDENT_TOOLS, StudentToolAction} from '../../shared/components/record-tools/record-tools.config';
 
 export interface MemberRow extends DataRow {
   /** The whole record's values, for the search box (recordSearchText). */
@@ -75,11 +76,15 @@ const MEMBER_TEXTS = {
   },
 };
 
-/** A group's members, with Add patient in the toolbar and a remove button per row. */
+/**
+ * A group's members, with Add patient in the toolbar and a remove button per
+ * row. A school class's students instead open, as the summary tables' rows do,
+ * on their tools: Message, Edit enrollment, Remove.
+ */
 @Component({
   selector: 'app-group-members',
   standalone: true,
-  imports: [DatePipe, ButtonModule, TagModule, TooltipModule, DataTableComponent],
+  imports: [DatePipe, ButtonModule, TagModule, TooltipModule, DataTableComponent, RecordToolsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <sui-data-table
@@ -90,7 +95,7 @@ const MEMBER_TEXTS = {
       [searchFields]="['searchText']"
       [searchPlaceholder]="text().search"
       [emptyMessage]="text().empty"
-      [clickable]="false"
+      [clickable]="kind() === 'schoolClass'"
     >
       <ng-container toolbar>
         <p-button
@@ -119,18 +124,6 @@ const MEMBER_TEXTS = {
             }
           }
           @case ('remove') {
-            @if (kind() === 'schoolClass') {
-              <p-button
-                icon="pi pi-pencil"
-                size="small"
-                severity="secondary"
-                [text]="true"
-                pTooltip="Edit the enrollment"
-                tooltipPosition="left"
-                [ariaLabel]="'Edit the enrollment of ' + row.name"
-                (onClick)="edit.emit(row)"
-              />
-            }
             <p-button
               icon="pi pi-times"
               size="small"
@@ -147,6 +140,11 @@ const MEMBER_TEXTS = {
           }
         }
       </ng-template>
+      @if (kind() === 'schoolClass') {
+        <ng-template #expansion let-row>
+          <sui-record-tools [tools]="studentTools" (toolSelect)="onStudentTool($event, row)" />
+        </ng-template>
+      }
     </sui-data-table>
   `,
   styles: `
@@ -163,6 +161,16 @@ export class GroupMembersComponent {
   readonly remove = output<MemberRow>();
   /** A school class's student: edit their enrollment. */
   readonly edit = output<MemberRow>();
+  /** A school class's student: print and send their school class message. */
+  readonly message = output<MemberRow>();
+
+  readonly studentTools = STUDENT_TOOLS;
+
+  onStudentTool(action: StudentToolAction, row: MemberRow): void {
+    if (action === 'message') this.message.emit(row);
+    else if (action === 'enrollment') this.edit.emit(row);
+    else this.remove.emit(row);
+  }
 
   /** A school class's students show their enrollment and its status too. */
   readonly columns = computed(() => (this.kind() === 'schoolClass' ? SCHOOL_CLASS_MEMBER_COLUMNS : GROUP_MEMBER_COLUMNS));
@@ -179,7 +187,6 @@ const SCHOOL_CLASS_MEMBER_COLUMNS: DataColumn[] = [
   {field: 'name', header: 'Name'},
   {field: 'enrolled', header: 'Enrolled'},
   {field: 'status', header: 'Status', width: '9rem'},
-  {field: 'remove', header: '', noSort: true, width: '6rem'},
 ];
 
 /** A group's identity: name, description, type, code, IIS, characteristics, identifiers. */

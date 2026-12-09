@@ -57,6 +57,16 @@ describe('SchoolClassDashboardComponent', () => {
     });
   }
 
+  /** Opens a student's row in the students table on its tools. */
+  function openStudent(h: Harness, name: string): void {
+    h.queryAll<HTMLTableRowElement>('app-group-members tbody tr').find((tr) => tr.textContent?.includes(name))!.click();
+    h.detectChanges();
+  }
+
+  function studentTool(h: Harness, label: string): HTMLButtonElement {
+    return h.queryAll<HTMLButtonElement>('app-group-members sui-record-tools button').find((b) => b.textContent?.trim() === label)!;
+  }
+
   function navigateSpy(h: Harness): jasmine.Spy {
     return spyOn(h.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
   }
@@ -90,7 +100,7 @@ describe('SchoolClassDashboardComponent', () => {
     const h = await render(11);
 
     expect(h.component.members().map((m) => m.name)).toEqual(['Ada Lovelace']);
-    expect(h.query('app-group-members button[aria-label="Remove Ada Lovelace from the class"]')).not.toBeNull();
+    expect(h.text('app-group-members tbody')).toContain('Ada Lovelace');
     expect(h.text('app-school-class-info')).toContain('Lincoln Elementary');
     expect(h.text('app-school-class-info')).toContain('Grade 5');
     expect(groupService.getSchoolClassMessage).toHaveBeenCalledWith(1, 2, 31, 11);
@@ -107,7 +117,8 @@ describe('SchoolClassDashboardComponent', () => {
     const h = await render(11);
     const dispatch = spyOn(h.store, 'dispatch').and.callThrough();
 
-    h.query<HTMLButtonElement>('app-group-members button[aria-label="Edit the enrollment of Ada Lovelace"]')!.click();
+    openStudent(h, 'Ada Lovelace');
+    studentTool(h, 'Edit enrollment').click();
     h.detectChanges();
 
     expect(h.component.enrolling()?.id).toBe(31);
@@ -119,6 +130,47 @@ describe('SchoolClassDashboardComponent', () => {
 
     expect(dispatch).toHaveBeenCalledWith(GroupActions.loadGroupSuccess({group: saved}));
     expect(h.component.enrolling()).toBeNull();
+  });
+
+  it("opens a student's row on Message, Edit enrollment and Remove", async () => {
+    const h = await render(11);
+
+    openStudent(h, 'Ada Lovelace');
+
+    expect(h.queryAll<HTMLButtonElement>('app-group-members sui-record-tools button').map((b) => b.textContent?.trim())).toEqual([
+      'Message',
+      'Edit enrollment',
+      'Remove',
+    ]);
+  });
+
+  it("opens a student's school class message in a dialog from their row's Message tool", async () => {
+    const h = await render(11);
+    const printed = groupService.getSchoolClassMessage.calls.count();
+
+    openStudent(h, 'Ada Lovelace');
+    studentTool(h, 'Message').click();
+    h.detectChanges();
+
+    expect(h.component.messaging()?.id).toBe(31);
+    expect(h.component.messagingContext()).toEqual({tenantId: 1, facilityId: 2, patientId: 31});
+    expect(document.body.querySelector('.p-dialog-title')?.textContent).toContain('School class message – Ada Lovelace');
+    expect(document.body.querySelector('.messaging-dialog app-message-composer')).not.toBeNull();
+    expect(groupService.getSchoolClassMessage.calls.count()).toBeGreaterThan(printed);
+    expect(groupService.getSchoolClassMessage.calls.mostRecent().args).toEqual([1, 2, 31, 11]);
+  });
+
+  it("removes a student from their row's Remove tool", async () => {
+    const h = await render(11);
+    const emptied = aGroup({id: 11, code: SCHOOL_CLASS_CODE, patientList: []});
+    groupService.removeMember.and.returnValue(of(emptied));
+    const dispatch = spyOn(h.store, 'dispatch').and.callThrough();
+
+    openStudent(h, 'Ada Lovelace');
+    studentTool(h, 'Remove').click();
+
+    expect(groupService.removeMember).toHaveBeenCalledWith(1, 2, 11, 31);
+    expect(dispatch).toHaveBeenCalledWith(GroupActions.loadGroupSuccess({group: emptied}));
   });
 
   it('does not show an ordinary group as a class', async () => {

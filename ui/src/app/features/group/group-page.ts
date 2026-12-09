@@ -23,7 +23,7 @@ export abstract class GroupPage {
   protected readonly store = inject(Store);
   protected readonly router = inject(Router);
   protected readonly messageService = inject(MessageService);
-  private readonly groupService = inject(GroupService);
+  protected readonly groupService = inject(GroupService);
   private readonly fhirResourceService = inject(FhirResourceService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);

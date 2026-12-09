@@ -433,8 +433,11 @@ mostly homerooms, some courses, a school of the grade's level, the current
 school year), the backend's random group knowing nothing of schools. Its Class
 card is `wide` (a `FormCard` option: the slot a card holding a list takes). The dashboard extends `GroupPage` (`listsSchoolClasses()`)
 and reuses the members table and picker; for a school class the table adds
-each student's enrollment (from the group's `members`: period and status) and
-a pencil opening `app-student-enrollment-form` (enrollment and grade periods,
+each student's enrollment (from the group's `members`: period and status),
+and its rows open, as the summary tables' do, on `STUDENT_TOOLS`: Message
+(a dialog with the message composer on the student's school class
+message, `schoolClassMessageKind`, as the Report to IIS panel's), Remove, and Edit enrollment, opening
+`app-student-enrollment-form` (enrollment and grade periods,
 the student's own school year, a CEDS exit or withdrawal type), saved through `PUT
 …/groups/:g/$enrollment?patientId=`. A student added to a class is enrolled
 for the class's school year. Its Report to IIS panel

@@ -48,6 +48,10 @@ export const routes: Routes = [
         path: 'vxu-steps',
         loadChildren: () => import('./features/vxu-steps/vxu-steps.routes').then(m => m.VXU_STEPS_ROUTES),
       },
+      {
+        path: 'group-steps',
+        loadChildren: () => import('./features/group-steps/group-steps.routes').then(m => m.GROUP_STEPS_ROUTES),
+      },
       ...CONTEXT_FREE_ROUTES,
       {
         path: 't/:tenantId',

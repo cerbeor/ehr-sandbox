@@ -106,8 +106,13 @@ export class GroupFormComponent {
   readonly liftRequired = signal(false);
   readonly saveError = signal<string | null>(null);
 
-  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
-  private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  /** The tenant and facility, when not the url's (the group steps tutorial has none in its url). */
+  readonly tenantId = input<number | undefined>(undefined);
+  readonly facilityId = input<number | undefined>(undefined);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeFacilityId = this.store.selectSignal(selectRouteFacilityId);
+  protected readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
+  protected readonly effectiveFacilityId = computed(() => this.facilityId() ?? this.routeFacilityId());
   private readonly registries = this.store.selectSignal(selectAllRegistries);
   private readonly registryEntities = this.store.selectSignal(selectRegistryEntities);
 
@@ -120,7 +125,11 @@ export class GroupFormComponent {
    * backend's update cannot move a group to another IIS (it would leave the
    * EHR's copy on the old one, or duplicate it), so it is shown, not picked.
    */
-  readonly registryId = linkedSignal<number | null>(() => registryIdOf(this.group()?.immunizationRegistry));
+  /** The IIS a new group starts linked to (the group steps tutorial passes the current one). */
+  readonly defaultRegistryId = input<number | null | undefined>(undefined);
+  readonly registryId = linkedSignal<number | null>(() =>
+    this.isCreating() ? (this.defaultRegistryId() ?? null) : registryIdOf(this.group()?.immunizationRegistry),
+  );
   readonly registryName = computed(() => {
     const id = this.registryId();
     if (!id) return 'No remote IIS';
@@ -143,8 +152,8 @@ export class GroupFormComponent {
 
   /** Random groups come without an IIS: the pick stays as it is. */
   fillRandom(): void {
-    const tid = this.tenantId();
-    const fid = this.facilityId();
+    const tid = this.effectiveTenantId();
+    const fid = this.effectiveFacilityId();
     if (tid <= 0 || fid <= 0) return;
     this.groupService.getRandom(tid, fid).subscribe((random) => {
       this.engine.reset(this.form(), this.config, random);
@@ -183,8 +192,8 @@ export class GroupFormComponent {
     const existing = this.group();
     this.saving.set(true);
     this.saveError.set(null);
-    const tid = this.tenantId();
-    const fid = this.facilityId();
+    const tid = this.effectiveTenantId();
+    const fid = this.effectiveFacilityId();
 
     // The backend answers a failed IIS call as plain text (e.g. the IIS is
     // unreachable): show it rather than the generic HTTP status line.

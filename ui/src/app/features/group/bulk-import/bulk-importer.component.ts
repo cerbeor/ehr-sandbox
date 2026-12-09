@@ -70,8 +70,13 @@ export class BulkImporterComponent {
   readonly canCompare = computed(() => manifestFiles(this.importStatus()?.result).length > 0);
   readonly compareTarget = signal<BulkCompareTarget | null>(null);
 
-  private readonly tenantId = this.store.selectSignal(selectRouteTenantId);
-  private readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  /** The tenant and facility, when not the url's (the group steps tutorial has none in its url). */
+  readonly tenantId = input<number | undefined>(undefined);
+  readonly facilityId = input<number | undefined>(undefined);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeFacilityId = this.store.selectSignal(selectRouteFacilityId);
+  protected readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
+  protected readonly effectiveFacilityId = computed(() => this.facilityId() ?? this.routeFacilityId());
   private readonly groupEntities = this.store.selectSignal(selectGroupEntities);
 
   constructor() {
@@ -85,7 +90,7 @@ export class BulkImporterComponent {
   }
 
   private ctx() {
-    return {tenantId: this.tenantId(), facilityId: this.facilityId(), groupId: this.groupId()};
+    return {tenantId: this.effectiveTenantId(), facilityId: this.effectiveFacilityId(), groupId: this.groupId()};
   }
 
   kickoff(): void {

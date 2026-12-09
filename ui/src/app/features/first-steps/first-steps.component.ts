@@ -112,6 +112,7 @@ import {tenantLabel} from '../../core/store/tenant/tenant-label';
                 <h3>Other step by step tutorials</h3>
                 <ul>
                   <li><a routerLink="/vxu-steps">Produce VXU step by step</a></li>
+                  <li><a routerLink="/group-steps">Build a group step by step</a></li>
                 </ul>
               </div>
             </ng-template>

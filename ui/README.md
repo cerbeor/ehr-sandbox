@@ -669,9 +669,17 @@ top bar's right side keeps its width (sandbox-ui 0.14.1's topbar).
 On the tutorials (routes with `data: {tutorial: true}`, read by
 `selectIsTutorialPage`) the top bar shows a note instead of its tenant and
 facility selects: the tutorial's own steps choose them.
+Group Step by step (`/group-steps`, `features/group-steps`) ports the old
+UI's group tutorial on the same `wizard/` primitives as VXU Step by step:
+environment, facility, IIS, patients, sending them to the IIS (the facility's
+transaction Bundle, `app-facility-fhir-send-dialog`), group, members, bulk
+import. The group form, picker and bulk importer take optional `tenantId` and
+`facilityId` inputs, falling back to the url's (the tutorial's url has none),
+and the group form a `defaultRegistryId` (the old tutorial started a new group
+on the current IIS).
 
 The group form picks the remote IIS in its footer, between Cancel and Create
-group, as the old UI did, with no default. Only a new group gets the selector:
+group, as the old UI did, with no default (but in Group Step by step). Only a new group gets the selector:
 the backend's update cannot move a group to another IIS (the EHR's copy stays
 on the old one, or a duplicate is created), so an edited group shows its IIS
 and always sends it back. The backend creates or updates the group on that IIS

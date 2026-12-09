@@ -134,8 +134,13 @@ export class GroupPickerComponent {
   private readonly patientService = inject(PatientService);
   private readonly messageService = inject(MessageService);
 
-  readonly tenantId = this.store.selectSignal(selectRouteTenantId);
-  readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
+  /** The tenant and facility, when not the url's (the group steps tutorial has none in its url). */
+  readonly tenantId = input<number | undefined>(undefined);
+  readonly facilityId = input<number | undefined>(undefined);
+  private readonly routeTenantId = this.store.selectSignal(selectRouteTenantId);
+  private readonly routeFacilityId = this.store.selectSignal(selectRouteFacilityId);
+  protected readonly effectiveTenantId = computed(() => this.tenantId() ?? this.routeTenantId());
+  protected readonly effectiveFacilityId = computed(() => this.facilityId() ?? this.routeFacilityId());
   readonly groupId = input.required<number>();
   /** After each add, with the group as the backend answered it. */
   readonly added = output<EhrGroup>();
@@ -184,8 +189,8 @@ export class GroupPickerComponent {
 
   constructor() {
     effect(() => {
-      const tid = this.tenantId();
-      const fid = this.facilityId();
+      const tid = this.effectiveTenantId();
+      const fid = this.effectiveFacilityId();
       if (tid > 0 && fid > 0) {
         this.loading.set(true);
         this.patientService.readPatients(tid, fid).subscribe({
@@ -202,8 +207,8 @@ export class GroupPickerComponent {
 
   /** Adds one patient and stays open. `force` sends it even for a member. */
   add(row: PickerRow, force = false): void {
-    const tid = this.tenantId();
-    const fid = this.facilityId();
+    const tid = this.effectiveTenantId();
+    const fid = this.effectiveFacilityId();
     const gid = this.groupId();
     const pid = row.patient.id;
     if (tid <= 0 || fid <= 0 || gid <= 0 || !pid || this.isSending(pid)) return;

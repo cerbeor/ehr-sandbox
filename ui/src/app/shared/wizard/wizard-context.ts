@@ -9,7 +9,7 @@ import {TenantActions} from '../../core/store/tenant/tenant.actions';
 import {VaccinationActions} from '../../core/store/vaccination/vaccination.actions';
 
 /**
- * Wizard-owned context. Every global wizard (today only /vxu-steps) needs this
+ * Wizard-owned context. Every global wizard (/vxu-steps, /group-steps) needs this
  * because `ContextEffects` only reacts to route params and does nothing on a
  * global route. Extracting it here keeps the `chosenTenant → loadFacilities →
  * chosenFacility → loadPatients → …` cascade in one place.

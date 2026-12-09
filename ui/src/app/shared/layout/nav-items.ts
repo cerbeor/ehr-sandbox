@@ -212,6 +212,13 @@ export const NAV_SECTIONS: EhrNavSection[] = [
         tooltip: 'Build a VXU message step by step',
         scope: 'global',
       },
+      {
+        label: 'Group Step by step',
+        icon: 'pi pi-users',
+        path: ['/group-steps'],
+        tooltip: 'Send patients to an IIS, group them there, bulk import the group',
+        scope: 'global',
+      },
     ],
   },
 ];

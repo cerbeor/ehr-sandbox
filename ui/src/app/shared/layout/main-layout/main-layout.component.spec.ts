@@ -35,7 +35,7 @@ describe('MainLayoutComponent sidebar', () => {
   it('shows only global items when no tenant is selected', async () => {
     const h = await render();
 
-    expect(labels(h)).toEqual(['Home', 'All Tenants', 'IIS Settings', 'First steps', 'VXU Step by step']);
+    expect(labels(h)).toEqual(['Home', 'All Tenants', 'IIS Settings', 'First steps', 'VXU Step by step', 'Group Step by step']);
   });
 
   it('pins the global pages at the top and the tutorials at the bottom', async () => {
@@ -59,7 +59,7 @@ describe('MainLayoutComponent sidebar', () => {
     expect(nestedIn('Messaging')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(nestedIn('Quality')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(texts('.sidebar-bottom .nav-group .p-panelmenu-header-label')).toEqual(['Tutorials']);
-    expect(texts('.sidebar-bottom .p-panelmenu-item-label')).toEqual(['First steps', 'VXU Step by step']);
+    expect(texts('.sidebar-bottom .p-panelmenu-item-label')).toEqual(['First steps', 'VXU Step by step', 'Group Step by step']);
   });
 
   it('shows the Tenant group without its Facility group until a facility is in the url', async () => {

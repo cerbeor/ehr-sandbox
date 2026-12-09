@@ -476,8 +476,24 @@ its bare id (`resolvePatientReferences`). Message is the
 message dialog on `schoolClassMessageKind` with a Class picker when the
 student is in several, one message per class.
 
-The bulk importer (`app-bulk-importer`, on both group pages and the Bulk data
-page) has Compare and merge once its result lists files: the old UI's Bulk
+The bulk importer (`app-bulk-importer`, on both group pages, the Bulk data
+page and Group Step by step) is an asynchronous client. The backend kicks the
+IIS's `$export` off, then asks the IIS in a thread (up to 30 times, following
+`Retry-After`) and keeps the group's status; the importer reads that status
+when it shows, and every 3 s while the IIS prepares the files
+(`bulk-import-state.ts`: idle, running, stalled after 30 checks, ready). It
+shows a four-step timeline (requested, preparing, files ready, review and
+merge) with relative times, one main button per state (Start import, Ask the
+IIS now, Review and merge; the rest in a "⋯" menu), and the manifest as a
+table of files (type, count, name) with a preview of each file's first
+records, the IIS's error files noted. Kickoff answers the IIS's HTTP code,
+not a status, so the status is read right after. Start is off, with the
+reason, for a group without IIS or without an identifier from it (the
+backend finds the group on the IIS by that identifier). Not yet: the
+backend has no failed state (a remote error ends its thread, the status
+stays running) and keeps no record of the exchanges.
+
+Review and merge (once the manifest lists files) opens the old UI's Bulk
 import merging menu, `features/group/bulk-import/bulk-compare-dialog`. It
 reads the export's files through `POST …/groups/:g/$import-view-result` (the
 file's url as the body), the Patient file before the Immunization file:

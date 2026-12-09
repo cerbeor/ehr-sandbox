@@ -36,6 +36,8 @@ describe('GroupDashboardComponent', () => {
       'getGroupBulkImportStatus',
       'groupBulkImportStatusForceRefresh',
     ]);
+    // The bulk importer reads the group's import when it shows: none.
+    groupService.getGroupBulkImportStatus.and.returnValue(of(null) as never);
     fhirResources = jasmine.createSpyObj<FhirResourceService>('FhirResourceService', ['getGroupResource']);
     return renderComponent(GroupDashboardComponent, {
       providers: [

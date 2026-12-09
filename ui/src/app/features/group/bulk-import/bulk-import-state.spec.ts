@@ -1,0 +1,69 @@
+import {aGroup, aHumanName, aPatient, aRegistry, aVaccinationEvent} from '../../../../testing';
+import {fileName, importBlocker, importPhase, MAX_ATTEMPTS, readManifest, recordLabel, relativeTime} from './bulk-import-state';
+
+describe('bulk import state', () => {
+  it('tells where an import is from the backend status', () => {
+    expect(importPhase(null)).toBe('idle');
+    expect(importPhase({})).toBe('idle');
+    expect(importPhase({status: 'Started', lastAttemptCount: 0})).toBe('running');
+    expect(importPhase({status: 'In Progress', lastAttemptCount: 4})).toBe('running');
+    expect(importPhase({status: 'In Progress', lastAttemptCount: MAX_ATTEMPTS})).toBe('stalled');
+    expect(importPhase({status: 'done', result: '{}'})).toBe('ready');
+    expect(importPhase({status: 'whatever', result: '{}'})).toBe('ready');
+  });
+
+  it('reads a manifest without trusting it: files, error files, export time', () => {
+    const manifest = JSON.stringify({
+      transactionTime: '2026-12-09T10:00:00Z',
+      output: [{type: 'Patient', url: 'http://iis/bulk/Patient.ndjson', count: 2}, {type: 'Immunization'}, 'junk', null],
+      error: [{type: 'OperationOutcome', url: 'http://iis/bulk/errors.ndjson'}],
+    });
+
+    expect(readManifest(manifest)).toEqual({
+      transactionTime: '2026-12-09T10:00:00Z',
+      files: [{type: 'Patient', url: 'http://iis/bulk/Patient.ndjson', count: 2}],
+      errors: [{type: 'OperationOutcome', url: 'http://iis/bulk/errors.ndjson', count: undefined}],
+    });
+    expect(readManifest('{"output": "nope", "transactionTime": 3}')).toEqual({transactionTime: undefined, files: [], errors: []});
+    expect(readManifest('not json')).toBeNull();
+    expect(readManifest('42')).toBeNull();
+    expect(readManifest(undefined)).toBeNull();
+  });
+
+  it("names a file after its url's end", () => {
+    expect(fileName('http://iis/bulk/Patient.ndjson?x=1')).toBe('Patient.ndjson');
+    expect(fileName('http://iis/bulk/123/')).toBe('123');
+    expect(fileName('')).toBe('');
+  });
+
+  it('says how long ago, coarser as time goes', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z');
+    expect(relativeTime(now - 2000, now)).toBe('just now');
+    expect(relativeTime(now - 12_000, now)).toBe('12 s ago');
+    expect(relativeTime(now - 3 * 60_000, now)).toBe('3 min ago');
+    expect(relativeTime('2026-12-09T10:00:00Z', now)).toBe('2 h ago');
+    expect(relativeTime(now - 3 * 86_400_000, now)).toBe(new Date(now - 3 * 86_400_000).toLocaleDateString());
+    expect(relativeTime(now + 10_000, now)).toBe('just now');
+    expect(relativeTime(undefined, now)).toBe('');
+    expect(relativeTime('not a date', now)).toBe('');
+  });
+
+  it('blocks an import for a group without IIS, or that its IIS gave no identifier', () => {
+    expect(importBlocker(undefined)).toBeNull();
+    expect(importBlocker(aGroup({immunizationRegistry: undefined}))).toContain('not linked to an IIS');
+    expect(importBlocker(aGroup({immunizationRegistry: aRegistry(), identifiers: []}))).toContain('no identifier');
+    expect(importBlocker(aGroup({immunizationRegistry: aRegistry(), identifiers: [{system: 's', value: 'g1'}]}))).toBeNull();
+  });
+
+  it('labels a previewed patient or immunization', () => {
+    expect(recordLabel(aPatient({names: [aHumanName({nameFirst: 'Ada', nameLast: 'Lovelace'})], birthDate: '2015-01-01T12:00:00Z' as never}))).toBe(
+      'Ada Lovelace · 2015-01-01',
+    );
+    expect(recordLabel(aPatient({names: [], birthDate: undefined}))).toBe('Patient');
+    const shot = aVaccinationEvent();
+    shot.vaccine = {...shot.vaccine, vaccineCvxCode: '08', administeredDate: '2024-06-01T00:00:00Z' as never};
+    expect(recordLabel(shot)).toBe('CVX 08 · 2024-06-01');
+    shot.vaccine = {...shot.vaccine, vaccineCvxCode: '', administeredDate: undefined};
+    expect(recordLabel(shot)).toBe('Immunization');
+  });
+});

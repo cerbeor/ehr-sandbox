@@ -1,126 +1,240 @@
 import {MessageService} from 'primeng/api';
-import {of, throwError} from 'rxjs';
-import {aGroup, ComponentHarness, renderComponent, resetFixtureIds, setSelector} from '../../../../testing';
+import {of, Subject, throwError} from 'rxjs';
+import {aGroup, aHumanName, aPatient, aRegistry, ComponentHarness, renderComponent, resetFixtureIds, setSelector} from '../../../../testing';
+import {BulkImportStatus} from '../../../core/models';
 import {GroupService} from '../../../core/services/group.service';
 import {selectGroupEntities} from '../../../core/store/group/group.selectors';
+import {POLL_MS} from './bulk-import-state';
 import {BulkImporterComponent} from './bulk-importer.component';
 
 describe('BulkImporterComponent', () => {
+  const linked = aGroup({id: 3, name: 'Cohort A', immunizationRegistry: aRegistry({id: 9}), identifiers: [{system: 's', value: 'g1'}]});
+  /** Exported just now: made for each test. */
+  const aManifest = () => JSON.stringify({
+    transactionTime: new Date().toISOString(),
+    output: [
+      {type: 'Patient', url: 'http://iis/bulk/Patient.ndjson', count: 2},
+      {type: 'Immunization', url: 'http://iis/bulk/Immunization.ndjson'},
+    ],
+    error: [{type: 'OperationOutcome', url: 'http://iis/bulk/errors.ndjson'}],
+  });
+
+  let manifest: string;
   let groupService: jasmine.SpyObj<GroupService>;
   let h: ComponentHarness<BulkImporterComponent>;
   let toast: jasmine.Spy;
 
-  beforeEach(async () => {
+  beforeEach(() => (manifest = aManifest()));
+
+  async function render(status: BulkImportStatus | null = null): Promise<void> {
     resetFixtureIds();
     groupService = jasmine.createSpyObj<GroupService>('GroupService', [
       'groupBulkImportKickoff',
       'getGroupBulkImportStatus',
       'groupBulkImportStatusForceRefresh',
+      'getGroupBulkViewResult',
     ]);
+    groupService.getGroupBulkImportStatus.and.returnValue(of(status as BulkImportStatus));
     h = await renderComponent(BulkImporterComponent, {
       providers: [{provide: GroupService, useValue: groupService}],
       state: {route: {tenantId: 1, facilityId: 2}},
       inputs: {groupId: 3},
     });
+    setSelector(h.store, selectGroupEntities, {3: linked});
+    h.detectChanges();
     toast = spyOn(h.fixture.debugElement.injector.get(MessageService), 'add');
-  });
-
-  function buttons(): HTMLButtonElement[] {
-    return h.queryAll<HTMLButtonElement>('.bulk-actions p-button button');
   }
 
-  it('starts with no status and no result to view', () => {
-    expect(h.text('.placeholder')).toBe('No import has been started for this group.');
-    expect(buttons().map((b) => [b.textContent?.trim(), b.disabled])).toEqual([
-      ['Initiate import', false],
-      ['Check status', false],
-      ['Force refresh', false],
-      ['View result', true],
-      ['Compare and merge', true],
+  afterEach(() => h?.fixture.destroy());
+
+  function steps(): string[] {
+    return h.queryAll<HTMLElement>('.timeline li').map((li) => `${li.className.replace('step', '').trim() || 'todo'}: ${li.querySelector('.title')?.textContent?.trim()}`);
+  }
+
+  function actionLabels(): string[] {
+    return h.queryAll<HTMLButtonElement>('.actions button').map((b) => b.textContent?.trim() || b.getAttribute('aria-label') || '');
+  }
+
+  function menuLabels(): string[] {
+    return h.component.menuItems().map((i) => `${i.label}${i.disabled ? ' (off)' : ''}`);
+  }
+
+  it("reads the group's import on arrival, and offers Start when there is none", async () => {
+    await render();
+
+    expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledWith(1, 2, 3);
+    expect(h.component.phase()).toBe('idle');
+    expect(steps()).toEqual(['todo: Export requested', 'todo: IIS preparing the files', 'todo: Files ready', 'todo: Review and merge']);
+    expect(h.text('.timeline')).toContain('Not started');
+    expect(actionLabels()).toEqual(['Start import']);
+    expect(h.query('.files')).toBeNull();
+  });
+
+  it('starts an import, then reads its status by itself while the IIS prepares the files', async () => {
+    await render();
+    jasmine.clock().install();
+    try {
+      groupService.groupBulkImportKickoff.and.returnValue(of(202 as unknown as BulkImportStatus));
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'Started', lastAttemptCount: 0, lastAttemptTime: Date.now()}));
+
+      h.queryAll<HTMLButtonElement>('.actions button')[0].click();
+      h.detectChanges();
+
+      expect(groupService.groupBulkImportKickoff).toHaveBeenCalledWith(1, 2, 3);
+      expect(h.component.phase()).toBe('running');
+      expect(steps().slice(0, 2)).toEqual(['step--done: Export requested', 'step--active: IIS preparing the files']);
+      expect(h.text('.timeline')).toContain('Asked just now');
+      expect(h.text('.timeline')).toContain('Waiting for its first answer');
+      expect(h.text('.live')).toBe('Checking every 3 s');
+      expect(actionLabels()).toEqual(['Ask the IIS now']);
+
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'In Progress', lastAttemptCount: 4, lastAttemptTime: Date.now()}));
+      jasmine.clock().tick(POLL_MS);
+      h.detectChanges();
+      expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledTimes(3);
+      expect(h.text('.timeline')).toContain('Asked 4 of 30 times · last just now');
+
+      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'done', result: manifest}));
+      jasmine.clock().tick(POLL_MS);
+      h.detectChanges();
+      expect(h.component.phase()).toBe('ready');
+
+      // Done: no more reading.
+      jasmine.clock().tick(POLL_MS * 3);
+      expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledTimes(4);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('shows the files ready: the manifest as a table, error files noted, Review and merge first', async () => {
+    await render({status: 'done', result: manifest});
+
+    expect(steps()).toEqual(['step--done: Export requested', 'step--done: IIS preparing the files', 'step--done: Files ready', 'step--active: Review and merge']);
+    expect(h.text('.timeline')).toContain('2 files · exported just now');
+    expect(h.queryAll<HTMLElement>('.files tbody tr').map((tr) => tr.innerText.replace(/\s+/g, ' ').trim())).toEqual([
+      'Patient 2 Patient.ndjson',
+      'Immunization — Immunization.ndjson',
     ]);
+    expect(h.text('.file-errors')).toContain('1 error file (errors.ndjson)');
+    expect(actionLabels()).toEqual(['Review and merge', 'More import actions']);
+    expect(menuLabels()).toEqual(['View the manifest', 'Ask the IIS again', 'Start a new import']);
+
+    h.component.compare();
+    expect(h.component.compareTarget()).toEqual({tenantId: 1, facilityId: 2, groupId: 3, label: 'Cohort A', result: manifest});
+
+    h.component.menuItems()[0].command!({});
+    expect([h.component.resultOpen(), h.component.resultText()]).toEqual([true, manifest]);
   });
 
-  it('kicks an import off and shows its status', () => {
-    groupService.groupBulkImportKickoff.and.returnValue(of({status: 'in-progress', lastAttemptCount: 1}));
-    h.component.kickoff();
+  it("previews a file's first records, read once, and reports a file it cannot read", async () => {
+    await render({status: 'done', result: manifest});
+    const ada = aPatient({names: [aHumanName({nameFirst: 'Ada', nameLast: 'Lovelace'})], birthDate: '2015-01-01T12:00:00Z' as never});
+    const many = Array.from({length: 7}, () => ada);
+    groupService.getGroupBulkViewResult.and.returnValue(of(many));
+
+    h.query<HTMLButtonElement>('button[aria-label="Preview Patient.ndjson"]')!.click();
     h.detectChanges();
-    expect(groupService.groupBulkImportKickoff).toHaveBeenCalledWith(1, 2, 3);
-    expect(h.text('.bulk-status')).toContain('in-progress');
-    expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Import kicked off'}));
+
+    expect(groupService.getGroupBulkViewResult).toHaveBeenCalledWith(1, 2, 3, 'http://iis/bulk/Patient.ndjson');
+    expect(h.queryAll<HTMLElement>('.preview-row li').length).toBe(5);
+    expect(h.text('.preview-row li')).toBe('Ada Lovelace · 2015-01-01');
+    expect(h.text('.preview-row')).toContain('and 2 more');
+    expect(h.query<HTMLElement>('.files tbody tr')!.innerText.replace(/\s+/g, ' ')).toContain('Patient 7');
+
+    h.component.togglePreview({type: 'Patient', url: 'http://iis/bulk/Patient.ndjson'});
+    h.component.togglePreview({type: 'Patient', url: 'http://iis/bulk/Patient.ndjson'});
+    expect(groupService.getGroupBulkViewResult).toHaveBeenCalledTimes(1);
+
+    groupService.getGroupBulkViewResult.and.returnValue(throwError(() => new Error('404')));
+    h.component.togglePreview({type: 'Immunization', url: 'http://iis/bulk/Immunization.ndjson'});
+    h.detectChanges();
+    expect(h.text('.preview-row')).toContain('Could not read the file: 404');
+
+    groupService.getGroupBulkViewResult.and.returnValue(of([]));
+    h.component.togglePreview({type: 'Patient', url: 'http://iis/bulk/Patient.ndjson'});
+    h.component.togglePreview({type: 'Immunization', url: 'http://iis/bulk/Immunization.ndjson'});
+    h.detectChanges();
+    expect(h.text('.preview-row')).toBe('No records in this file.');
   });
 
-  it('reports a failed kickoff', () => {
+  it('says when the EHR stopped asking, and offers to ask again or start anew', async () => {
+    await render({status: 'In Progress', lastAttemptCount: 30, lastAttemptTime: Date.now()});
+    groupService.groupBulkImportStatusForceRefresh.and.returnValue(of({status: 'done', result: manifest}));
+
+    expect(steps()[1]).toBe('step--stalled: IIS preparing the files');
+    expect(h.text('.timeline')).toContain('No files after 30 checks');
+    expect(actionLabels()).toEqual(['Ask the IIS now', 'More import actions']);
+    expect(menuLabels()).toEqual(['Start a new import']);
+
+    h.queryAll<HTMLButtonElement>('.actions button')[0].click();
+
+    expect(groupService.groupBulkImportStatusForceRefresh).toHaveBeenCalledWith(1, 2, 3);
+    expect(h.component.phase()).toBe('ready');
+  });
+
+  it('turns Start off, saying why, for a group without IIS or without its identifier', async () => {
+    await render();
+    setSelector(h.store, selectGroupEntities, {3: aGroup({id: 3, immunizationRegistry: undefined})});
+    h.detectChanges();
+
+    expect(h.query<HTMLButtonElement>('.actions button')!.disabled).toBeTrue();
+    expect(h.text('.blocker')).toContain('not linked to an IIS');
+    h.component.kickoff();
+    expect(groupService.groupBulkImportKickoff).not.toHaveBeenCalled();
+
+    setSelector(h.store, selectGroupEntities, {3: aGroup({id: 3, immunizationRegistry: aRegistry(), identifiers: []})});
+    h.detectChanges();
+    expect(h.text('.blocker')).toContain('no identifier');
+  });
+
+  it('reports a failed start or status read, and stops reading', async () => {
+    await render();
     groupService.groupBulkImportKickoff.and.returnValue(throwError(() => new Error('No IIS')));
     h.component.kickoff();
-    expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Kickoff failed', detail: 'No IIS'}));
-  });
+    expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Import failed to start', detail: 'No IIS'}));
+    expect(h.component.starting()).toBeFalse();
 
-  it('checks the status, forced or not, and opens a finished result', () => {
-    groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'in-progress'}));
-    groupService.groupBulkImportStatusForceRefresh.and.returnValue(of({status: 'completed', result: '{"output":[]}'}));
-
-    h.component.checkStatus(false);
-    expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledWith(1, 2, 3);
-    h.component.viewResult();
-    expect(h.component.resultOpen()).toBeFalse();
-    expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'No result available'}));
-
-    h.component.checkStatus(true);
-    expect(groupService.groupBulkImportStatusForceRefresh).toHaveBeenCalledWith(1, 2, 3);
-    h.component.viewResult();
-    expect([h.component.resultOpen(), h.component.resultText()]).toEqual([true, '{"output":[]}']);
-  });
-
-  it('reports a failed status check', () => {
     groupService.getGroupBulkImportStatus.and.returnValue(throwError(() => new Error('Gone')));
     h.component.checkStatus(false);
     expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Status check failed', detail: 'Gone'}));
   });
 
-  it("forgets the previous group's status for another group", () => {
-    groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: '{}'}));
-    h.component.checkStatus(false);
+  it("forgets the previous group's import for another group, and drops its late answer", async () => {
+    await render({status: 'done', result: manifest});
     h.component.viewResult();
+    const late = new Subject<BulkImportStatus>();
+    groupService.getGroupBulkImportStatus.and.returnValue(late);
 
     h.fixture.componentRef.setInput('groupId', 4);
     h.detectChanges();
 
-    expect([h.component.importStatus(), h.component.resultOpen()]).toEqual([null, false]);
+    expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledWith(1, 2, 4);
+    expect([h.component.importStatus(), h.component.resultOpen(), h.component.compareTarget()]).toEqual([null, false, null]);
+    expect(h.component.compareTarget()).toBeNull();
   });
 
-  describe('Compare and merge', () => {
-    const manifest = JSON.stringify({output: [{type: 'Patient', url: 'http://iis/bulk/Patient.ndjson'}]});
+  it('takes the tenant and facility as inputs, outside a facility url', async () => {
+    await render();
+    h.fixture.componentRef.setInput('tenantId', 5);
+    h.fixture.componentRef.setInput('facilityId', 6);
+    h.detectChanges();
 
-    it('opens on a result that lists files, named after the group', () => {
-      setSelector(h.store, selectGroupEntities, {3: aGroup({id: 3, name: 'Cohort A'})});
-      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: manifest}));
-      h.component.checkStatus(false);
-      h.detectChanges();
-      expect(buttons().find((b) => b.textContent?.trim() === 'Compare and merge')?.disabled).toBeFalse();
+    expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledWith(5, 6, 3);
+  });
 
-      h.component.compare();
+  it('does nothing without a result, or without ids', async () => {
+    await render();
+    h.component.compare();
+    h.component.viewResult();
+    expect([h.component.compareTarget(), h.component.resultOpen()]).toEqual([null, false]);
 
-      expect(h.component.compareTarget()).toEqual({tenantId: 1, facilityId: 2, groupId: 3, label: 'Cohort A', result: manifest});
-    });
-
-    it('stays off for a result that lists no file, and names an unknown group by its id', () => {
-      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: '{"output":[]}'}));
-      h.component.checkStatus(false);
-      expect(h.component.canCompare()).toBeFalse();
-
-      groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'completed', result: manifest}));
-      h.component.checkStatus(false);
-      h.component.compare();
-      expect(h.component.compareTarget()?.label).toBe('Group 3');
-
-      h.fixture.componentRef.setInput('groupId', 4);
-      h.detectChanges();
-      expect(h.component.compareTarget()).toBeNull();
-    });
-
-    it('does nothing without a result', () => {
-      h.component.compare();
-      expect(h.component.compareTarget()).toBeNull();
-    });
+    h.fixture.componentRef.setInput('groupId', -1);
+    h.detectChanges();
+    groupService.getGroupBulkImportStatus.calls.reset();
+    h.component.checkStatus(true);
+    h.component.kickoff();
+    expect(groupService.groupBulkImportStatusForceRefresh).not.toHaveBeenCalled();
+    expect(groupService.groupBulkImportKickoff).not.toHaveBeenCalled();
   });
 });

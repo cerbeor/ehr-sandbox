@@ -26,6 +26,8 @@ describe('BulkDataComponent', () => {
       'getGroupBulkImportStatus',
       'groupBulkImportStatusForceRefresh',
     ]);
+    // The bulk importer reads the group's import when it shows: none.
+    groups.getGroupBulkImportStatus.and.returnValue(of(null) as never);
     bulk = jasmine.createSpyObj<FhirBulkService>('FhirBulkService', [
       'groupExportAsynch',
       'groupExportSynch',

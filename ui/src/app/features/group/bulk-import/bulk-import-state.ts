@@ -1,0 +1,104 @@
+import {BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../../../core/models';
+
+/** How many times the backend asks the IIS before it stops (EhrGroupController.bulkImport). */
+export const MAX_ATTEMPTS = 30;
+/** How often the importer reads the backend's status while the IIS prepares the files. */
+export const POLL_MS = 3000;
+
+/**
+ * Where an import is: none yet, the IIS preparing its files (the backend
+ * asking it), the backend stopped asking without an answer, or the files
+ * ready (the manifest in hand).
+ */
+export type ImportPhase = 'idle' | 'running' | 'stalled' | 'ready';
+
+export function importPhase(status: BulkImportStatus | null | undefined): ImportPhase {
+  if (!status?.status) return 'idle';
+  if (status.status.toLowerCase() === 'done' || status.result) return 'ready';
+  return (status.lastAttemptCount ?? 0) >= MAX_ATTEMPTS ? 'stalled' : 'running';
+}
+
+export interface ManifestEntry {
+  type: string;
+  url: string;
+  /** The number of resources, when the IIS gives it (optional in the Bulk Data spec). */
+  count?: number;
+}
+
+/** A bulk export's manifest, as far as it can be read: never throws (an IIS may send anything). */
+export interface Manifest {
+  transactionTime?: string;
+  files: ManifestEntry[];
+  /** The OperationOutcome files the IIS lists for what it could not export. */
+  errors: ManifestEntry[];
+}
+
+function entries(value: unknown): ManifestEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object')
+    .filter((e) => typeof e['type'] === 'string' && typeof e['url'] === 'string')
+    .map((e) => ({type: e['type'] as string, url: e['url'] as string, count: typeof e['count'] === 'number' ? e['count'] : undefined}));
+}
+
+export function readManifest(result: string | null | undefined): Manifest | null {
+  if (!result) return null;
+  try {
+    const parsed: unknown = JSON.parse(result);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const manifest = parsed as Record<string, unknown>;
+    return {
+      transactionTime: typeof manifest['transactionTime'] === 'string' ? manifest['transactionTime'] : undefined,
+      files: entries(manifest['output']),
+      errors: entries(manifest['error']),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** A file's name, the end of its url. */
+export function fileName(url: string): string {
+  const path = url.split('?')[0].replace(/\/+$/, '');
+  return path.slice(path.lastIndexOf('/') + 1) || url;
+}
+
+/** "just now", "12 s ago", "3 min ago", "2 h ago", or the date. */
+export function relativeTime(time: number | string | undefined, now: number): string {
+  const at = typeof time === 'string' ? Date.parse(time) : time;
+  if (!at || Number.isNaN(at)) return '';
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return new Date(at).toLocaleDateString();
+}
+
+/**
+ * Why an import cannot start for this group, or null: the backend finds the
+ * group on its IIS through the identifier the IIS gave it.
+ */
+export function importBlocker(group: EhrGroup | undefined): string | null {
+  if (!group) return null;
+  if (!group.immunizationRegistry) {
+    return 'This group is not linked to an IIS: there is nothing to import it from. Create the group with a remote IIS.';
+  }
+  if (!group.identifiers?.length) {
+    return 'The IIS gave this group no identifier, so the EHR cannot find it there. Try IIS refresh in the group tools.';
+  }
+  return null;
+}
+
+/** One line for a previewed record: a patient's name and birth date, or an immunization's vaccine and date. */
+export function recordLabel(record: EhrPatient | VaccinationEvent): string {
+  if ('vaccine' in record && record.vaccine) {
+    const v = record.vaccine;
+    return [v.vaccineCvxCode ? `CVX ${v.vaccineCvxCode}` : 'Immunization', v.administeredDate ? String(v.administeredDate).slice(0, 10) : '']
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const patient = record as EhrPatient;
+  const name = `${patient.names?.[0]?.nameFirst ?? ''} ${patient.names?.[0]?.nameLast ?? ''}`.trim();
+  return [name || 'Patient', patient.birthDate ? String(patient.birthDate).slice(0, 10) : ''].filter(Boolean).join(' · ');
+}

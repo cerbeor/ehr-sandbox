@@ -83,8 +83,9 @@ export const GROUP_TOOLS: RecordTool<GroupToolAction>[] = [
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record'},
 ];
 
-/** A school class's tools: a group's, without its IIS ones (a class is reported by HL7v2) or its own page. */
+/** A school class's tools: a group's, without its IIS ones (a class is reported by HL7v2). */
 export const SCHOOL_CLASS_TOOLS: RecordTool<GroupToolAction>[] = [
+  {action: 'open', label: 'Open', icon: 'pi pi-external-link', tooltip: "Open the class's dashboard", compact: true},
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit the class', compact: true},
   {action: 'addPatient', label: 'Add student', icon: 'pi pi-user-plus', tooltip: 'Add a patient of this facility to the class'},
   {action: 'fhir', label: 'FHIR', icon: 'pi pi-share-alt', tooltip: 'View the class as a FHIR Group'},

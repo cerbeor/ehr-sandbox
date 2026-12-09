@@ -96,11 +96,23 @@ describe('SchoolClassDashboardComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'school-classes']);
   });
 
+  it("opens the picked class's own dashboard from its row's Open tool", async () => {
+    const h = await render(11);
+    const navigate = navigateSpy(h);
+    const classTools = h.queryAll<HTMLButtonElement>('.panel--classes sui-record-tools button');
+
+    expect(classTools.map((b) => b.textContent?.trim() || b.getAttribute('aria-label'))).toEqual(['Open', 'Edit', 'Add student', 'FHIR', 'JSON']);
+    classTools[0].click();
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'school-classes', 11, 'details']);
+  });
+
   it("shows the picked class's students, details and report", async () => {
     const h = await render(11);
 
     expect(h.component.members().map((m) => m.name)).toEqual(['Ada Lovelace']);
     expect(h.text('app-group-members tbody')).toContain('Ada Lovelace');
+    expect(h.query('.panel--members app-school-class-students')).not.toBeNull();
     expect(h.text('app-school-class-info')).toContain('Lincoln Elementary');
     expect(h.text('app-school-class-info')).toContain('Grade 5');
     expect(groupService.getSchoolClassMessage).toHaveBeenCalledWith(1, 2, 31, 11);
@@ -111,25 +123,6 @@ describe('SchoolClassDashboardComponent', () => {
     expect(h.text('app-group-members')).toContain('No students in this class');
     expect(h.query<HTMLInputElement>('.panel--members input')?.placeholder).toBe('Search students');
     expect(h.text('.panel--members')).toContain('Add student');
-  });
-
-  it("edits a student's enrollment, then shows the class as saved", async () => {
-    const h = await render(11);
-    const dispatch = spyOn(h.store, 'dispatch').and.callThrough();
-
-    openStudent(h, 'Ada Lovelace');
-    studentTool(h, 'Edit enrollment').click();
-    h.detectChanges();
-
-    expect(h.component.enrolling()?.id).toBe(31);
-    expect(document.body.querySelector('app-student-enrollment-form')).not.toBeNull();
-    expect(document.body.querySelector('.p-dialog-title')?.textContent).toContain('Enrollment of Ada Lovelace');
-
-    const saved = aGroup({id: 11, code: SCHOOL_CLASS_CODE, patientList: [ada], members: [{patientId: 31, exitReason: '01908'}]});
-    h.component.onEnrollmentSaved(saved);
-
-    expect(dispatch).toHaveBeenCalledWith(GroupActions.loadGroupSuccess({group: saved}));
-    expect(h.component.enrolling()).toBeNull();
   });
 
   it("opens a student's row on Open patient, Message, Edit enrollment and Remove", async () => {
@@ -143,32 +136,6 @@ describe('SchoolClassDashboardComponent', () => {
       'Edit enrollment',
       'Remove',
     ]);
-  });
-
-  it("opens a student's patient dashboard from their row's Open patient tool", async () => {
-    const h = await render(11);
-    const navigate = navigateSpy(h);
-
-    openStudent(h, 'Ada Lovelace');
-    h.query<HTMLButtonElement>('app-group-members sui-record-tools button[aria-label="Open patient"]')!.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'patients', 31]);
-  });
-
-  it("opens a student's school class message in a dialog from their row's Message tool", async () => {
-    const h = await render(11);
-    const printed = groupService.getSchoolClassMessage.calls.count();
-
-    openStudent(h, 'Ada Lovelace');
-    studentTool(h, 'Message').click();
-    h.detectChanges();
-
-    expect(h.component.messaging()?.id).toBe(31);
-    expect(h.component.messagingContext()).toEqual({tenantId: 1, facilityId: 2, patientId: 31});
-    expect(document.body.querySelector('.p-dialog-title')?.textContent).toContain('School class message – Ada Lovelace');
-    expect(document.body.querySelector('.messaging-dialog app-message-composer')).not.toBeNull();
-    expect(groupService.getSchoolClassMessage.calls.count()).toBeGreaterThan(printed);
-    expect(groupService.getSchoolClassMessage.calls.mostRecent().args).toEqual([1, 2, 31, 11]);
   });
 
   it("removes a student from their row's Remove tool", async () => {

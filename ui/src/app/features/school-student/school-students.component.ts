@@ -101,7 +101,7 @@ export function studentClasses(patient: EhrPatient, classes: EhrGroup[]): Studen
  * student's school class message (SchoolMessagePrinter) for one of their
  * classes, printed, edited and sent as on the school class page. Under the
  * tools, the student's classes, each with its membership (period, status),
- * an Edit (the enrollment form) and a Remove.
+ * an Open (the class's dashboard), an Edit (the enrollment form) and a Remove.
  */
 @Component({
   selector: 'app-school-students',
@@ -203,6 +203,16 @@ export function studentClasses(patient: EhrPatient, classes: EhrGroup[]): Studen
                         }
                       </td>
                       <td class="actions">
+                        <p-button
+                          icon="pi pi-external-link"
+                          size="small"
+                          severity="secondary"
+                          [text]="true"
+                          pTooltip="Open the class's dashboard"
+                          tooltipPosition="left"
+                          [ariaLabel]="'Open ' + c.name"
+                          (onClick)="openClass(c)"
+                        />
                         <p-button
                           icon="pi pi-pencil"
                           size="small"
@@ -470,6 +480,11 @@ export class SchoolStudentsComponent {
     this.store.dispatch(GroupActions.loadGroupSuccess({group}));
     this.adding.set(null);
     this.messageService.add({severity: 'success', summary: `${student.name} added to ${className(group)}`, life: 2500});
+  }
+
+  /** A class's own dashboard (`school-classes/:groupId/details`). */
+  openClass(schoolClass: StudentClass): void {
+    void this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'school-classes', schoolClass.id, 'details']);
   }
 
   /** The membership being edited: a student in one of their classes. */

@@ -450,6 +450,14 @@ another student is picked; Send posts it as edited to the picked IIS (`POST
 …?groupId=&registryId=`) and shows the acknowledgment, which the backend
 stores on the student as a VXU's.
 
+One class has its own dashboard too (`school-classes/:groupId/details`,
+`app-school-class-details`, as a group's page): the dashboard's cards for
+that class, its classes table replaced by the class's actions
+(`SCHOOL_CLASS_TOOLS` without Open). It opens from Open in a class's row
+tools on the dashboard, and from a student's class on School students. Both pages show the students card through
+`app-school-class-students` (the students table, its enrollment and message
+dialogs, Open patient); adding and removing stay the page's (`GroupPage`).
+
 The School students page (`school-students`, `features/school-student`)
 lists the facility's patients in a school class (the patient and group
 slices; All patients lists the others too), each with their classes as
@@ -460,8 +468,8 @@ makes one (New class: the class form, then back with it picked), above
 `app-student-enrollment-form` with `adding` (its new membership, from the
 class's school year): its Add to class button posts `$add`, then
 `$enrollment`. Under the tools, the opened row lists the student's classes
-with each membership (period, status), a pencil opening the enrollment form
-for it, and a remove (`$remove`). A student in two classes is why
+with each membership (period, status), an Open (the class's dashboard), a
+pencil opening the enrollment form for it, and a remove (`$remove`). A student in two classes is why
 `GroupService` resolves patient references in group lists: the backend
 writes a patient in full once per response (`@JsonIdentityInfo`), then as
 its bare id (`resolvePatientReferences`). Message is the

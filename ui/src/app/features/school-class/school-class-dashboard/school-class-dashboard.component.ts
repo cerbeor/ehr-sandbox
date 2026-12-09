@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed} from '@angular/core';
 import {ButtonModule} from 'primeng/button';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
@@ -10,15 +10,10 @@ import {recordSearchText} from '../../../shared/util/search-text';
 import {DashboardPanelComponent} from '../../dashboard/dashboard-panel/dashboard-panel.component';
 import {GroupPickerComponent} from '../../group/group-picker/group-picker.component';
 import {GroupPage} from '../../group/group-page';
-import {GroupActions} from '../../../core/store/group/group.actions';
-import {GroupMembersComponent, MemberRow} from '../../group/group-view';
 import {SchoolClassFormComponent} from '../school-class-form/school-class-form.component';
 import {SchoolClassInfoComponent} from '../school-class-info.component';
-import {SchoolClassReportComponent, schoolClassMessageKind} from '../school-class-report.component';
-import {MessageComposerComponent} from '../../../shared/messaging/message-composer.component';
-import {MessagingContext} from '../../../core/services/fhir/messaging.service';
-import {selectCurrentRegistryId} from '../../../core/store/registry/registry.selectors';
-import {StudentEnrollmentFormComponent} from '../student-enrollment-form/student-enrollment-form.component';
+import {SchoolClassReportComponent} from '../school-class-report.component';
+import {SchoolClassStudentsComponent} from '../school-class-students.component';
 import {gradeLabel, kindLabel, schoolYearLabel, toSchoolClass} from '../school-class.model';
 
 interface SchoolClassRow extends DataRow {
@@ -43,8 +38,8 @@ interface SchoolClassRow extends DataRow {
  * The report panel prints and sends the class's HL7v2 message, one per
  * student (SchoolClassReportComponent). Each student's enrollment (its
  * period, grade period, own school year, exit reason) is edited from the
- * students table, whose rows open on their tools: Open patient, Message (the student's
- * school class message, in a dialog), Edit enrollment, Remove.
+ * students card (SchoolClassStudentsComponent, shared with the one-class
+ * page `school-classes/:groupId/details`).
  */
 @Component({
   selector: 'app-school-class-dashboard',
@@ -58,13 +53,11 @@ interface SchoolClassRow extends DataRow {
     JsonViewerDialogComponent,
     RecordToolsComponent,
     DashboardPanelComponent,
-    GroupMembersComponent,
     GroupPickerComponent,
     SchoolClassFormComponent,
     SchoolClassInfoComponent,
     SchoolClassReportComponent,
-    StudentEnrollmentFormComponent,
-    MessageComposerComponent,
+    SchoolClassStudentsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -134,15 +127,13 @@ interface SchoolClassRow extends DataRow {
           icon="pi pi-users"
           [count]="group() ? members().length : undefined"
         >
-          @if (group()) {
-            <app-group-members
-              [members]="members()"
-              kind="schoolClass"
+          @if (group(); as g) {
+            <app-school-class-students
+              [tenantId]="tenantId()"
+              [facilityId]="facilityId()"
+              [schoolClass]="g"
               (add)="addPatient()"
               (remove)="removeMember($event)"
-              (edit)="enrolling.set($event)"
-              (message)="messaging.set($event)"
-              (open)="openPatient($event)"
             />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
@@ -190,41 +181,6 @@ interface SchoolClassRow extends DataRow {
       >
         @if (pickerOpen() && groupId() > 0) {
           <app-group-picker [groupId]="groupId()" (closed)="pickerOpen.set(false)" />
-        }
-      </p-dialog>
-
-      <!-- focusOnShow off: the first field is a date one, whose calendar would open over the form; the focus trap still holds Tab. -->
-      <p-dialog
-        [header]="'Enrollment of ' + (enrolling()?.name ?? 'the student')"
-        [visible]="!!enrolling()"
-        (visibleChange)="$event || enrolling.set(null)"
-        [modal]="true"
-        [draggable]="false"
-        [focusOnShow]="false"
-        styleClass="form-dialog"
-      >
-        @if (enrolling(); as student) {
-          <app-student-enrollment-form
-            [groupId]="groupId()"
-            [patientId]="student.id"
-            [member]="student.member"
-            (saved)="onEnrollmentSaved($event)"
-            (cancelled)="enrolling.set(null)"
-          />
-        }
-      </p-dialog>
-
-      <p-dialog
-        [header]="'School class message – ' + (messaging()?.name ?? 'the student')"
-        [visible]="!!messaging()"
-        (visibleChange)="$event || messaging.set(null)"
-        [modal]="true"
-        [draggable]="false"
-        [dismissableMask]="false"
-        styleClass="messaging-dialog"
-      >
-        @if (messaging()) {
-          <app-message-composer [context]="messagingContext()" [kind]="messageKind()" [registryId]="currentRegistryId()" />
         }
       </p-dialog>
 
@@ -283,30 +239,5 @@ export class SchoolClassDashboardComponent extends GroupPage {
   create(): void {
     this.editingGroup.set(undefined);
     this.formOpen.set(true);
-  }
-
-  /** The Open patient tool: the student's patient dashboard. */
-  openPatient(student: MemberRow): void {
-    void this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients', student.id]);
-  }
-
-  /** The student whose school class message the dialog prints and sends (the Message tool). */
-  readonly messaging = signal<MemberRow | null>(null);
-  readonly messagingContext = computed<MessagingContext>(() => ({
-    tenantId: this.tenantId(),
-    facilityId: this.facilityId(),
-    patientId: this.messaging()?.id ?? -1,
-  }));
-  readonly messageKind = computed(() => schoolClassMessageKind(this.groupService, this.groupId()));
-  /** The app's current IIS, picked by default in the dialog, as in the report panel. */
-  readonly currentRegistryId = this.store.selectSignal(selectCurrentRegistryId);
-
-  /** The student whose enrollment is being edited. */
-  readonly enrolling = signal<MemberRow | null>(null);
-
-  onEnrollmentSaved(group: EhrGroup): void {
-    this.store.dispatch(GroupActions.loadGroupSuccess({group}));
-    this.enrolling.set(null);
-    this.messageService.add({severity: 'success', summary: 'Enrollment saved', life: 2500});
   }
 }

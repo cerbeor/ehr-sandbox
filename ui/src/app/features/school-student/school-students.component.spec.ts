@@ -267,6 +267,16 @@ describe('SchoolStudentsComponent', () => {
     expect(h.query('button[aria-label="Remove Ada Lovelace from Spanish 1"]')).not.toBeNull();
   });
 
+  it("opens one of a student's classes on its own dashboard", async () => {
+    const h = await render();
+    const navigate = spyOn(h.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
+
+    openRow(h, 'Ada Lovelace');
+    h.query<HTMLButtonElement>('button[aria-label="Open Spanish 1"]')!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'school-classes', 12, 'details']);
+  });
+
   it("edits a student's membership in one of their classes", async () => {
     const h = await render();
     const dispatch = spyOn(h.store, 'dispatch').and.callThrough();

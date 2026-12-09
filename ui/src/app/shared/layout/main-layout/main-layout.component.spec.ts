@@ -43,10 +43,11 @@ describe('MainLayoutComponent sidebar', () => {
     const texts = (selector: string) => h.queryAll<HTMLElement>(selector).map((el) => (el.textContent ?? '').trim());
 
     expect(texts('.sidebar-main .nav-links-label')).toEqual(['Home', 'All Tenants', 'IIS Settings']);
-    // Facility inside Tenant, Messaging and Quality inside Facility.
+    // Facility inside Tenant; School, Messaging and Quality inside Facility.
     expect(texts('.sidebar-main .p-panelmenu-header.nav-group .p-panelmenu-header-label')).toEqual(['Tenant']);
     expect(texts('.sidebar-main .nav-group--nested > .p-panelmenu-item-content .p-panelmenu-item-label')).toEqual([
       'Facility',
+      'School',
       'Messaging',
       'Quality',
     ]);
@@ -54,6 +55,7 @@ describe('MainLayoutComponent sidebar', () => {
       h.queryAll<HTMLElement>('.nav-group--nested').find((g) =>
         g.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim() === title,
       )?.parentElement?.closest('.nav-group--nested, .p-panelmenu-panel');
+    expect(nestedIn('School')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(nestedIn('Messaging')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(nestedIn('Quality')?.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim()).toBe('Facility');
     expect(texts('.sidebar-bottom .nav-group .p-panelmenu-header-label')).toEqual(['Tutorials']);
@@ -124,6 +126,18 @@ describe('MainLayoutComponent sidebar', () => {
     expect(link?.getAttribute('href')).toBe('/t/3/clinicians');
     // Not marked pending ("soon"): the page is implemented.
     expect(link?.closest('.nav-item--pending')).toBeNull();
+  });
+
+  it("offers the facility's school classes and students in its School group", async () => {
+    const h = await render({tenantId: 3, facilityId: 5});
+    const school = h.queryAll<HTMLElement>('.nav-group--nested').find((g) =>
+      g.querySelector(':scope > .p-panelmenu-item-content')?.textContent?.trim() === 'School',
+    )!;
+
+    for (const [label, href] of [['Classes', '/t/3/f/5/school-classes'], ['Students', '/t/3/f/5/school-students']]) {
+      const link = [...school.querySelectorAll<HTMLAnchorElement>('a.p-panelmenu-item-link')].find((a) => a.textContent?.trim() === label);
+      expect(link?.getAttribute('href')).withContext(label).toBe(href);
+    }
   });
 
   it('offers the Data Quality Issues and Acknowledgments pages for the facility', async () => {

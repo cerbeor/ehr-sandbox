@@ -19,7 +19,7 @@ export class EhrShellContext implements ShellContext {
    * Resolves each item's link against the current context and hides sections
    * whose scope is not reachable yet (no tenant, or no facility), nested
    * sections included: without a facility, the Facility group inside Tenant
-   * goes, and Messaging and Quality inside it with it.
+   * goes, and School, Messaging and Quality inside it with it.
    */
   readonly navSections = computed<NavSection[]>(() => {
     const tenantId = this.tenantId();

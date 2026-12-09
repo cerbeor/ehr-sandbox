@@ -417,7 +417,7 @@ not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
 the url's group, its actions and their dialogs) and share
 `app-group-members` / `app-group-info` (`group-view.ts`).
 
-School classes (`features/school-class`, Facility → School classes,
+School classes (`features/school-class`, Facility → School → Classes,
 `/t/:t/f/:f/school-classes[/:groupId]`) are EHR groups whose `code` is the
 reserved `SCHOOL_CLASS` (`core/models/school-class.ts`): same table and group
 endpoints, no schema change. `selectPlainGroups` (Groups pages, top bar group
@@ -458,7 +458,7 @@ tools on the dashboard, and from a student's class on School students. Both page
 `app-school-class-students` (the students table, its enrollment and message
 dialogs, Open patient); adding and removing stay the page's (`GroupPage`).
 
-The School students page (`school-students`, `features/school-student`)
+The School students page (`school-students`, `features/school-student`, Facility → School → Students)
 lists the facility's patients in a school class (the patient and group
 slices; All patients lists the others too), each with their classes as
 tags (warn when the enrollment ended, the grade, year and status in the

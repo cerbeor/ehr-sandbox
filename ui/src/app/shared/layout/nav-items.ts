@@ -25,7 +25,7 @@ export interface EhrNavSection {
   items: EhrNavItem[];
   /** 'top': pinned links without a title; 'bottom': pinned to the sidebar's bottom (see NavSection). */
   placement?: 'top' | 'bottom';
-  /** Groups shown inside this one, after its items: Facility inside Tenant, Messaging and Quality inside Facility. */
+  /** Groups shown inside this one, after its items: Facility inside Tenant, School, Messaging and Quality inside Facility. */
   sections?: EhrNavSection[];
 }
 
@@ -113,22 +113,28 @@ export const NAV_SECTIONS: EhrNavSection[] = [
             tooltip: 'Group management',
             scope: 'facility',
           },
-          {
-            label: 'School classes',
-            icon: 'pi pi-book',
-            path: ['school-classes'],
-            tooltip: 'School classes reported to the IIS',
-            scope: 'facility',
-          },
-          {
-            label: 'School students',
-            icon: 'pi pi-graduation-cap',
-            path: ['school-students'],
-            tooltip: 'Students and their school classes',
-            scope: 'facility',
-          },
         ],
         sections: [
+          {
+            title: 'School',
+            scope: 'facility',
+            items: [
+              {
+                label: 'Classes',
+                icon: 'pi pi-book',
+                path: ['school-classes'],
+                tooltip: 'School classes reported to the IIS',
+                scope: 'facility',
+              },
+              {
+                label: 'Students',
+                icon: 'pi pi-graduation-cap',
+                path: ['school-students'],
+                tooltip: 'Students and their school classes',
+                scope: 'facility',
+              },
+            ],
+          },
           {
             title: 'Messaging',
             scope: 'facility',

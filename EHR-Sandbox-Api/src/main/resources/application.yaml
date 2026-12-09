@@ -25,6 +25,10 @@ ehr:
     app:
       jwtSecret: ${ENV_EHR_JWT_SECRET:}
       jwtExpirationMs: 86400000
+  # Base url of the IIS each new user gets as "Default IIS" (its /soap, /fhir
+  # and /fhir-messaging/soap), e.g. http://localhost:8082/iis; none when blank.
+  # From the environment or the .env file imported above.
+  default-iis-url: ${ENV_DEFAULT_IIS_URL:}
 #spring.output.ansi.enabled:always
 
 server:

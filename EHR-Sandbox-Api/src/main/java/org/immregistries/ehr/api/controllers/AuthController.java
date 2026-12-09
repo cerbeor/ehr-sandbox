@@ -13,6 +13,7 @@ import org.immregistries.ehr.api.security.JwtUtils;
 import org.immregistries.ehr.api.security.UserDetailsImpl;
 import org.immregistries.ehr.api.security.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,6 +30,10 @@ import java.net.URI;
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
+    /** ehr.default-iis-url (ENV_DEFAULT_IIS_URL): the Default IIS registry each new user gets. */
+    @Value("${ehr.default-iis-url:}")
+    private String defaultIisUrl;
+
     @Autowired
     DaoAuthenticationProvider authenticationManager;
     @Autowired
@@ -109,7 +114,6 @@ public class AuthController {
              *       - "host.docker.internal:host-gateway"
              *
              */
-            String defaultIisUrl = System.getenv("ENV_DEFAULT_IIS_URL");
             if (StringUtils.isNotBlank(defaultIisUrl)) {
                 ImmunizationRegistry immunizationRegistry = new ImmunizationRegistry();
                 immunizationRegistry.setName("Default IIS");

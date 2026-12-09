@@ -181,18 +181,59 @@ public class SchoolMessagePrinter extends HL7printer {
         return formatDate(start) + "^" + formatDate(end);
     }
 
-    /** The exit reasons the UI offers, as code and display (OQ-8: a local table until one is picked). */
-    static final Map<String, String> EXIT_REASONS = Map.of(
-            "transferred", "Transferred to another school",
-            "graduated", "Graduated or completed",
-            "moved", "Moved out of the area",
-            "withdrawn", "Withdrawn",
-            "deceased", "Deceased",
-            "other", "Other");
+    /**
+     * The exit reasons: CEDS V14 "Exit or Withdrawal Type" (concept scheme
+     * ExitOrWithdrawalType, https://w3id.org/CEDStandards/terms/C000110), code
+     * and name as CEDS publishes them (CEDS-Elements, CEDS-V14.0.0.0.xlsx). The
+     * UI offers the same list (school-class.model.ts, EXIT_REASON_OPTIONS).
+     */
+    static final Map<String, String> EXIT_REASONS = Map.ofEntries(
+            Map.entry("01907", "Student is in a different public school in the same local education agency"),
+            Map.entry("01908", "Transferred to a public school in a different local education agency in the same state"),
+            Map.entry("01909", "Transferred to a public school in a different state"),
+            Map.entry("01910", "Transferred to a private, non-religiously-affiliated school within the geographic boundaries as the same local education agency"),
+            Map.entry("01911", "Transferred to a private, non-religiously-affiliated school within the geographic boundaries of a different LEA in the same state"),
+            Map.entry("01912", "Transferred to a private, non-religiously-affiliated school in a different state"),
+            Map.entry("01913", "Transferred to a private, religiously-affiliated school within the geographic boundaries of the same local education agency"),
+            Map.entry("01914", "Transferred to a private, religiously-affiliated school within the geographic boundaries of a different LEA in the same state"),
+            Map.entry("01915", "Transferred to a private, religiously-affiliated school in a different state"),
+            Map.entry("01916", "Transferred to a school outside of the country"),
+            Map.entry("01917", "Transferred to an institution"),
+            Map.entry("01918", "Transferred to home schooling"),
+            Map.entry("01919", "Transferred to a charter school in a different LEA in the state"),
+            Map.entry("01921", "Graduated with regular, advanced, International Baccalaureate, or other type of diploma"),
+            Map.entry("01922", "Completed school with other credentials"),
+            Map.entry("01924", "Withdrawn due to illness"),
+            Map.entry("01925", "Expelled or involuntarily withdrawn"),
+            Map.entry("01926", "Reached maximum age for services"),
+            Map.entry("01927", "Discontinued schooling"),
+            Map.entry("01928", "Completed grade 12, but did not meet all graduation requirements"),
+            Map.entry("01930", "Enrolled in a postsecondary early admission program"),
+            Map.entry("01931", "Not enrolled, unknown status"),
+            Map.entry("03499", "Student is in the same LEA, receiving education services, but is not assigned to a particular school"),
+            Map.entry("03502", "Not enrolled, eligible to return"),
+            Map.entry("03503", "Enrolled in a foreign exchange program"),
+            Map.entry("03505", "Exited"),
+            Map.entry("03508", "Student is in a charter school managed by the same local education agency"),
+            Map.entry("03509", "Completed with a state-recognized equivalency certificate"),
+            Map.entry("09999", "Other"),
+            Map.entry("73060", "Officially withdrew and enrolled in ABE, adult secondary education, or adult ESL program"),
+            Map.entry("73061", "Officially withdrew and enrolled in a workforce training program"),
+            Map.entry("73062", "Student is expected to return to the same school"),
+            Map.entry("73063", "Transferred to a charter school in a different state"),
+            Map.entry("73064", "Died"),
+            Map.entry("73065", "Permanently incapacitated"),
+            Map.entry("73066", "Matriculation to another school in the same local education agency"),
+            Map.entry("73067", "Transferred to a school outside of the state"),
+            Map.entry("73068", "Transfer to a private school in the state"));
 
-    /** OBX-5's exit reason: code^display^L for a known one, else the text as its own code. */
+    /** OBX-5's coding system for a CEDS exit reason. */
+    static final String CEDS = "CEDS";
+
+    /** OBX-5's exit reason: code^name^CEDS for a CEDS one, else the text as a local code^^L. */
     static String exitReasonCode(String reason) {
-        return reason + "^" + EXIT_REASONS.getOrDefault(reason, "") + "^L";
+        String name = EXIT_REASONS.get(reason);
+        return name != null ? reason + "^" + name + "^" + CEDS : reason + "^^L";
     }
 
     private static final String[] ORDINALS = {"First", "Second", "Third", "Fourth", "Fifth", "Sixth",

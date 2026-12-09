@@ -79,14 +79,14 @@ class GroupEnrollmentEndpointTest {
     @Test
     void addingAMemberTwiceKeepsTheFirstMembership() {
         SchoolEnrollment first = (SchoolEnrollment) schoolClass.addMember(schoolClass.newMember(ada));
-        first.setExitReason("moved");
+        first.setExitReason("01908");
         when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(schoolClass));
         when(ehrPatientRepository.findByFacilityIdAndId(2, 8)).thenReturn(Optional.of(ada));
 
         EhrGroup saved = controller.add(5, 8);
 
         assertThat(saved.getMembers()).containsExactly(first);
-        assertThat(((SchoolEnrollment) saved.member(8).get()).getExitReason()).isEqualTo("moved");
+        assertThat(((SchoolEnrollment) saved.member(8).get()).getExitReason()).isEqualTo("01908");
     }
 
     @Test
@@ -108,7 +108,7 @@ class GroupEnrollmentEndpointTest {
         fields.setPeriodStart(date(1000));
         fields.setGradePeriodEnd(date(3000));
         fields.setSchoolYearStart(date(500));
-        fields.setExitReason("graduated");
+        fields.setExitReason("01921");
 
         EhrGroup saved = controller.enrollment(2, 5, 8, fields);
 
@@ -116,7 +116,7 @@ class GroupEnrollmentEndpointTest {
         assertThat(enrollment.getPeriodStart()).isEqualTo(date(1000));
         assertThat(enrollment.getGradePeriodEnd()).isEqualTo(date(3000));
         assertThat(enrollment.getSchoolYearStart()).isEqualTo(date(500));
-        assertThat(enrollment.getExitReason()).isEqualTo("graduated");
+        assertThat(enrollment.getExitReason()).isEqualTo("01921");
         assertThat(enrollment.getInactive()).isTrue();
         verifyNoInteractions(entityManager);
     }
@@ -153,7 +153,7 @@ class GroupEnrollmentEndpointTest {
         when(ehrGroupRepository.findByFacilityIdAndId(2, 6)).thenReturn(Optional.of(cohort));
         SchoolEnrollment fields = new SchoolEnrollment();
         fields.setPeriodEnd(date(4000));
-        fields.setExitReason("moved");
+        fields.setExitReason("01908");
 
         EhrGroup saved = controller.enrollment(2, 6, 8, fields);
 

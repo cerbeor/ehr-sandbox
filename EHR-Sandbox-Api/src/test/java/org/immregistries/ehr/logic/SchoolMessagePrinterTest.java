@@ -158,7 +158,7 @@ class SchoolMessagePrinterTest {
         enrollment.setGradePeriodStart(date(2026, 8, 25));
         enrollment.setSchoolYearStart(date(2026, 8, 20));
         enrollment.setSchoolYearEnd(date(2027, 6, 1));
-        enrollment.setExitReason("transferred");
+        enrollment.setExitReason("01909");
 
         List<String> segments = segments(clinic(), group, ada);
 
@@ -167,12 +167,15 @@ class SchoolMessagePrinterTest {
                 "OBX|2|DR|ENROLLMENT^Enrollment period^L|1|20260901^20270131||||||F|||",
                 "OBX|3|DR|GRADE-PERIOD^Grade period^L|1|20260825^||||||F|||",
                 "OBX|4|DR|SCHOOL-YEAR^School year^L|1|20260820^20270601||||||F|||",
-                "OBX|5|CE|EXIT-REASON^Exit or withdrawal reason^L|1|transferred^Transferred to another school^L||||||F|||");
+                "OBX|5|CE|EXIT-REASON^Exit or withdrawal reason^L|1|01909^Transferred to a public school in a different state^CEDS||||||F|||");
     }
 
     @Test
-    void codesAnExitReasonItDoesNotKnowAsItself() {
+    void codesAnExitReasonAsCedsOrAnUnknownOneAsItself() {
+        assertThat(SchoolMessagePrinter.exitReasonCode("73064")).isEqualTo("73064^Died^CEDS");
+        assertThat(SchoolMessagePrinter.exitReasonCode("09999")).isEqualTo("09999^Other^CEDS");
         assertThat(SchoolMessagePrinter.exitReasonCode("expelled")).isEqualTo("expelled^^L");
+        assertThat(SchoolMessagePrinter.EXIT_REASONS).hasSize(38);
     }
 
     @Test

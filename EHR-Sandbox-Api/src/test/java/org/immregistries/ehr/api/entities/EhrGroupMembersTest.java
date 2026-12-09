@@ -44,7 +44,7 @@ class EhrGroupMembersTest {
     void anUpdateKeepsTheOldEnrollmentsAddsTheNewMembersAndDropsTheOthers() {
         EhrGroup old = group(1, EhrGroup.SCHOOL_CLASS_CODE);
         SchoolEnrollment ada = (SchoolEnrollment) old.addMember(old.newMember(patient(4)));
-        ada.setExitReason("moved");
+        ada.setExitReason("01908");
         ada.setPeriodStart(new Date(1L));
         old.addMember(old.newMember(patient(7)));
 
@@ -60,7 +60,7 @@ class EhrGroupMembersTest {
         assertThat(update.getMembers()).extracting(GroupMember::getPatientId).containsExactly(4, 8);
         GroupMember kept = update.member(4).get();
         assertThat(kept).isSameAs(ada);
-        assertThat(((SchoolEnrollment) kept).getExitReason()).isEqualTo("moved");
+        assertThat(((SchoolEnrollment) kept).getExitReason()).isEqualTo("01908");
         assertThat(kept.getPeriodStart()).isEqualTo(new Date(1L)); // the update had no period
         assertThat(kept.getInactive()).isTrue(); // the update's inactive wins
         assertThat(update.member(8).get().getId()).isEqualTo(new GroupMemberId(1, 8));
@@ -70,7 +70,7 @@ class EhrGroupMembersTest {
     void copiesAnEnrollmentsFieldsButOnlyTheMembershipsIntoAPlainMember() {
         SchoolEnrollment fields = new SchoolEnrollment();
         fields.setPeriodEnd(new Date(2L));
-        fields.setExitReason("graduated");
+        fields.setExitReason("01921");
         fields.setGradePeriodStart(new Date(3L));
 
         SchoolEnrollment enrollment = new SchoolEnrollment();
@@ -78,7 +78,7 @@ class EhrGroupMembersTest {
         GroupMember plain = new GroupMember();
         plain.copyMembershipFrom(fields);
 
-        assertThat(enrollment.getExitReason()).isEqualTo("graduated");
+        assertThat(enrollment.getExitReason()).isEqualTo("01921");
         assertThat(enrollment.getGradePeriodStart()).isEqualTo(new Date(3L));
         assertThat(plain.getPeriodEnd()).isEqualTo(new Date(2L));
     }

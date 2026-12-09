@@ -53,14 +53,16 @@ describe('group-view', () => {
     it("opens a student's row on their tools, each emitting the student", async () => {
       const h = await render('schoolClass');
       const emitted: string[] = [];
+      h.component.open.subscribe((row) => emitted.push(`open ${row.id}`));
       h.component.message.subscribe((row) => emitted.push(`message ${row.id}`));
       h.component.edit.subscribe((row) => emitted.push(`edit ${row.id}`));
       h.component.remove.subscribe((row: MemberRow) => emitted.push(`remove ${row.id}`));
 
       openRow(h, 'Grace Hopper');
+      h.query<HTMLButtonElement>('sui-record-tools button[aria-label="Open patient"]')!.click();
       for (const label of ['Message', 'Edit enrollment', 'Remove']) tool(h, label).click();
 
-      expect(emitted).toEqual(['message 9', 'edit 9', 'remove 9']);
+      expect(emitted).toEqual(['open 9', 'message 9', 'edit 9', 'remove 9']);
     });
 
     it("keeps a plain group's members to their MRN and name, without enrollment", async () => {

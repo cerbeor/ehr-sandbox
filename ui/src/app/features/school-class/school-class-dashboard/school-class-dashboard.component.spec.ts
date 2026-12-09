@@ -132,16 +132,27 @@ describe('SchoolClassDashboardComponent', () => {
     expect(h.component.enrolling()).toBeNull();
   });
 
-  it("opens a student's row on Message, Edit enrollment and Remove", async () => {
+  it("opens a student's row on Open patient, Message, Edit enrollment and Remove", async () => {
     const h = await render(11);
 
     openStudent(h, 'Ada Lovelace');
 
-    expect(h.queryAll<HTMLButtonElement>('app-group-members sui-record-tools button').map((b) => b.textContent?.trim())).toEqual([
+    expect(h.queryAll<HTMLButtonElement>('app-group-members sui-record-tools button').map((b) => b.textContent?.trim() || b.getAttribute('aria-label'))).toEqual([
+      'Open patient',
       'Message',
       'Edit enrollment',
       'Remove',
     ]);
+  });
+
+  it("opens a student's patient dashboard from their row's Open patient tool", async () => {
+    const h = await render(11);
+    const navigate = navigateSpy(h);
+
+    openStudent(h, 'Ada Lovelace');
+    h.query<HTMLButtonElement>('app-group-members sui-record-tools button[aria-label="Open patient"]')!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'patients', 31]);
   });
 
   it("opens a student's school class message in a dialog from their row's Message tool", async () => {

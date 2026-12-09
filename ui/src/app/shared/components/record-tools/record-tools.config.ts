@@ -92,9 +92,10 @@ export const SCHOOL_CLASS_TOOLS: RecordTool<GroupToolAction>[] = [
 ];
 
 /** Row tools of a school class's students table, for the opened student. */
-export type StudentToolAction = 'message' | 'enrollment' | 'remove';
+export type StudentToolAction = 'open' | 'message' | 'enrollment' | 'remove';
 
 export const STUDENT_TOOLS: RecordTool<StudentToolAction>[] = [
+  {action: 'open', label: 'Open patient', icon: 'pi pi-external-link', tooltip: "Open the student's patient dashboard", compact: true},
   {action: 'message', label: 'Message', icon: 'pi pi-send', tooltip: "Print and send the student's school class message"},
   {action: 'enrollment', label: 'Edit enrollment', icon: 'pi pi-pencil', tooltip: "Edit the student's enrollment in the class"},
   {action: 'remove', label: 'Remove', icon: 'pi pi-times', tooltip: 'Remove the student from the class'},

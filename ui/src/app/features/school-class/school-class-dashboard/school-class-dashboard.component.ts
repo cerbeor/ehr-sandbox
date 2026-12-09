@@ -43,7 +43,7 @@ interface SchoolClassRow extends DataRow {
  * The report panel prints and sends the class's HL7v2 message, one per
  * student (SchoolClassReportComponent). Each student's enrollment (its
  * period, grade period, own school year, exit reason) is edited from the
- * students table, whose rows open on their tools: Message (the student's
+ * students table, whose rows open on their tools: Open patient, Message (the student's
  * school class message, in a dialog), Edit enrollment, Remove.
  */
 @Component({
@@ -142,6 +142,7 @@ interface SchoolClassRow extends DataRow {
               (remove)="removeMember($event)"
               (edit)="enrolling.set($event)"
               (message)="messaging.set($event)"
+              (open)="openPatient($event)"
             />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
@@ -282,6 +283,11 @@ export class SchoolClassDashboardComponent extends GroupPage {
   create(): void {
     this.editingGroup.set(undefined);
     this.formOpen.set(true);
+  }
+
+  /** The Open patient tool: the student's patient dashboard. */
+  openPatient(student: MemberRow): void {
+    void this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients', student.id]);
   }
 
   /** The student whose school class message the dialog prints and sends (the Message tool). */

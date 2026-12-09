@@ -79,7 +79,7 @@ const MEMBER_TEXTS = {
 /**
  * A group's members, with Add patient in the toolbar and a remove button per
  * row. A school class's students instead open, as the summary tables' rows do,
- * on their tools: Message, Edit enrollment, Remove.
+ * on their tools: Open patient, Message, Edit enrollment, Remove.
  */
 @Component({
   selector: 'app-group-members',
@@ -163,11 +163,14 @@ export class GroupMembersComponent {
   readonly edit = output<MemberRow>();
   /** A school class's student: print and send their school class message. */
   readonly message = output<MemberRow>();
+  /** A school class's student: open their patient dashboard. */
+  readonly open = output<MemberRow>();
 
   readonly studentTools = STUDENT_TOOLS;
 
   onStudentTool(action: StudentToolAction, row: MemberRow): void {
-    if (action === 'message') this.message.emit(row);
+    if (action === 'open') this.open.emit(row);
+    else if (action === 'message') this.message.emit(row);
     else if (action === 'enrollment') this.edit.emit(row);
     else this.remove.emit(row);
   }

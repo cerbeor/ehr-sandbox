@@ -1,8 +1,35 @@
 import {HttpClient, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {map, Observable} from 'rxjs';
 import {AcknowledgementObject, BulkImportStatus, EhrGroup, EhrPatient, Feedback, GroupMember, VaccinationEvent} from '../models';
 import {ApiBase, JSON_HEADERS, TEXT_OPTIONS} from './api.base';
+
+/**
+ * The backend writes a patient in full once per response (EhrPatient's
+ * @JsonIdentityInfo), then as its bare id: in a list of groups, a patient
+ * in two groups is an object in the first one's patientList and a number in
+ * the next. Puts the object back in place of each id it was seen with.
+ */
+export function resolvePatientReferences(groups: EhrGroup[]): EhrGroup[] {
+  // As sent: a patient, or the id of one written earlier in the response.
+  const listOf = (group: EhrGroup) => (group.patientList ?? []) as (EhrPatient | number)[];
+  const seen = new Map<number, EhrPatient>();
+  for (const group of groups) {
+    for (const patient of listOf(group)) {
+      if (typeof patient === 'object' && patient?.id !== undefined) seen.set(patient.id, patient);
+    }
+  }
+  return groups.map((group) =>
+    listOf(group).some((patient) => typeof patient === 'number')
+      ? {
+          ...group,
+          patientList: listOf(group).map((patient) =>
+            typeof patient === 'number' ? (seen.get(patient) ?? ({id: patient} as unknown as EhrPatient)) : patient,
+          ),
+        }
+      : group,
+  );
+}
 
 @Injectable({providedIn: 'root'})
 export class GroupService extends ApiBase {
@@ -13,7 +40,7 @@ export class GroupService extends ApiBase {
   }
 
   readGroups(tenantId: number, facilityId: number): Observable<EhrGroup[]> {
-    return this.http.get<EhrGroup[]>(this.groupsUrl(tenantId, facilityId), JSON_HEADERS);
+    return this.http.get<EhrGroup[]>(this.groupsUrl(tenantId, facilityId), JSON_HEADERS).pipe(map(resolvePatientReferences));
   }
 
   getGroup(tenantId: number, facilityId: number, groupId: number): Observable<EhrGroup> {
@@ -27,7 +54,7 @@ export class GroupService extends ApiBase {
     return this.http.get<EhrGroup[]>(this.groupsUrl(tenantId, facilityId), {
       ...JSON_HEADERS,
       params: new HttpParams().set('name', name),
-    });
+    }).pipe(map(resolvePatientReferences));
   }
 
   getRandom(tenantId: number, facilityId: number): Observable<EhrGroup> {

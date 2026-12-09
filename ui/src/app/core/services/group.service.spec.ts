@@ -1,6 +1,6 @@
 import {firstValueFrom} from 'rxjs';
-import {aGroup, createHttpHarness, HttpHarness, resetFixtureIds} from '../../../testing';
-import {GroupService} from './group.service';
+import {aGroup, aPatient, createHttpHarness, HttpHarness, resetFixtureIds} from '../../../testing';
+import {GroupService, resolvePatientReferences} from './group.service';
 
 describe('GroupService', () => {
   let h: HttpHarness<GroupService>;
@@ -114,5 +114,25 @@ describe('GroupService', () => {
     expect(req.request.body).toBe('{}');
     req.flush([]);
     expect(await view).toEqual([]);
+  });
+
+  it('puts back the patients the backend writes as bare ids after their first time in a list', async () => {
+    const grace = aPatient({id: 9});
+
+    const read = firstValueFrom(h.service.readGroups(1, 2));
+    h.expectOne('GET', base).flush([
+      {id: 1, patientList: [grace]},
+      {id: 2, patientList: [9, 12]},
+    ]);
+    const groups = await read;
+
+    expect(groups[0].patientList).toEqual([grace]);
+    expect(groups[1].patientList).toEqual([grace, jasmine.objectContaining({id: 12})]);
+  });
+
+  it('leaves lists with only whole patients as they are', () => {
+    const groups = [aGroup({id: 1, patientList: [aPatient({id: 3})]}), aGroup({id: 2})];
+    expect(resolvePatientReferences(groups)[0]).toBe(groups[0]);
+    expect(resolvePatientReferences(groups)[1]).toBe(groups[1]);
   });
 });

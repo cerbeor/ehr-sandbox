@@ -1,5 +1,5 @@
 import {aGroup, aHumanName, aPatient, aRegistry, aVaccinationEvent} from '../../../../testing';
-import {failedStep, fileName, importBlocker, importPhase, MAX_ATTEMPTS, readManifest, recordLabel, relativeTime} from './bulk-import-state';
+import {clockTime, exchangeSource, exchangeTag, failedStep, fileName, importBlocker, importPhase, MAX_ATTEMPTS, readManifest, recordLabel, relativeTime, urlPath} from './bulk-import-state';
 
 describe('bulk import state', () => {
   it('tells where an import is from the backend status', () => {
@@ -18,6 +18,27 @@ describe('bulk import state', () => {
     expect(failedStep({status: 'failed'})).toBe(1);
     expect(failedStep(null)).toBe(1);
     expect(failedStep({status: 'failed', checkUrl: 'http://iis/status/1'})).toBe(2);
+  });
+
+  it("describes an exchange: who, the IIS's code, the url's path, the time", () => {
+    expect(exchangeSource({summary: 'Stopped asking'})).toBe('EHR');
+    expect(exchangeSource({method: 'GET'})).toBe('EHR thread');
+    expect(exchangeSource({method: 'GET', asked: true})).toBe('You');
+
+    expect(exchangeTag({summary: 'note'})).toEqual({value: 'Note', severity: 'secondary'});
+    expect(exchangeTag({method: 'GET', status: 0})).toEqual({value: 'No answer', severity: 'danger'});
+    expect(exchangeTag({method: 'GET'})).toEqual({value: 'No answer', severity: 'danger'});
+    expect(exchangeTag({method: 'GET', status: 202})).toEqual({value: '202', severity: 'info'});
+    expect(exchangeTag({method: 'GET', status: 200})).toEqual({value: '200', severity: 'success'});
+    expect(exchangeTag({method: 'GET', status: 404})).toEqual({value: '404', severity: 'danger'});
+    expect(exchangeTag({method: 'GET', status: 301})).toEqual({value: '301', severity: 'danger'});
+
+    expect(urlPath('http://iis/fhir/Group/g1/$export?_type=Patient%2CImmunization')).toBe('/fhir/Group/g1/$export?_type=Patient,Immunization');
+    expect(urlPath('not a url')).toBe('not a url');
+    expect(urlPath(undefined)).toBe('');
+
+    expect(clockTime(new Date(2026, 11, 9, 14, 3, 7).getTime())).toMatch(/03:07/);
+    expect(clockTime(undefined)).toBe('');
   });
 
   it('reads a manifest without trusting it: files, error files, export time', () => {

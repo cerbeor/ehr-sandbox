@@ -2,7 +2,9 @@ package org.immregistries.ehr.api.entities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * A group's bulk import, as the EHR follows it: started (export asked), in
@@ -24,6 +26,10 @@ public class BulkImportStatus {
     private String result;
     private String checkUrl;
     private String error;
+    /** The import's exchanges with the IIS, oldest first, at most EXCHANGE_LIMIT. */
+    private List<BulkExchange> exchanges = new ArrayList<>();
+
+    public static final int EXCHANGE_LIMIT = 100;
 
     public static BulkImportStatus success(String result) {
         return success(result, 0, null);
@@ -66,6 +72,16 @@ public class BulkImportStatus {
         bulkImportStatus.setCheckUrl(checkUrl);
         bulkImportStatus.setError(error);
         return bulkImportStatus;
+    }
+
+    /** Carries an earlier status's exchanges over, then adds one (if any), keeping the last EXCHANGE_LIMIT. */
+    public BulkImportStatus withExchanges(List<BulkExchange> earlier, BulkExchange added) {
+        List<BulkExchange> all = new ArrayList<>(earlier == null ? List.of() : earlier);
+        if (added != null) {
+            all.add(added);
+        }
+        exchanges = new ArrayList<>(all.subList(Math.max(0, all.size() - EXCHANGE_LIMIT), all.size()));
+        return this;
     }
 
     @JsonIgnore
@@ -123,6 +139,14 @@ public class BulkImportStatus {
 
     public void setDelay(long delay) {
         this.delay = delay;
+    }
+
+    public List<BulkExchange> getExchanges() {
+        return exchanges;
+    }
+
+    public void setExchanges(List<BulkExchange> exchanges) {
+        this.exchanges = exchanges;
     }
 
     public String getError() {

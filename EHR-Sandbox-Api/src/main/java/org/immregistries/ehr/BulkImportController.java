@@ -137,10 +137,16 @@ public class BulkImportController {
             , @RequestParam(SINCE) Optional<Date> _since
             , @RequestParam(TYPE_FILTER) Optional<String> _typeFilter
             , @RequestParam(MDM) Optional<Boolean> _mdm) {
+        return bulkKickOffHttpResponse(registryId, groupId, _outputFormat, _type, _since, _typeFilter, _mdm, new CapturingInterceptor());
+    }
+
+    /** The same, capturing with the caller's interceptor: its last request is the one sent (the url the IIS got). */
+    public IHttpResponse bulkKickOffHttpResponse(Integer registryId, String groupId, Optional<String> _outputFormat, Optional<String> _type,
+                                                 Optional<Date> _since, Optional<String> _typeFilter, Optional<Boolean> _mdm,
+                                                 CapturingInterceptor capturingInterceptor) {
         ImmunizationRegistry ir = immunizationRegistryService.getImmunizationRegistry(registryId);
         IGenericClient client = fhirComponentsDispatcher.clientFactory().newGenericClient(ir);
         // In order to get the response headers
-        CapturingInterceptor capturingInterceptor = new CapturingInterceptor();
         client.registerInterceptor(capturingInterceptor);
 
         IBaseParameters inBaseParameters;

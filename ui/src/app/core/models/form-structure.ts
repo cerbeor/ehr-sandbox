@@ -118,6 +118,23 @@ export declare interface BulkImportStatus {
   error?: string,
   /** The seconds the IIS asked to wait before the next check. */
   delay?: number,
+  /** The import's exchanges with the IIS, oldest first (the backend keeps the last 100). */
+  exchanges?: BulkExchange[],
+}
+
+/** One exchange of a bulk import with the IIS, or (no method) a step the EHR took on its own. */
+export declare interface BulkExchange {
+  time?: number,
+  method?: string,
+  url?: string,
+  /** The IIS's HTTP code, 0 when it gave no answer. */
+  status?: number,
+  durationMs?: number,
+  summary?: string,
+  /** The start of an error answer. */
+  body?: string,
+  /** Asked from the importer, not by the EHR's thread. */
+  asked?: boolean,
 }
 
 export declare interface AcknowledgementObject<T> {

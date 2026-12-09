@@ -497,8 +497,14 @@ one's thread, which then records nothing. A failure marks the step it stopped
 at (the request when the IIS gave no status url, else the preparing), shows the
 reason, and offers Start a new import and, when there is a status url, Ask the
 IIS again: the backend asks once and, the IIS still preparing, follows the
-import anew from its first check. Not yet: the backend keeps no record of the
-exchanges.
+import anew from its first check. The status also carries the import's
+exchanges with the IIS (`exchanges`, the last 100): the group found, the export
+request, each status check (who asked: the EHR's thread or the importer's user,
+the IIS's code, how long it took, a summary such as Retry-After and
+X-Progress, and the start of an error answer), and the EHR's own steps (giving
+up). A new import starts a new log. The importer lists them, newest first,
+under "Exchanges with the IIS (n)", closed until opened. The NDJSON file reads
+(previews, Review and merge) are not in it.
 
 Review and merge (once the manifest lists files) opens the old UI's Bulk
 import merging menu, `features/group/bulk-import/bulk-compare-dialog`. It

@@ -1,4 +1,4 @@
-import {BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../../../core/models';
+import {BulkExchange, BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../../../core/models';
 
 /** How many times the backend asks the IIS before it fails the import (EhrGroupController.MAX_STATUS_CHECKS). */
 export const MAX_ATTEMPTS = 30;
@@ -107,4 +107,36 @@ export function recordLabel(record: EhrPatient | VaccinationEvent): string {
   const patient = record as EhrPatient;
   const name = `${patient.names?.[0]?.nameFirst ?? ''} ${patient.names?.[0]?.nameLast ?? ''}`.trim();
   return [name || 'Patient', patient.birthDate ? String(patient.birthDate).slice(0, 10) : ''].filter(Boolean).join(' · ');
+}
+
+/** Who an exchange was from: the importer's user, the EHR's thread, or the EHR on its own (no request). */
+export function exchangeSource(exchange: BulkExchange): string {
+  if (!exchange.method) return 'EHR';
+  return exchange.asked ? 'You' : 'EHR thread';
+}
+
+/** An exchange's answer as a tag: the IIS's code, coloured by what it means. */
+export function exchangeTag(exchange: BulkExchange): {value: string; severity: 'success' | 'info' | 'danger' | 'secondary'} {
+  if (!exchange.method) return {value: 'Note', severity: 'secondary'};
+  const status = exchange.status ?? 0;
+  if (!status) return {value: 'No answer', severity: 'danger'};
+  if (status === 202) return {value: '202', severity: 'info'};
+  if (status >= 200 && status < 300) return {value: String(status), severity: 'success'};
+  return {value: String(status), severity: 'danger'};
+}
+
+/** A url's path and query, shorter than the whole url in a log line. */
+export function urlPath(url: string | undefined): string {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url);
+    return decodeURIComponent(parsed.pathname + parsed.search);
+  } catch {
+    return url;
+  }
+}
+
+/** A time of day to the second, as a log shows it. */
+export function clockTime(time: number | undefined): string {
+  return time ? new Date(time).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '';
 }

@@ -14,6 +14,9 @@ import {selectGroupEntities} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
 import {BulkCompareDialogComponent, BulkCompareTarget} from './bulk-compare-dialog.component';
 import {
+  clockTime,
+  exchangeSource,
+  exchangeTag,
   failedStep,
   fileName,
   importBlocker,
@@ -24,6 +27,7 @@ import {
   readManifest,
   recordLabel,
   relativeTime,
+  urlPath,
 } from './bulk-import-state';
 
 interface Preview {
@@ -179,6 +183,49 @@ const PREVIEW_LINES = 5;
           <p class="file-errors"><i class="pi pi-exclamation-triangle"></i>The IIS also listed {{ m.errors.length }} error file{{ m.errors.length > 1 ? 's' : '' }} ({{ m.errors.map(fileNameOf).join(', ') }}): see the manifest.</p>
         }
       }
+
+      @if (exchanges().length) {
+        <section class="exchanges">
+          <button
+            pButton
+            type="button"
+            class="log-toggle"
+            size="small"
+            severity="secondary"
+            [text]="true"
+            [attr.aria-expanded]="logOpen()"
+            aria-controls="bulk-exchange-log"
+            (click)="logOpen.set(!logOpen())"
+          >
+            <i [class]="logOpen() ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" pButtonIcon></i>
+            <span pButtonLabel>Exchanges with the IIS ({{ exchanges().length }})</span>
+          </button>
+          @if (logOpen()) {
+            <ol id="bulk-exchange-log" class="log" aria-label="Exchanges with the IIS, newest first">
+              @for (exchange of exchanges(); track $index) {
+                <li [class.log-note]="!exchange.method">
+                  <span class="when">{{ clockTime(exchange.time) }}</span>
+                  <span class="who">{{ exchangeSource(exchange) }}</span>
+                  <p-tag [value]="exchangeTag(exchange).value" [severity]="exchangeTag(exchange).severity" />
+                  <div class="what">
+                    @if (exchange.method) {
+                      <span class="request" [pTooltip]="exchange.url" tooltipPosition="top">{{ exchange.method }} {{ urlPath(exchange.url) }}</span>
+                    }
+                    <span class="summary">{{ exchange.summary }}</span>
+                    @if (exchange.body) {
+                      <details>
+                        <summary>The IIS's answer</summary>
+                        <pre>{{ exchange.body }}</pre>
+                      </details>
+                    }
+                  </div>
+                  <span class="took">{{ exchange.method ? (exchange.durationMs ?? 0) + ' ms' : '' }}</span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      }
     </div>
 
     <p-dialog header="Export manifest" [visible]="resultOpen()" (visibleChange)="resultOpen.set($event)" [modal]="true" [style]="{width: 'min(900px, 96vw)'}">
@@ -208,6 +255,10 @@ export class BulkImporterComponent {
   readonly pollSeconds = POLL_MS / 1000;
   readonly fileName = fileName;
   readonly fileNameOf = (entry: ManifestEntry) => fileName(entry.url);
+  readonly clockTime = clockTime;
+  readonly exchangeSource = exchangeSource;
+  readonly exchangeTag = exchangeTag;
+  readonly urlPath = urlPath;
 
   readonly importStatus = signal<BulkImportStatus | null>(null);
   readonly phase = computed(() => importPhase(this.importStatus()));
@@ -224,6 +275,9 @@ export class BulkImporterComponent {
   readonly now = signal(Date.now());
 
   readonly resultOpen = signal(false);
+  /** The import's exchanges with the IIS, newest first, and whether they show. */
+  readonly exchanges = computed(() => [...(this.importStatus()?.exchanges ?? [])].reverse());
+  readonly logOpen = signal(false);
   readonly resultText = computed(() => this.importStatus()?.result ?? '');
   readonly compareTarget = signal<BulkCompareTarget | null>(null);
   /** File previews by url, and the one shown. */

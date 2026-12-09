@@ -1,6 +1,7 @@
 package org.immregistries.ehr.api.controllers;
 
 import org.immregistries.ehr.BulkImportController;
+import org.immregistries.ehr.api.entities.BulkExchange;
 import org.immregistries.ehr.api.entities.BulkImportStatus;
 import org.immregistries.ehr.api.entities.EhrGroup;
 import org.immregistries.ehr.api.entities.ImmunizationRegistry;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -53,6 +55,15 @@ class BulkImportStatusEndpointTest {
         return ResponseEntity.accepted().body(Map.of("Retry-After", List.of(retryAfter)));
     }
 
+    private static ResponseEntity<?> preparing(String retryAfter, String progress) {
+        return ResponseEntity.accepted().body(Map.of("retry-after", List.of(retryAfter), "X-Progress", List.of(progress)));
+    }
+
+    /** Started, with the log a kickoff leaves (a stand-in entry). */
+    private static BulkImportStatus started() {
+        return BulkImportStatus.started(URL).withExchanges(List.of(BulkExchange.ehrNote("Export accepted")), null);
+    }
+
     private static ResponseEntity<?> manifest() {
         return ResponseEntity.ok("{\"output\":[]}".getBytes(StandardCharsets.UTF_8));
     }
@@ -63,13 +74,20 @@ class BulkImportStatusEndpointTest {
         doReturn(ResponseEntity.status(404).body("{\"resourceType\":\"OperationOutcome\"}"))
                 .when(bulkImportController).bulkCheckStatusHttpResponse(registry, URL);
 
-        BulkImportStatus status = controller.remoteStatusRefresh(group, URL, 3);
+        BulkImportStatus status = controller.remoteStatusRefresh(group, URL, 3, false);
 
         assertThat(status.getStatus()).isEqualTo(BulkImportStatus.FAILED);
         assertThat(status.getError()).isEqualTo("The IIS answered 404: {\"resourceType\":\"OperationOutcome\"}");
         assertThat(status.getLastAttemptCount()).isEqualTo(3);
         assertThat(status.getCheckUrl()).isEqualTo(URL);
         assertThat(resultCacheStore.get(5)).isSameAs(status);
+        BulkExchange exchange = status.getExchanges().get(0);
+        assertThat(exchange.getMethod()).isEqualTo("GET");
+        assertThat(exchange.getUrl()).isEqualTo(URL);
+        assertThat(exchange.getStatus()).isEqualTo(404);
+        assertThat(exchange.getSummary()).isEqualTo("Error");
+        assertThat(exchange.getBody()).isEqualTo("{\"resourceType\":\"OperationOutcome\"}");
+        assertThat(exchange.isAsked()).isFalse();
     }
 
     @Test
@@ -78,16 +96,20 @@ class BulkImportStatusEndpointTest {
         when(bulkImportController.bulkCheckStatusHttpResponse(registry, URL))
                 .thenThrow(new RuntimeException(new IOException("Connection refused")));
 
-        BulkImportStatus status = controller.remoteStatusRefresh(group, URL, 1);
+        BulkImportStatus status = controller.remoteStatusRefresh(group, URL, 1, true);
 
         assertThat(status.getStatus()).isEqualTo(BulkImportStatus.FAILED);
         assertThat(status.getError()).isEqualTo("Could not reach the IIS: java.io.IOException: Connection refused");
+        BulkExchange exchange = status.getExchanges().get(0);
+        assertThat(exchange.getStatus()).isZero();
+        assertThat(exchange.getSummary()).isEqualTo("No answer: java.io.IOException: Connection refused");
+        assertThat(exchange.isAsked()).isTrue();
     }
 
     @Test
     void theThreadWaitsAsTheIisAsksThenRecordsTheManifest() {
-        resultCacheStore.put(5, BulkImportStatus.started(URL));
-        doReturn(preparing("2"), preparing("x"), manifest())
+        resultCacheStore.put(5, started());
+        doReturn(preparing("2", "step 1"), preparing("x"), manifest())
                 .when(bulkImportController).bulkCheckStatusHttpResponse(registry, URL);
 
         controller.pollImportStatus(group, URL, 1, EhrGroupController.FIRST_CHECK_DELAY);
@@ -98,6 +120,12 @@ class BulkImportStatusEndpointTest {
         assertThat(done.getStatus()).isEqualTo(BulkImportStatus.DONE);
         assertThat(done.getResult()).isEqualTo("{\"output\":[]}");
         assertThat(done.getLastAttemptCount()).isEqualTo(3);
+        // The log runs on from the import's start, each check added.
+        assertThat(done.getExchanges()).extracting(BulkExchange::getStatus, BulkExchange::getSummary).containsExactly(
+                tuple(0, "Export accepted"),
+                tuple(202, "Still preparing (step 1), retry after 2 s"),
+                tuple(202, "Still preparing, retry after x"),
+                tuple(200, "Files ready: the manifest (13 bytes)"));
     }
 
     @Test
@@ -121,6 +149,10 @@ class BulkImportStatusEndpointTest {
 
         verify(bulkImportController, times(EhrGroupController.MAX_STATUS_CHECKS)).bulkCheckStatusHttpResponse(registry, URL);
         BulkImportStatus failed = resultCacheStore.get(5);
+        List<BulkExchange> log = failed.getExchanges();
+        assertThat(log).hasSize(EhrGroupController.MAX_STATUS_CHECKS + 1);
+        assertThat(log.get(log.size() - 1).getMethod()).isNull();
+        assertThat(log.get(log.size() - 1).getSummary()).isEqualTo("Stopped asking after 30 checks");
         assertThat(failed.getStatus()).isEqualTo(BulkImportStatus.FAILED);
         assertThat(failed.getLastAttemptCount()).isEqualTo(EhrGroupController.MAX_STATUS_CHECKS);
         assertThat(failed.getError()).isEqualTo("The IIS had no files after 30 checks: the EHR stopped asking");
@@ -169,10 +201,34 @@ class BulkImportStatusEndpointTest {
         assertThat(status.getStatus()).isEqualTo(BulkImportStatus.IN_PROGRESS);
         assertThat(status.getLastAttemptCount()).isEqualTo(1);
         assertThat(status.getError()).isNull();
+        // Asked from the importer: the failed import's log goes on.
+        assertThat(status.getExchanges()).hasSize(1);
+        assertThat(status.getExchanges().get(0).isAsked()).isTrue();
         for (int i = 0; i < 50 && threadWaits.isEmpty(); i++) {
             Thread.sleep(20);
         }
         assertThat(threadWaits).containsExactly(4L);
+    }
+
+    @Test
+    void theLogKeepsTheLastHundredExchanges() {
+        List<BulkExchange> many = new ArrayList<>();
+        for (int i = 0; i < BulkImportStatus.EXCHANGE_LIMIT; i++) {
+            many.add(BulkExchange.ehrNote("check " + i));
+        }
+
+        BulkImportStatus status = BulkImportStatus.inProgress(1, URL).withExchanges(many, BulkExchange.ehrNote("newest"));
+
+        assertThat(status.getExchanges()).hasSize(BulkImportStatus.EXCHANGE_LIMIT);
+        assertThat(status.getExchanges().get(0).getSummary()).isEqualTo("check 1");
+        assertThat(status.getExchanges().get(BulkImportStatus.EXCHANGE_LIMIT - 1).getSummary()).isEqualTo("newest");
+    }
+
+    @Test
+    void anErrorBodyIsCutAtTheLimit() {
+        BulkExchange exchange = BulkExchange.request("GET", URL, 0, 500, "Error", "x".repeat(BulkExchange.BODY_LIMIT + 10), false);
+
+        assertThat(exchange.getBody()).hasSize(BulkExchange.BODY_LIMIT + 1).endsWith("…");
     }
 
     @Test

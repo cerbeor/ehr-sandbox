@@ -261,6 +261,54 @@ describe('BulkImporterComponent', () => {
     expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledWith(5, 6, 3);
   });
 
+  it("lists the import's exchanges with the IIS, newest first, once opened", async () => {
+    const at = new Date(2026, 11, 9, 14, 3, 7).getTime();
+    await render({
+      status: 'failed',
+      checkUrl: 'http://iis/status/1',
+      lastAttemptCount: 2,
+      error: 'The IIS answered 500: crash',
+      exchanges: [
+        {time: at, summary: 'Found the group on the IIS as Group/g1'},
+        {time: at, method: 'GET', url: 'http://iis/fhir/Group/g1/$export?_type=Patient,Immunization', status: 202, durationMs: 12, summary: 'Export accepted'},
+        {time: at, method: 'GET', url: 'http://iis/status/1', status: 202, durationMs: 4, summary: 'Still preparing, retry after 2 s'},
+        {time: at, method: 'GET', url: 'http://iis/status/1', status: 500, durationMs: 9, summary: 'Error', body: '{"resourceType":"OperationOutcome"}', asked: true},
+      ],
+    });
+    const toggle = h.query<HTMLButtonElement>('.log-toggle')!;
+    expect(toggle.textContent?.trim()).toBe('Exchanges with the IIS (4)');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(h.query('.log')).toBeNull();
+
+    toggle.click();
+    h.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const rows = h.queryAll<HTMLElement>('.log li');
+    const line = (li: HTMLElement) =>
+      [li.querySelector('.who'), li.querySelector('p-tag'), li.querySelector('.request'), li.querySelector('.summary'), li.querySelector('.took')]
+        .map((e) => e?.textContent?.trim() ?? '')
+        .join(' | ');
+    expect(rows.map(line)).toEqual([
+      'You | 500 | GET /status/1 | Error | 9 ms',
+      'EHR thread | 202 | GET /status/1 | Still preparing, retry after 2 s | 4 ms',
+      'EHR thread | 202 | GET /fhir/Group/g1/$export?_type=Patient,Immunization | Export accepted | 12 ms',
+      'EHR | Note |  | Found the group on the IIS as Group/g1 | ',
+    ]);
+    expect(rows[0].querySelector('.when')?.textContent?.trim()).toMatch(/03:07/);
+    expect(rows[0].querySelector('details pre')?.textContent).toBe('{"resourceType":"OperationOutcome"}');
+    expect(rows[3].classList).toContain('log-note');
+
+    toggle.click();
+    h.detectChanges();
+    expect(h.query('.log')).toBeNull();
+  });
+
+  it('shows no exchange log before an import', async () => {
+    await render();
+    expect(h.query('.exchanges')).toBeNull();
+  });
+
   it('does nothing without a result, or without ids', async () => {
     await render();
     h.component.compare();

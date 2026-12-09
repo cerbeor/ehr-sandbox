@@ -107,3 +107,33 @@
 .error { color: var(--p-red-600, inherit); }
 .json-view { max-height: 60vh; overflow: auto; font-size: 0.82rem; white-space: pre-wrap; word-break: break-all; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/** The import's exchanges with the IIS, newest first. */
+.exchanges { display: flex; flex-direction: column; gap: v.$spacing-sm; align-items: flex-start; }
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-height: 20rem;
+  overflow: auto;
+  border-top: 1px solid var(--p-content-border-color);
+  font-size: 0.8rem;
+  li {
+    display: grid;
+    grid-template-columns: 5.5rem 5rem 5.5rem minmax(0, 1fr) 3.5rem;
+    gap: v.$spacing-sm;
+    align-items: baseline;
+    padding: 0.35rem 0.25rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+  p-tag { justify-self: start; }
+  .log-note { color: var(--app-text-muted); }
+  .when, .took { font-variant-numeric: tabular-nums; color: var(--app-text-muted); }
+  .took { text-align: right; }
+  .who { color: var(--app-text-muted); }
+  .what { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .request { font-family: var(--app-font-mono, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details summary { cursor: pointer; color: var(--app-text-muted); }
+  pre { margin: 0.25rem 0 0; max-height: 8rem; overflow: auto; font-size: 0.75rem; white-space: pre-wrap; word-break: break-word; }
+}

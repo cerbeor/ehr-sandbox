@@ -7,14 +7,51 @@ import {StudentEnrollmentFormComponent} from './student-enrollment-form.componen
 describe('StudentEnrollmentFormComponent', () => {
   let groupService: jasmine.SpyObj<GroupService>;
 
-  async function render(member?: GroupMember): Promise<ComponentHarness<StudentEnrollmentFormComponent>> {
-    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['putEnrollment']);
+  async function render(
+    member?: GroupMember,
+    extra: {adding?: boolean; groupId?: number} = {},
+  ): Promise<ComponentHarness<StudentEnrollmentFormComponent>> {
+    groupService = jasmine.createSpyObj<GroupService>('GroupService', ['putEnrollment', 'addMember']);
     return renderComponent(StudentEnrollmentFormComponent, {
       providers: [{provide: GroupService, useValue: groupService}],
       state: {route: {tenantId: 1, facilityId: 2}},
-      inputs: {groupId: 5, patientId: 9, member},
+      inputs: {groupId: 5, patientId: 9, member, ...extra},
     });
   }
+
+  it('adds the student to the class, then saves their new membership', async () => {
+    const h = await render({periodStart: '2026-09-01', periodEnd: '2027-06-15'}, {adding: true});
+    const saved = aGroup({id: 5});
+    groupService.addMember.and.returnValue(of(aGroup({id: 5})));
+    groupService.putEnrollment.and.returnValue(of(saved));
+    let answered: EhrGroup | undefined;
+    h.component.saved.subscribe((group) => (answered = group));
+
+    expect(h.text('app-form-footer')).toContain('Add to class');
+    h.component.submit();
+
+    expect(groupService.addMember).toHaveBeenCalledWith(1, 2, 5, 9);
+    const member = groupService.putEnrollment.calls.mostRecent().args[4];
+    expect(member.periodStart).toEqual(new Date(2026, 8, 1));
+    expect(member.periodEnd).toEqual(new Date(2027, 5, 15));
+    expect(answered).toBe(saved);
+  });
+
+  it('says so when the student cannot be added, saving nothing more', async () => {
+    const h = await render(undefined, {adding: true});
+    groupService.addMember.and.returnValue(throwError(() => ({})));
+
+    h.component.submit();
+
+    expect(groupService.putEnrollment).not.toHaveBeenCalled();
+    expect(h.component.saveError()).toBe('Could not add the student');
+  });
+
+  it('cannot be submitted before a class is picked', async () => {
+    const h = await render(undefined, {adding: true, groupId: -1});
+
+    expect(h.query<HTMLButtonElement>('button[type=submit]')?.disabled).toBeTrue();
+  });
 
   it('asks for the enrollment, the grade period, the school year and an exit', async () => {
     const h = await render({patientId: 9, periodStart: '2026-09-01', exitReason: '01908'});

@@ -100,3 +100,12 @@ export const STUDENT_TOOLS: RecordTool<StudentToolAction>[] = [
   {action: 'enrollment', label: 'Edit enrollment', icon: 'pi pi-pencil', tooltip: "Edit the student's enrollment in the class"},
   {action: 'remove', label: 'Remove', icon: 'pi pi-times', tooltip: 'Remove the student from the class'},
 ];
+
+/** Row tools of the School students page, for the opened student. */
+export type SchoolStudentToolAction = 'open' | 'addToClass' | 'message';
+
+export const SCHOOL_STUDENT_TOOLS: RecordTool<SchoolStudentToolAction>[] = [
+  {action: 'open', label: 'Open patient', icon: 'pi pi-external-link', tooltip: "Open the student's patient dashboard", compact: true},
+  {action: 'addToClass', label: 'Add to class', icon: 'pi pi-plus', tooltip: 'Add the student to another school class'},
+  {action: 'message', label: 'Message', icon: 'pi pi-send', tooltip: "Print and send the student's school class message"},
+];

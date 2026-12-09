@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, Component, effect, inject, input, linkedSignal, output, signal} from '@angular/core';
+import {switchMap} from 'rxjs';
 import {FormGroup, ReactiveFormsModule} from '@angular/forms';
 import {Store} from '@ngrx/store';
 import {ButtonModule} from 'primeng/button';
@@ -15,7 +16,8 @@ import {STUDENT_ENROLLMENT_FORM_CONFIG} from './student-enrollment-form.config';
 /**
  * A student's enrollment in a school class: its period, the grade period,
  * the student's own school year and an exit reason, saved through
- * `PUT …/groups/:g/$enrollment?patientId=`.
+ * `PUT …/groups/:g/$enrollment?patientId=`. With `adding`, the student is
+ * not in the class yet: Add to class adds them (`$add`), then saves these.
  */
 @Component({
   selector: 'app-student-enrollment-form',
@@ -33,7 +35,13 @@ import {STUDENT_ENROLLMENT_FORM_CONFIG} from './student-enrollment-form.config';
       <app-form-footer [(liftRequired)]="liftRequired">
         <ng-container actions>
           <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancelled.emit()" />
-          <p-button type="submit" label="Save enrollment" icon="pi pi-check" [loading]="saving()" />
+          <p-button
+            type="submit"
+            [label]="adding() ? 'Add to class' : 'Save enrollment'"
+            [icon]="adding() ? 'pi pi-plus' : 'pi pi-check'"
+            [loading]="saving()"
+            [disabled]="groupId() <= 0"
+          />
         </ng-container>
       </app-form-footer>
     </form>
@@ -48,6 +56,8 @@ export class StudentEnrollmentFormComponent {
   readonly patientId = input.required<number>();
   /** The student's membership as it is; none for a member the group does not list yet. */
   readonly member = input<GroupMember | undefined>(undefined);
+  /** The student is added to the class first: the form sets up their new membership. */
+  readonly adding = input(false);
   /** The class as saved. */
   readonly saved = output<EhrGroup>();
   readonly cancelled = output<void>();
@@ -83,7 +93,10 @@ export class StudentEnrollmentFormComponent {
     const member = toGroupMember(this.engine.toEntity<StudentEnrollment>(this.form(), this.config));
     this.saving.set(true);
     this.saveError.set(null);
-    this.groupService.putEnrollment(this.tenantId(), this.facilityId(), this.groupId(), this.patientId(), member).subscribe({
+    const [tenantId, facilityId, groupId, patientId] = [this.tenantId(), this.facilityId(), this.groupId(), this.patientId()];
+    const save = () => this.groupService.putEnrollment(tenantId, facilityId, groupId, patientId, member);
+    const saving = this.adding() ? this.groupService.addMember(tenantId, facilityId, groupId, patientId).pipe(switchMap(save)) : save();
+    saving.subscribe({
       next: (group) => {
         this.saving.set(false);
         this.saved.emit(group);
@@ -92,7 +105,7 @@ export class StudentEnrollmentFormComponent {
         this.saving.set(false);
         const body = error?.error;
         const reason = typeof body === 'string' ? body.trim() : body?.message;
-        this.saveError.set(reason || error?.message || 'Could not save the enrollment');
+        this.saveError.set(reason || error?.message || (this.adding() ? 'Could not add the student' : 'Could not save the enrollment'));
       },
     });
   }

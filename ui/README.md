@@ -450,6 +450,24 @@ another student is picked; Send posts it as edited to the picked IIS (`POST
 …?groupId=&registryId=`) and shows the acknowledgment, which the backend
 stores on the student as a VXU's.
 
+The School students page (`school-students`, `features/school-student`)
+lists the facility's patients in a school class (the patient and group
+slices; All patients lists the others too), each with their classes as
+tags (warn when the enrollment ended, the grade, year and status in the
+tooltip). Its rows open on `SCHOOL_STUDENT_TOOLS`: Open patient, Add to
+class and Message. Add to class picks a class the student is not in yet, or
+makes one (New class: the class form, then back with it picked), above
+`app-student-enrollment-form` with `adding` (its new membership, from the
+class's school year): its Add to class button posts `$add`, then
+`$enrollment`. Under the tools, the opened row lists the student's classes
+with each membership (period, status), a pencil opening the enrollment form
+for it, and a remove (`$remove`). A student in two classes is why
+`GroupService` resolves patient references in group lists: the backend
+writes a patient in full once per response (`@JsonIdentityInfo`), then as
+its bare id (`resolvePatientReferences`). Message is the
+message dialog on `schoolClassMessageKind` with a Class picker when the
+student is in several, one message per class.
+
 The bulk importer (`app-bulk-importer`, on both group pages and the Bulk data
 page) has Compare and merge once its result lists files: the old UI's Bulk
 import merging menu, `features/group/bulk-import/bulk-compare-dialog`. It

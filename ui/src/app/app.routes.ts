@@ -96,6 +96,11 @@ export const routes: Routes = [
                   import('./features/school-class/school-class.routes').then((m) => m.SCHOOL_CLASS_ROUTES),
               },
               {
+                path: 'school-students',
+                loadComponent: () =>
+                  import('./features/school-student/school-students.component').then((m) => m.SchoolStudentsComponent),
+              },
+              {
                 path: 'messaging',
                 loadChildren: () => import('./features/messaging/messaging.routes').then(m => m.MESSAGING_ROUTES),
               },

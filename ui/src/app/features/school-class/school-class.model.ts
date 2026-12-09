@@ -148,14 +148,51 @@ export interface StudentEnrollment {
   exitReason?: string;
 }
 
-/** Why an enrollment ended, as the backend's message codes them (SchoolMessagePrinter.EXIT_REASONS). */
+/**
+ * Why an enrollment ended: CEDS V14 "Exit or Withdrawal Type" (concept scheme
+ * ExitOrWithdrawalType, https://w3id.org/CEDStandards/terms/C000110), code and
+ * name as CEDS publishes them. The backend's message codes them the same way
+ * (SchoolMessagePrinter.EXIT_REASONS).
+ */
 export const EXIT_REASON_OPTIONS: FormOption[] = [
-  {code: 'transferred', display: 'Transferred to another school'},
-  {code: 'graduated', display: 'Graduated or completed'},
-  {code: 'moved', display: 'Moved out of the area'},
-  {code: 'withdrawn', display: 'Withdrawn'},
-  {code: 'deceased', display: 'Deceased'},
-  {code: 'other', display: 'Other'},
+  {code: '01907', display: "Student is in a different public school in the same local education agency"},
+  {code: '01908', display: "Transferred to a public school in a different local education agency in the same state"},
+  {code: '01909', display: "Transferred to a public school in a different state"},
+  {code: '01910', display: "Transferred to a private, non-religiously-affiliated school within the geographic boundaries as the same local education agency"},
+  {code: '01911', display: "Transferred to a private, non-religiously-affiliated school within the geographic boundaries of a different LEA in the same state"},
+  {code: '01912', display: "Transferred to a private, non-religiously-affiliated school in a different state"},
+  {code: '01913', display: "Transferred to a private, religiously-affiliated school within the geographic boundaries of the same local education agency"},
+  {code: '01914', display: "Transferred to a private, religiously-affiliated school within the geographic boundaries of a different LEA in the same state"},
+  {code: '01915', display: "Transferred to a private, religiously-affiliated school in a different state"},
+  {code: '01916', display: "Transferred to a school outside of the country"},
+  {code: '01917', display: "Transferred to an institution"},
+  {code: '01918', display: "Transferred to home schooling"},
+  {code: '01919', display: "Transferred to a charter school in a different LEA in the state"},
+  {code: '01921', display: "Graduated with regular, advanced, International Baccalaureate, or other type of diploma"},
+  {code: '01922', display: "Completed school with other credentials"},
+  {code: '01924', display: "Withdrawn due to illness"},
+  {code: '01925', display: "Expelled or involuntarily withdrawn"},
+  {code: '01926', display: "Reached maximum age for services"},
+  {code: '01927', display: "Discontinued schooling"},
+  {code: '01928', display: "Completed grade 12, but did not meet all graduation requirements"},
+  {code: '01930', display: "Enrolled in a postsecondary early admission program"},
+  {code: '01931', display: "Not enrolled, unknown status"},
+  {code: '03499', display: "Student is in the same LEA, receiving education services, but is not assigned to a particular school"},
+  {code: '03502', display: "Not enrolled, eligible to return"},
+  {code: '03503', display: "Enrolled in a foreign exchange program"},
+  {code: '03505', display: "Exited"},
+  {code: '03508', display: "Student is in a charter school managed by the same local education agency"},
+  {code: '03509', display: "Completed with a state-recognized equivalency certificate"},
+  {code: '09999', display: "Other"},
+  {code: '73060', display: "Officially withdrew and enrolled in ABE, adult secondary education, or adult ESL program"},
+  {code: '73061', display: "Officially withdrew and enrolled in a workforce training program"},
+  {code: '73062', display: "Student is expected to return to the same school"},
+  {code: '73063', display: "Transferred to a charter school in a different state"},
+  {code: '73064', display: "Died"},
+  {code: '73065', display: "Permanently incapacitated"},
+  {code: '73066', display: "Matriculation to another school in the same local education agency"},
+  {code: '73067', display: "Transferred to a school outside of the state"},
+  {code: '73068', display: "Transfer to a private school in the state"},
 ];
 
 export function toStudentEnrollment(member: GroupMember | undefined): StudentEnrollment {
@@ -183,7 +220,7 @@ export function toGroupMember(value: StudentEnrollment): GroupMember {
   };
 }
 
-/** "Transferred to another school", or the reason as typed. */
+/** The CEDS exit type's name (e.g. "Died"), or the reason as typed. */
 export function exitReasonLabel(code: string | undefined): string {
   return EXIT_REASON_OPTIONS.find((option) => option.code === code)?.display ?? code ?? '';
 }

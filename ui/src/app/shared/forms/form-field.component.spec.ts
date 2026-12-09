@@ -1,3 +1,5 @@
+import {Select} from 'primeng/select';
+import {By} from '@angular/platform-browser';
 import {FormBuilder, FormGroup, Validators} from '@angular/forms';
 import {Injector} from '@angular/core';
 import {ComponentHarness, renderComponent} from '../../../testing';
@@ -38,6 +40,26 @@ describe('FormFieldComponent validation rendering', () => {
     const h = await renderComponent(FormFieldComponent, {inputs: {field, group}});
     return {h, group};
   }
+
+  const selectOf = (count: number) =>
+    ({
+      type: FormType.select,
+      title: 'Pick',
+      attributeName: 'pick',
+      options: Array.from({length: count}, (_, i) => ({code: `${i}`, display: `Option ${i}`})),
+    }) as unknown as FormField<never>;
+  const selectFilter = (h: ComponentHarness<FormFieldComponent>): boolean =>
+    h.fixture.debugElement.query(By.directive(Select)).componentInstance.filter;
+
+  it('offers a search box in a select of more than 10 options', async () => {
+    const {h} = await render(selectOf(11));
+    expect(selectFilter(h)).toBeTrue();
+  });
+
+  it('keeps a select of 10 options or fewer without a search box', async () => {
+    const {h} = await render(selectOf(10));
+    expect(selectFilter(h)).toBeFalse();
+  });
 
   it('marks a required field in the label', async () => {
     const {h} = await render();

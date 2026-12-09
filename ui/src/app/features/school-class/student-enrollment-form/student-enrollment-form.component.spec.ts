@@ -17,7 +17,7 @@ describe('StudentEnrollmentFormComponent', () => {
   }
 
   it('asks for the enrollment, the grade period, the school year and an exit', async () => {
-    const h = await render({patientId: 9, periodStart: '2026-09-01', exitReason: 'moved'});
+    const h = await render({patientId: 9, periodStart: '2026-09-01', exitReason: '01908'});
 
     expect(h.queryAll<HTMLElement>('app-form-card h3').map((e) => e.textContent?.trim())).toEqual([
       'Enrollment',
@@ -26,7 +26,7 @@ describe('StudentEnrollmentFormComponent', () => {
       'Exit',
     ]);
     expect(h.component.form().get('enrolledFrom')?.value).toEqual(new Date(2026, 8, 1));
-    expect(h.component.form().get('exitReason')?.value).toBe('moved');
+    expect(h.component.form().get('exitReason')?.value).toBe('01908');
     expect(h.text('app-form-footer')).toContain('Save enrollment');
   });
 
@@ -36,7 +36,7 @@ describe('StudentEnrollmentFormComponent', () => {
     groupService.putEnrollment.and.returnValue(of(saved));
     let answered: EhrGroup | undefined;
     h.component.saved.subscribe((group) => (answered = group));
-    h.component.form().patchValue({enrolledTo: new Date(2027, 0, 31), exitReason: 'transferred'});
+    h.component.form().patchValue({enrolledTo: new Date(2027, 0, 31), exitReason: '01909'});
 
     h.component.submit();
 
@@ -44,7 +44,7 @@ describe('StudentEnrollmentFormComponent', () => {
     expect([tenantId, facilityId, groupId, patientId]).toEqual([1, 2, 5, 9]);
     expect(member.periodEnd).toEqual(new Date(2027, 0, 31));
     expect(member.periodStart).toBeUndefined();
-    expect(member.exitReason).toBe('transferred');
+    expect(member.exitReason).toBe('01909');
     expect(answered).toBe(saved);
     expect(h.component.saving()).toBeFalse();
   });

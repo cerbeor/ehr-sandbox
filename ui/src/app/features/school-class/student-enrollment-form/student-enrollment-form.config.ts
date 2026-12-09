@@ -26,13 +26,15 @@ export const STUDENT_ENROLLMENT_FORM_CONFIG: FormCard<StudentEnrollment>[] = [
   },
   {
     title: 'Exit',
+    // Wide, for the CEDS exit types' long names.
+    wide: true,
     fields: [
       {
         type: FormType.select,
         title: 'Exit or withdrawal reason',
         attributeName: 'exitReason',
         options: EXIT_REASON_OPTIONS,
-        hint: () => 'Ends the enrollment: the student is reported inactive',
+        hint: () => 'A CEDS exit or withdrawal type. It ends the enrollment: the student is reported inactive',
       },
     ],
   },

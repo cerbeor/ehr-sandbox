@@ -186,12 +186,14 @@ interface SchoolClassRow extends DataRow {
         }
       </p-dialog>
 
+      <!-- focusOnShow off: the first field is a date one, whose calendar would open over the form; the focus trap still holds Tab. -->
       <p-dialog
         [header]="'Enrollment of ' + (enrolling()?.name ?? 'the student')"
         [visible]="!!enrolling()"
         (visibleChange)="$event || enrolling.set(null)"
         [modal]="true"
         [draggable]="false"
+        [focusOnShow]="false"
         styleClass="form-dialog"
       >
         @if (enrolling(); as student) {

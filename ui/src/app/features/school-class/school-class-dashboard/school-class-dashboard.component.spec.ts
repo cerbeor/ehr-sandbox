@@ -114,7 +114,7 @@ describe('SchoolClassDashboardComponent', () => {
     expect(document.body.querySelector('app-student-enrollment-form')).not.toBeNull();
     expect(document.body.querySelector('.p-dialog-title')?.textContent).toContain('Enrollment of Ada Lovelace');
 
-    const saved = aGroup({id: 11, code: SCHOOL_CLASS_CODE, patientList: [ada], members: [{patientId: 31, exitReason: 'moved'}]});
+    const saved = aGroup({id: 11, code: SCHOOL_CLASS_CODE, patientList: [ada], members: [{patientId: 31, exitReason: '01908'}]});
     h.component.onEnrollmentSaved(saved);
 
     expect(dispatch).toHaveBeenCalledWith(GroupActions.loadGroupSuccess({group: saved}));

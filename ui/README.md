@@ -435,7 +435,7 @@ card is `wide` (a `FormCard` option: the slot a card holding a list takes). The 
 and reuses the members table and picker; for a school class the table adds
 each student's enrollment (from the group's `members`: period and status) and
 a pencil opening `app-student-enrollment-form` (enrollment and grade periods,
-the student's own school year, an exit reason), saved through `PUT
+the student's own school year, a CEDS exit or withdrawal type), saved through `PUT
 …/groups/:g/$enrollment?patientId=`. A student added to a class is enrolled
 for the class's school year. Its Report to IIS panel
 (`app-school-class-report`) reports the class one message per student: pick

@@ -1,6 +1,7 @@
 import {aGroup} from '../../../testing';
 import {SCHOOL_CLASS_CODE} from '../../core/models';
 import {
+  EXIT_REASON_OPTIONS,
   exitReasonLabel,
   gradeLabel,
   kindLabel,
@@ -108,7 +109,7 @@ describe('school-class.model', () => {
       periodStart: '2026-09-01',
       periodEnd: '2027-06-15',
       gradePeriodStart: '2026-08-25',
-      exitReason: 'moved',
+      exitReason: '01908',
     });
 
     expect(enrollment.enrolledFrom).toEqual(new Date(2026, 8, 1));
@@ -116,7 +117,7 @@ describe('school-class.model', () => {
     expect(enrollment.gradeFrom).toEqual(new Date(2026, 7, 25));
     expect(enrollment.gradeTo).toBeNull();
     expect(enrollment.yearStart).toBeNull();
-    expect(enrollment.exitReason).toBe('moved');
+    expect(enrollment.exitReason).toBe('01908');
     expect(toStudentEnrollment(undefined)).toEqual({
       enrolledFrom: null,
       enrolledTo: null,
@@ -144,9 +145,11 @@ describe('school-class.model', () => {
     expect(JSON.parse(JSON.stringify(member))).toEqual({periodStart: start.toJSON(), schoolYearEnd: new Date(2027, 5, 1).toJSON()});
   });
 
-  it('labels an exit reason, or shows the one typed', () => {
-    expect(exitReasonLabel('transferred')).toBe('Transferred to another school');
+  it('labels a CEDS exit or withdrawal type, or shows the one typed', () => {
+    expect(exitReasonLabel('01909')).toBe('Transferred to a public school in a different state');
     expect(exitReasonLabel('expelled')).toBe('expelled');
+    expect(EXIT_REASON_OPTIONS.length).toBe(38);
+    expect(EXIT_REASON_OPTIONS[0]).toEqual({code: '01907', display: 'Student is in a different public school in the same local education agency'});
     expect(exitReasonLabel(undefined)).toBe('');
   });
 });

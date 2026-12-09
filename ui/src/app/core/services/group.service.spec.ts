@@ -29,9 +29,9 @@ describe('GroupService', () => {
   });
 
   it("sets a member's enrollment, and answers the group as saved", async () => {
-    const saved = firstValueFrom(h.service.putEnrollment(1, 2, 3, 8, {periodStart: '2026-09-01', exitReason: 'moved'}));
+    const saved = firstValueFrom(h.service.putEnrollment(1, 2, 3, 8, {periodStart: '2026-09-01', exitReason: '01908'}));
     const req = h.expectOne('PUT', `${base}/3/$enrollment?patientId=8`);
-    expect(req.request.body).toEqual({periodStart: '2026-09-01', exitReason: 'moved'});
+    expect(req.request.body).toEqual({periodStart: '2026-09-01', exitReason: '01908'});
     req.flush({id: 3, name: 'Grade 3 A'});
     expect((await saved).name).toBe('Grade 3 A');
   });

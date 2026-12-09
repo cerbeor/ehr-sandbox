@@ -3,6 +3,7 @@ package org.immregistries.ehr.api.controllers;
 import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.api.IHttpResponse;
+import ca.uhn.fhir.rest.server.exceptions.BaseServerResponseException;
 import com.github.javafaker.Faker;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -53,6 +54,9 @@ public class EhrGroupController {
 
 
     public static long DEFAULT_DELAY = 60;
+    /** Seconds before the first status check, and how many checks before giving up. */
+    static final long FIRST_CHECK_DELAY = 5;
+    static final int MAX_STATUS_CHECKS = 30;
     @Autowired
     Map<Integer, BulkImportStatus> resultCacheStore;
 
@@ -201,6 +205,7 @@ public class EhrGroupController {
         return ResponseEntity.ok(resultCacheStore.get(groupId));
     }
 
+    /** Asks the IIS now. A failed import that the IIS is still preparing is followed again. */
     @GetMapping(GROUP_ID_SUFFIX + "/$import-status-refresh")
     public ResponseEntity<BulkImportStatus> getImportStatusWithForceRefresh(@PathVariable(GROUP_ID) Integer groupId) {
         EhrGroup ehrGroup = ehrGroupRepository.findById(groupId).orElseThrow();
@@ -208,10 +213,18 @@ public class EhrGroupController {
         if (bulkImportStatus == null || ehrGroup.getImmunizationRegistry() == null) {
             throw new RuntimeException("No import found");
         }
-        if (bulkImportStatus.getStatus().equals("done")) {
+        if (BulkImportStatus.DONE.equals(bulkImportStatus.getStatus()) || bulkImportStatus.getCheckUrl() == null) {
             return ResponseEntity.ok(bulkImportStatus);
         }
-        remoteStatusRefresh(ehrGroup, bulkImportStatus.getCheckUrl(), bulkImportStatus.getLastAttemptCount());
+        if (BulkImportStatus.FAILED.equals(bulkImportStatus.getStatus())) {
+            // Followed again from the start: this is its first check.
+            BulkImportStatus refreshed = remoteStatusRefresh(ehrGroup, bulkImportStatus.getCheckUrl(), 1);
+            if (refreshed != null && refreshed.isInProgress()) {
+                startStatusPoller(ehrGroup, bulkImportStatus.getCheckUrl(), 2, waitOf(refreshed));
+            }
+        } else {
+            remoteStatusRefresh(ehrGroup, bulkImportStatus.getCheckUrl(), bulkImportStatus.getLastAttemptCount());
+        }
         return ResponseEntity.ok(resultCacheStore.get(groupId));
     }
 
@@ -232,87 +245,155 @@ public class EhrGroupController {
         }
         IGenericClient client = fhirComponentsDispatcher.clientFactory().newGenericClient(immunizationRegistry);
         String id = getRemoteGroup(client, ehrGroup).getIdElement().getIdPart();
-        IHttpResponse kickoff = bulkImportController.bulkKickOffHttpResponse(immunizationRegistry.getId(),
-                id,
-                Optional.empty(),
-                Optional.of("Patient,Immunization"),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty());
+        stopStatusPoller(ehrGroup.getId());
+        IHttpResponse kickoff;
+        try {
+            kickoff = bulkImportController.bulkKickOffHttpResponse(immunizationRegistry.getId(),
+                    id,
+                    Optional.empty(),
+                    Optional.of("Patient,Immunization"),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty());
+        } catch (BaseServerResponseException e) {
+            // HAPI throws on the IIS's error codes: the import failed at the start.
+            resultCacheStore.put(ehrGroup.getId(), BulkImportStatus.failed(0, null,
+                    "The IIS refused the export (" + e.getStatusCode() + "): " + e.getMessage()));
+            return ResponseEntity.ok(e.getStatusCode());
+        } catch (RuntimeException e) {
+            resultCacheStore.put(ehrGroup.getId(), BulkImportStatus.failed(0, null, "Could not ask the IIS for the export: " + e.getMessage()));
+            return ResponseEntity.ok(0);
+        }
         logger.info("Kickoff status {}", kickoff.getStatus());
-        if (kickoff.getStatus() == 500) {
-            throw new RuntimeException(kickoff.getResponse().toString());
-        } else if (kickoff.getStatus() == 200 | kickoff.getStatus() == 202) {
-            String contentLocationUrl = kickoff.getHeaders("Content-Location").get(0);
-            BulkImportStatus bulkImportStatusStarted = BulkImportStatus.started(contentLocationUrl);
-            resultCacheStore.put(ehrGroup.getId(), bulkImportStatusStarted);
-            /**
-             * Check thread async
-             */
-            Thread checkStatusThread = new Thread(null, () -> {
-                logger.info("Thread started");
-                int count = 0;
-                try {
-                    Thread.sleep(5 * 1000);
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                }
-                boolean stop = false;
-                ResponseEntity responseEntity;
-                while (count++ < 30 && !stop) {
-                    logger.info("Thread checking bulk status for the {} time", count);
-                    responseEntity = remoteStatusRefresh(ehrGroup, contentLocationUrl, count);
-                    if (responseEntity.getStatusCode().equals(HttpStatus.OK)) {
-                        /**
-                         * end
-                         */
-                        stop = true;
-                    } else if (responseEntity.getStatusCode().equals(HttpStatus.ACCEPTED)) {
-                        /**
-                         * Keep trying, wait the expected delay
-                         */
-                        //unchecked
-                        Map<String, java.util.List<String>> headers = (Map<String, java.util.List<String>>) responseEntity.getBody();
-                        assert headers != null;
-                        final long delay;
-                        if (headers.get("Retry-After").size() > 0 && StringUtils.isNotBlank(headers.get("Retry-After").get(0))) {
-                            delay = Integer.parseInt(headers.get("Retry-After").get(0));
-                        } else {
-                            delay = DEFAULT_DELAY;
-                        }
-                        try {
-                            Thread.sleep(delay * 1000);
-                        } catch (InterruptedException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-                }
-                logger.info("Thread Stopped");
-            }, "bulk-import-group-" + ehrGroup.getId());
-            checkStatusThread.start();
+        List<String> contentLocation = kickoff.getHeaders("Content-Location");
+        if ((kickoff.getStatus() == 200 || kickoff.getStatus() == 202) && contentLocation != null && !contentLocation.isEmpty()) {
+            String contentLocationUrl = contentLocation.get(0);
+            resultCacheStore.put(ehrGroup.getId(), BulkImportStatus.started(contentLocationUrl));
+            startStatusPoller(ehrGroup, contentLocationUrl, 1, FIRST_CHECK_DELAY);
+        } else if (kickoff.getStatus() == 200 || kickoff.getStatus() == 202) {
+            resultCacheStore.put(ehrGroup.getId(), BulkImportStatus.failed(0, null,
+                    "The IIS accepted the export (" + kickoff.getStatus() + ") but gave no Content-Location to follow it"));
+        } else {
+            resultCacheStore.put(ehrGroup.getId(), BulkImportStatus.failed(0, null,
+                    "The IIS refused the export (" + kickoff.getStatus() + "): " + kickoff.getStatusInfo()));
         }
         return ResponseEntity.ok(kickoff.getStatus());
     }
 
-    private ResponseEntity remoteStatusRefresh(EhrGroup ehrGroup, String contentLocationUrl, Integer count) {
-        logger.info("Thread checking bulk status for the {} time", count);
-        ResponseEntity responseEntity = bulkImportController.bulkCheckStatusHttpResponse(ehrGroup.getImmunizationRegistry(), contentLocationUrl);
+    /** How the status threads wait, in seconds: replaced by the tests. */
+    @FunctionalInterface
+    interface Sleeper {
+        void sleep(long seconds) throws InterruptedException;
+    }
 
-        if (responseEntity.getStatusCode().equals(HttpStatus.OK)) {
-            BulkImportStatus bulkImportSuccess = BulkImportStatus.success(new String((byte[]) Objects.requireNonNull(responseEntity.getBody()), StandardCharsets.UTF_8));
-            resultCacheStore.put(ehrGroup.getId(), bulkImportSuccess);
-            /**
-             * end
-             */
-            return responseEntity;
-        } else if (responseEntity.getStatusCode().equals(HttpStatus.ACCEPTED)) {
-            BulkImportStatus bulkImportStatus = BulkImportStatus.inProgress(count, contentLocationUrl);
-            resultCacheStore.put(ehrGroup.getId(), bulkImportStatus);
-            return responseEntity;
-        } else { // TODO support error
-            throw new RuntimeException("ERROR " + responseEntity.getStatusCode());
+    Sleeper sleeper = seconds -> Thread.sleep(seconds * 1000);
+    /** One thread per group following its import; a new import stops the previous one's. */
+    private final Map<Integer, Thread> statusPollers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void startStatusPoller(EhrGroup ehrGroup, String contentLocationUrl, int fromCheck, long firstWait) {
+        stopStatusPoller(ehrGroup.getId());
+        Thread thread = new Thread(null, () -> {
+            try {
+                pollImportStatus(ehrGroup, contentLocationUrl, fromCheck, firstWait);
+            } finally {
+                statusPollers.remove(ehrGroup.getId(), Thread.currentThread());
+            }
+        }, "bulk-import-group-" + ehrGroup.getId());
+        statusPollers.put(ehrGroup.getId(), thread);
+        thread.start();
+    }
+
+    private void stopStatusPoller(Integer groupId) {
+        Thread previous = statusPollers.remove(groupId);
+        if (previous != null) {
+            previous.interrupt();
         }
+    }
 
+    /**
+     * Waits, then asks the IIS (checks fromCheck to MAX_STATUS_CHECKS) until its
+     * files are ready or it fails; still preparing after the last check is a
+     * failure too. Stops quietly when interrupted or when another import of
+     * the group replaced this one.
+     */
+    void pollImportStatus(EhrGroup ehrGroup, String contentLocationUrl, int fromCheck, long firstWait) {
+        logger.info("Thread started");
+        try {
+            sleeper.sleep(firstWait);
+            for (int count = fromCheck; count <= MAX_STATUS_CHECKS; count++) {
+                BulkImportStatus status = remoteStatusRefresh(ehrGroup, contentLocationUrl, count);
+                if (status == null || !status.isInProgress()) {
+                    return;
+                }
+                if (count < MAX_STATUS_CHECKS) {
+                    sleeper.sleep(waitOf(status));
+                }
+            }
+            putIfCurrent(ehrGroup.getId(), contentLocationUrl, BulkImportStatus.failed(MAX_STATUS_CHECKS, contentLocationUrl,
+                    "The IIS had no files after " + MAX_STATUS_CHECKS + " checks: the EHR stopped asking"));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            logger.info("Thread Stopped");
+        }
+    }
+
+    /**
+     * Asks the IIS once and records its answer: done with the manifest, in
+     * progress with the wait it asks for, or failed with its error. Returns
+     * null when another import of the group replaced this one (nothing recorded).
+     */
+    BulkImportStatus remoteStatusRefresh(EhrGroup ehrGroup, String contentLocationUrl, Integer count) {
+        logger.info("Checking bulk status for the {} time", count);
+        BulkImportStatus status;
+        try {
+            ResponseEntity<?> responseEntity = bulkImportController.bulkCheckStatusHttpResponse(ehrGroup.getImmunizationRegistry(), contentLocationUrl);
+            if (responseEntity.getStatusCode().equals(HttpStatus.OK)) {
+                status = BulkImportStatus.success(new String((byte[]) Objects.requireNonNull(responseEntity.getBody()), StandardCharsets.UTF_8), count, contentLocationUrl);
+            } else if (responseEntity.getStatusCode().equals(HttpStatus.ACCEPTED)) {
+                status = BulkImportStatus.inProgress(count, contentLocationUrl);
+                status.setDelay(retryAfter(responseEntity.getBody()));
+            } else {
+                status = BulkImportStatus.failed(count, contentLocationUrl,
+                        "The IIS answered " + responseEntity.getStatusCode().value() + ": " + responseEntity.getBody());
+            }
+        } catch (RuntimeException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            status = BulkImportStatus.failed(count, contentLocationUrl, "Could not reach the IIS: " + cause);
+        }
+        return putIfCurrent(ehrGroup.getId(), contentLocationUrl, status) ? status : null;
+    }
+
+    private static long waitOf(BulkImportStatus status) {
+        return status.getDelay() > 0 ? status.getDelay() : DEFAULT_DELAY;
+    }
+
+    /** Records a status unless the group's import is now another one (another check url). */
+    private synchronized boolean putIfCurrent(Integer groupId, String contentLocationUrl, BulkImportStatus status) {
+        BulkImportStatus current = resultCacheStore.get(groupId);
+        if (current != null && !Objects.equals(current.getCheckUrl(), contentLocationUrl)) {
+            return false;
+        }
+        resultCacheStore.put(groupId, status);
+        return true;
+    }
+
+    /** The Retry-After seconds of a 202's headers, 0 when absent or not a number of seconds. */
+    @SuppressWarnings("unchecked")
+    private static long retryAfter(Object headers) {
+        if (!(headers instanceof Map)) {
+            return 0;
+        }
+        for (Map.Entry<String, List<String>> entry : ((Map<String, List<String>>) headers).entrySet()) {
+            if ("Retry-After".equalsIgnoreCase(entry.getKey()) && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                try {
+                    return Long.parseLong(entry.getValue().get(0).trim());
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
     }
 
     @PostMapping(GROUP_ID_SUFFIX + "/$add")

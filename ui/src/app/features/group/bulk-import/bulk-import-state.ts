@@ -1,21 +1,27 @@
 import {BulkImportStatus, EhrGroup, EhrPatient, VaccinationEvent} from '../../../core/models';
 
-/** How many times the backend asks the IIS before it stops (EhrGroupController.bulkImport). */
+/** How many times the backend asks the IIS before it fails the import (EhrGroupController.MAX_STATUS_CHECKS). */
 export const MAX_ATTEMPTS = 30;
 /** How often the importer reads the backend's status while the IIS prepares the files. */
 export const POLL_MS = 3000;
 
 /**
  * Where an import is: none yet, the IIS preparing its files (the backend
- * asking it), the backend stopped asking without an answer, or the files
- * ready (the manifest in hand).
+ * asking it), failed (the backend stopped, saying why), or the files ready
+ * (the manifest in hand).
  */
-export type ImportPhase = 'idle' | 'running' | 'stalled' | 'ready';
+export type ImportPhase = 'idle' | 'running' | 'failed' | 'ready';
 
 export function importPhase(status: BulkImportStatus | null | undefined): ImportPhase {
   if (!status?.status) return 'idle';
+  if (status.status.toLowerCase() === 'failed') return 'failed';
   if (status.status.toLowerCase() === 'done' || status.result) return 'ready';
-  return (status.lastAttemptCount ?? 0) >= MAX_ATTEMPTS ? 'stalled' : 'running';
+  return 'running';
+}
+
+/** The timeline step a failed import stopped at: the request (refused, no status url) or the preparing. */
+export function failedStep(status: BulkImportStatus | null | undefined): 1 | 2 {
+  return status?.checkUrl ? 2 : 1;
 }
 
 export interface ManifestEntry {

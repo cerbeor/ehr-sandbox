@@ -158,19 +158,57 @@ describe('BulkImporterComponent', () => {
     expect(h.text('.preview-row')).toBe('No records in this file.');
   });
 
-  it('says when the EHR stopped asking, and offers to ask again or start anew', async () => {
-    await render({status: 'In Progress', lastAttemptCount: 30, lastAttemptTime: Date.now()});
-    groupService.groupBulkImportStatusForceRefresh.and.returnValue(of({status: 'done', result: manifest}));
+  it('shows why an import failed while the IIS prepared the files, and asks again, following it anew', async () => {
+    const error = 'The IIS answered 500: {"resourceType":"OperationOutcome"}';
+    await render({status: 'failed', lastAttemptCount: 4, lastAttemptTime: Date.now(), checkUrl: 'http://iis/status/1', error});
+    groupService.groupBulkImportStatusForceRefresh.and.returnValue(of({status: 'In Progress', lastAttemptCount: 1, checkUrl: 'http://iis/status/1'}));
 
-    expect(steps()[1]).toBe('step--stalled: IIS preparing the files');
-    expect(h.text('.timeline')).toContain('No files after 30 checks');
-    expect(actionLabels()).toEqual(['Ask the IIS now', 'More import actions']);
-    expect(menuLabels()).toEqual(['Start a new import']);
+    expect(steps()).toEqual(['step--done: Export requested', 'step--failed: IIS preparing the files', 'todo: Files ready', 'todo: Review and merge']);
+    expect(h.text('.timeline')).toContain('Failed after 4 checks · just now');
+    expect(h.text('.failure .title')).toBe('The import stopped while the IIS prepared the files');
+    expect(h.text('.failure .reason')).toBe(error);
+    expect(h.query('.failure')?.getAttribute('role')).toBe('alert');
+    expect(actionLabels()).toEqual(['Start a new import', 'Ask the IIS again']);
+    expect(menuLabels()).toEqual([]);
+
+    jasmine.clock().install();
+    try {
+      h.queryAll<HTMLButtonElement>('.actions button')[1].click();
+      h.detectChanges();
+
+      expect(groupService.groupBulkImportStatusForceRefresh).toHaveBeenCalledWith(1, 2, 3);
+      expect(h.component.phase()).toBe('running');
+      expect(h.query('.failure')).toBeNull();
+      // Followed again: the panel reads the status by itself.
+      groupService.getGroupBulkImportStatus.calls.reset();
+      jasmine.clock().tick(POLL_MS);
+      expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('shows an export the IIS refused, with no asking again, and starts a new one', async () => {
+    await render({status: 'failed', lastAttemptCount: 0, error: 'The IIS refused the export (403): Forbidden'});
+    groupService.groupBulkImportKickoff.and.returnValue(of(202 as unknown as BulkImportStatus));
+    groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'done', result: manifest}));
+
+    expect(steps()[0]).toBe('step--failed: Export requested');
+    expect(h.text('.timeline')).toContain('Refused');
+    expect(h.text('.failure .title')).toBe('The IIS did not start the export');
+    expect(actionLabels()).toEqual(['Start a new import']);
 
     h.queryAll<HTMLButtonElement>('.actions button')[0].click();
 
-    expect(groupService.groupBulkImportStatusForceRefresh).toHaveBeenCalledWith(1, 2, 3);
+    expect(groupService.groupBulkImportKickoff).toHaveBeenCalledWith(1, 2, 3);
     expect(h.component.phase()).toBe('ready');
+  });
+
+  it('says the EHR gave no reason when a failure has none', async () => {
+    await render({status: 'failed', checkUrl: 'http://iis/status/1', lastAttemptCount: 1});
+
+    expect(h.text('.failure .reason')).toBe('The EHR gave no reason.');
+    expect(h.text('.timeline')).toContain('Failed after 1 check');
   });
 
   it('turns Start off, saying why, for a group without IIS or without its identifier', async () => {

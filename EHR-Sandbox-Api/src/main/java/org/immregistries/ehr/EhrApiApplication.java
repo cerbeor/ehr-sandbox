@@ -76,7 +76,8 @@ public class EhrApiApplication extends SpringBootServletInitializer {
 
     @Bean
     public Map<Integer, BulkImportStatus> resultCacheStore() {
-        return new HashMap<>(30);
+        // Written by the bulk import threads.
+        return new java.util.concurrent.ConcurrentHashMap<>(30);
     }
 
 //    @Bean

@@ -40,9 +40,33 @@
   color: var(--p-text-color);
   .dot { border-color: var(--p-primary-color); color: var(--p-primary-color); }
 }
-.step--stalled {
+.step--failed {
   color: var(--p-text-color);
-  .dot { border-color: var(--p-orange-500); color: var(--p-orange-500); }
+  .dot { border-color: var(--p-red-500); color: var(--p-red-500); }
+}
+
+/** Why the import failed, as the EHR recorded it (the IIS's answer may be a whole OperationOutcome). */
+.failure {
+  display: flex;
+  gap: v.$spacing-sm;
+  align-items: flex-start;
+  padding: v.$spacing-sm v.$spacing-md;
+  border-radius: 6px;
+  // Tinted from the red, so it reads in light and dark.
+  border: 1px solid color-mix(in srgb, var(--p-red-500) 40%, transparent);
+  background: color-mix(in srgb, var(--p-red-500) 8%, transparent);
+  color: var(--p-text-color);
+  > i { color: var(--p-red-500); margin-top: 0.15rem; }
+  > div { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1; }
+  .reason {
+    margin: 0;
+    max-height: 8rem;
+    overflow: auto;
+    font-family: var(--app-font-mono, monospace);
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
 }
 
 .actions { display: flex; align-items: center; gap: v.$spacing-sm; flex-wrap: wrap; }

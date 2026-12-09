@@ -112,6 +112,12 @@ export declare interface BulkImportStatus {
   lastAttemptCount?: number,
   lastAttemptTime?: number,
   result?: string,
+  /** The url the EHR asks the IIS's export status at; none when the IIS refused the export. */
+  checkUrl?: string,
+  /** Why the import failed (status 'failed'): the IIS's code and answer, or why it was not reached. */
+  error?: string,
+  /** The seconds the IIS asked to wait before the next check. */
+  delay?: number,
 }
 
 export declare interface AcknowledgementObject<T> {

@@ -14,6 +14,7 @@ import {selectGroupEntities} from '../../../core/store/group/group.selectors';
 import {selectRouteFacilityId, selectRouteTenantId} from '../../../core/store/router.selectors';
 import {BulkCompareDialogComponent, BulkCompareTarget} from './bulk-compare-dialog.component';
 import {
+  failedStep,
   fileName,
   importBlocker,
   importPhase,
@@ -97,8 +98,11 @@ const PREVIEW_LINES = 5;
             <span class="live"><span class="pulse"></span>Checking every {{ pollSeconds }} s</span>
             <p-button label="Ask the IIS now" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="checkStatus(true)" />
           }
-          @case ('stalled') {
-            <p-button label="Ask the IIS now" icon="pi pi-sync" size="small" (onClick)="checkStatus(true)" />
+          @case ('failed') {
+            <p-button label="Start a new import" icon="pi pi-play" size="small" [disabled]="!!blocker() || starting()" [loading]="starting()" (onClick)="kickoff()" />
+            @if (importStatus()?.checkUrl) {
+              <p-button label="Ask the IIS again" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="checkStatus(true)" />
+            }
           }
           @case ('ready') {
             <p-button label="Review and merge" icon="pi pi-arrow-right-arrow-left" size="small" [disabled]="!manifest()?.files?.length" (onClick)="compare()" />
@@ -109,6 +113,15 @@ const PREVIEW_LINES = 5;
           <p-menu #menu [model]="menuItems()" [popup]="true" appendTo="body" />
         }
       </div>
+      @if (phase() === 'failed') {
+        <div class="failure" role="alert">
+          <i class="pi pi-times-circle"></i>
+          <div>
+            <span class="title">{{ failureTitle() }}</span>
+            <pre class="reason">{{ importStatus()?.error || 'The EHR gave no reason.' }}</pre>
+          </div>
+        </div>
+      }
       @if (blocker(); as reason) {
         <p class="blocker"><i class="pi pi-info-circle"></i>{{ reason }}</p>
       }
@@ -200,7 +213,10 @@ export class BulkImporterComponent {
   readonly phase = computed(() => importPhase(this.importStatus()));
   readonly manifest = computed(() => readManifest(this.importStatus()?.result));
   /** Why Start is off for this group (no IIS, or no identifier from it). */
-  readonly blocker = computed(() => (this.phase() === 'idle' ? importBlocker(this.group()) : null));
+  readonly blocker = computed(() => (this.phase() === 'idle' || this.phase() === 'failed' ? importBlocker(this.group()) : null));
+  readonly failureTitle = computed(() =>
+    failedStep(this.importStatus()) === 1 ? 'The IIS did not start the export' : 'The import stopped while the IIS prepared the files',
+  );
   readonly starting = signal(false);
   /** When this panel asked for the export, or the backend's Started time. */
   readonly requestedAt = signal<number | undefined>(undefined);
@@ -216,6 +232,7 @@ export class BulkImporterComponent {
 
   readonly requestedDetail = computed(() => {
     if (this.phase() === 'idle') return 'Not started';
+    if (this.phase() === 'failed' && failedStep(this.importStatus()) === 1) return 'Refused';
     const at = relativeTime(this.requestedAt(), this.now());
     return at ? `Asked ${at}` : 'Requested';
   });
@@ -226,8 +243,8 @@ export class BulkImporterComponent {
     switch (this.phase()) {
       case 'running':
         return attempts ? `Asked ${attempts} of ${MAX_ATTEMPTS} times${last ? ` · last ${last}` : ''}` : 'Waiting for its first answer';
-      case 'stalled':
-        return `No files after ${attempts} checks: the EHR stopped asking. Ask the IIS again, or start a new import.`;
+      case 'failed':
+        return failedStep(status) === 2 ? `Failed after ${attempts} check${attempts === 1 ? '' : 's'}${last ? ` · ${last}` : ''}` : '';
       case 'ready':
         return 'Done';
       default:
@@ -251,7 +268,7 @@ export class BulkImporterComponent {
       items.push({label: 'View the manifest', icon: 'pi pi-code', command: () => this.viewResult()});
       items.push({label: 'Ask the IIS again', icon: 'pi pi-sync', command: () => this.checkStatus(true)});
     }
-    if (phase === 'ready' || phase === 'stalled') {
+    if (phase === 'ready') {
       items.push({label: 'Start a new import', icon: 'pi pi-play', disabled: !!importBlocker(this.group()), command: () => this.kickoff()});
     }
     return items;
@@ -288,16 +305,21 @@ export class BulkImporterComponent {
   }
 
   stepClass(step: number): string {
-    const reached = {idle: 0, running: 1, stalled: 1, ready: 3}[this.phase()];
+    const phase = this.phase();
+    if (phase === 'failed') {
+      const at = failedStep(this.importStatus());
+      return step < at ? 'step step--done' : step === at ? 'step step--failed' : 'step';
+    }
+    const reached = {idle: 0, running: 1, ready: 3}[phase];
     if (step <= reached) return 'step step--done';
-    if (step === reached + 1 && this.phase() !== 'idle') return this.phase() === 'stalled' ? 'step step--stalled' : 'step step--active';
+    if (step === reached + 1 && phase !== 'idle') return 'step step--active';
     return 'step';
   }
 
   stepIcon(step: number): string {
     const cls = this.stepClass(step);
     if (cls.includes('done')) return 'pi pi-check';
-    if (cls.includes('stalled')) return 'pi pi-pause';
+    if (cls.includes('failed')) return 'pi pi-times';
     return step === 4 && this.phase() === 'ready' ? 'pi pi-arrow-right-arrow-left' : 'pi pi-circle';
   }
 

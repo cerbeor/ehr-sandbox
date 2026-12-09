@@ -1,5 +1,5 @@
 import {aGroup, aHumanName, aPatient, aRegistry, aVaccinationEvent} from '../../../../testing';
-import {fileName, importBlocker, importPhase, MAX_ATTEMPTS, readManifest, recordLabel, relativeTime} from './bulk-import-state';
+import {failedStep, fileName, importBlocker, importPhase, MAX_ATTEMPTS, readManifest, recordLabel, relativeTime} from './bulk-import-state';
 
 describe('bulk import state', () => {
   it('tells where an import is from the backend status', () => {
@@ -7,9 +7,17 @@ describe('bulk import state', () => {
     expect(importPhase({})).toBe('idle');
     expect(importPhase({status: 'Started', lastAttemptCount: 0})).toBe('running');
     expect(importPhase({status: 'In Progress', lastAttemptCount: 4})).toBe('running');
-    expect(importPhase({status: 'In Progress', lastAttemptCount: MAX_ATTEMPTS})).toBe('stalled');
+    expect(importPhase({status: 'In Progress', lastAttemptCount: MAX_ATTEMPTS})).toBe('running');
+    expect(importPhase({status: 'failed', lastAttemptCount: 3, error: 'The IIS answered 500'})).toBe('failed');
+    expect(importPhase({status: 'Failed', result: '{}'})).toBe('failed');
     expect(importPhase({status: 'done', result: '{}'})).toBe('ready');
     expect(importPhase({status: 'whatever', result: '{}'})).toBe('ready');
+  });
+
+  it('says where a failed import stopped: at the request when the IIS gave no status url', () => {
+    expect(failedStep({status: 'failed'})).toBe(1);
+    expect(failedStep(null)).toBe(1);
+    expect(failedStep({status: 'failed', checkUrl: 'http://iis/status/1'})).toBe(2);
   });
 
   it('reads a manifest without trusting it: files, error files, export time', () => {

@@ -481,7 +481,7 @@ page and Group Step by step) is an asynchronous client. The backend kicks the
 IIS's `$export` off, then asks the IIS in a thread (up to 30 times, following
 `Retry-After`) and keeps the group's status; the importer reads that status
 when it shows, and every 3 s while the IIS prepares the files
-(`bulk-import-state.ts`: idle, running, stalled after 30 checks, ready). It
+(`bulk-import-state.ts`: idle, running, failed, ready). It
 shows a four-step timeline (requested, preparing, files ready, review and
 merge) with relative times, one main button per state (Start import, Ask the
 IIS now, Review and merge; the rest in a "⋯" menu), and the manifest as a
@@ -489,9 +489,16 @@ table of files (type, count, name) with a preview of each file's first
 records, the IIS's error files noted. Kickoff answers the IIS's HTTP code,
 not a status, so the status is read right after. Start is off, with the
 reason, for a group without IIS or without an identifier from it (the
-backend finds the group on the IIS by that identifier). Not yet: the
-backend has no failed state (a remote error ends its thread, the status
-stays running) and keeps no record of the exchanges.
+backend finds the group on the IIS by that identifier). The backend fails an
+import (status `failed`, with `error`) when the IIS refuses the export, answers
+a status check with an error code (its code and answer kept), cannot be
+reached, or has no files after 30 checks; a new import stops the previous
+one's thread, which then records nothing. A failure marks the step it stopped
+at (the request when the IIS gave no status url, else the preparing), shows the
+reason, and offers Start a new import and, when there is a status url, Ask the
+IIS again: the backend asks once and, the IIS still preparing, follows the
+import anew from its first check. Not yet: the backend keeps no record of the
+exchanges.
 
 Review and merge (once the manifest lists files) opens the old UI's Bulk
 import merging menu, `features/group/bulk-import/bulk-compare-dialog`. It

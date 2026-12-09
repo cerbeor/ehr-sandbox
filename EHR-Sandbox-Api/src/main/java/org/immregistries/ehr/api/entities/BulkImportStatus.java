@@ -1,28 +1,47 @@
 package org.immregistries.ehr.api.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.Date;
 
+/**
+ * A group's bulk import, as the EHR follows it: started (export asked), in
+ * progress (the IIS preparing the files), done (the manifest in {@code result}),
+ * or failed ({@code error} says why; the EHR stopped asking).
+ */
 public class BulkImportStatus {
 
-    //    private String groupId;
-//    private Integer registryId;
+    public static final String STARTED = "Started";
+    public static final String IN_PROGRESS = "In Progress";
+    public static final String DONE = "done";
+    public static final String FAILED = "failed";
+
     private String status;
     private int lastAttemptCount;
     private long lastAttemptTime;
+    /** The seconds the IIS asked to wait before the next check (Retry-After). */
     private long delay;
     private String result;
     private String checkUrl;
+    private String error;
 
     public static BulkImportStatus success(String result) {
+        return success(result, 0, null);
+    }
+
+    public static BulkImportStatus success(String result, int lastAttemptCount, String checkUrl) {
         BulkImportStatus bulkImportStatus = new BulkImportStatus();
-        bulkImportStatus.setStatus("done");
+        bulkImportStatus.setStatus(DONE);
         bulkImportStatus.setResult(result);
+        bulkImportStatus.setLastAttemptCount(lastAttemptCount);
+        bulkImportStatus.setLastAttemptTime(new Date().getTime());
+        bulkImportStatus.setCheckUrl(checkUrl);
         return bulkImportStatus;
     }
 
     public static BulkImportStatus started(String checkUrl) {
         BulkImportStatus bulkImportStatus = new BulkImportStatus();
-        bulkImportStatus.setStatus("Started");
+        bulkImportStatus.setStatus(STARTED);
         bulkImportStatus.setLastAttemptCount(0);
         bulkImportStatus.setLastAttemptTime(new Date().getTime());
         bulkImportStatus.setCheckUrl(checkUrl);
@@ -31,11 +50,27 @@ public class BulkImportStatus {
 
     public static BulkImportStatus inProgress(int lastAttemptCount, String checkUrl) {
         BulkImportStatus bulkImportStatus = new BulkImportStatus();
-        bulkImportStatus.setStatus("In Progress");
+        bulkImportStatus.setStatus(IN_PROGRESS);
         bulkImportStatus.setLastAttemptCount(lastAttemptCount);
         bulkImportStatus.setLastAttemptTime(new Date().getTime());
         bulkImportStatus.setCheckUrl(checkUrl);
         return bulkImportStatus;
+    }
+
+    /** No check url: the IIS refused the export itself. */
+    public static BulkImportStatus failed(int lastAttemptCount, String checkUrl, String error) {
+        BulkImportStatus bulkImportStatus = new BulkImportStatus();
+        bulkImportStatus.setStatus(FAILED);
+        bulkImportStatus.setLastAttemptCount(lastAttemptCount);
+        bulkImportStatus.setLastAttemptTime(new Date().getTime());
+        bulkImportStatus.setCheckUrl(checkUrl);
+        bulkImportStatus.setError(error);
+        return bulkImportStatus;
+    }
+
+    @JsonIgnore
+    public boolean isInProgress() {
+        return STARTED.equals(status) || IN_PROGRESS.equals(status);
     }
 
     public BulkImportStatus() {
@@ -80,5 +115,21 @@ public class BulkImportStatus {
 
     public void setCheckUrl(String checkUrl) {
         this.checkUrl = checkUrl;
+    }
+
+    public long getDelay() {
+        return delay;
+    }
+
+    public void setDelay(long delay) {
+        this.delay = delay;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public void setError(String error) {
+        this.error = error;
     }
 }

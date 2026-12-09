@@ -267,7 +267,10 @@ public class BulkImportController {
                 }
                 return ResponseEntity.accepted().body(con.getHeaderFields());
             } else {
-                return ResponseEntity.internalServerError().body(con.getResponseMessage());
+                // The IIS's own code and answer (often an OperationOutcome), for the import's error.
+                java.io.InputStream errorStream = con.getErrorStream();
+                String body = errorStream == null ? "" : new String(errorStream.readAllBytes(), StandardCharsets.UTF_8);
+                return ResponseEntity.status(status).body(StringUtils.isNotBlank(body) ? body : String.valueOf(con.getResponseMessage()));
             }
         } catch (MalformedURLException e) {
             throw new RuntimeException(e);

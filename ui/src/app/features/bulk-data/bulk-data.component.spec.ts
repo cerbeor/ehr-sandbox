@@ -2,7 +2,6 @@ import {TestBed} from '@angular/core/testing';
 import {MessageService} from 'primeng/api';
 import {Observable, of, throwError} from 'rxjs';
 import {aGroup, aRegistry, ComponentHarness, recordDispatches, renderComponent, setSelector} from '../../../testing';
-import {BulkImportStatus} from '../../core/models';
 import {FhirBulkService} from '../../core/services/fhir/fhir-bulk.service';
 import {GroupService} from '../../core/services/group.service';
 import {GroupActions} from '../../core/store/group/group.actions';
@@ -17,7 +16,6 @@ describe('BulkDataComponent', () => {
   let h: ComponentHarness<BulkDataComponent>;
   let toast: jasmine.Spy;
 
-  const status: BulkImportStatus = {status: 'Done', lastAttemptCount: 1, result: '{"output":[]}'};
   const failure = (error: unknown) => throwError(() => error) as Observable<never>;
 
   beforeEach(async () => {
@@ -77,49 +75,20 @@ describe('BulkDataComponent', () => {
   });
 
   describe('group import', () => {
-    it('keeps its buttons off until a group is picked, and sends nothing', () => {
+    it("hands a picked group to the bulk importer, the page's own import buttons gone", () => {
       h.detectChanges();
-      // The export tab has a "Check status" of its own: look in the group import panel only.
       const panel = h.query<HTMLElement>('p-tabpanel')!;
-      const disabled = [...panel.querySelectorAll<HTMLButtonElement>('button')]
-        .filter((b) => ['Initiate import', 'Check status', 'Force refresh'].includes(b.textContent?.trim() ?? ''))
-        .map((b) => b.disabled);
-      expect(disabled).toEqual([true, true, true]);
+      expect(panel.querySelector('app-bulk-importer')).toBeNull();
+      expect(panel.querySelector('.placeholder')?.textContent?.trim()).toBe('Pick a group to import its data from its IIS.');
 
-      h.component.bulkKickoff();
-      h.component.bulkStatus(false);
-      expect(groups.groupBulkImportKickoff).not.toHaveBeenCalled();
-      expect(groups.getGroupBulkImportStatus).not.toHaveBeenCalled();
-    });
-
-    it('kicks off an import and reads its status, plain or forced', () => {
-      groups.groupBulkImportKickoff.and.returnValue(of(status));
-      groups.getGroupBulkImportStatus.and.returnValue(of({...status, status: 'Running'}));
-      groups.groupBulkImportStatusForceRefresh.and.returnValue(of({...status, status: 'Refreshed'}));
       h.component.groupImportGroupId.set(3);
+      h.detectChanges();
 
-      h.component.bulkKickoff();
-      expect(groups.groupBulkImportKickoff).toHaveBeenCalledWith(1, 2, 3);
-      expect(h.component.importStatus()).toEqual(status);
-      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({severity: 'success'}));
-
-      h.component.bulkStatus(false);
-      expect(h.component.importStatus()?.status).toBe('Running');
-      h.component.bulkStatus(true);
-      expect(groups.groupBulkImportStatusForceRefresh).toHaveBeenCalledWith(1, 2, 3);
-      expect(h.component.importStatus()?.status).toBe('Refreshed');
-    });
-
-    it('says when the kickoff or the status fails', () => {
-      groups.groupBulkImportKickoff.and.returnValue(failure({message: 'IIS down'}));
-      groups.getGroupBulkImportStatus.and.returnValue(failure('timeout'));
-      h.component.groupImportGroupId.set(3);
-
-      h.component.bulkKickoff();
-      h.component.bulkStatus(false);
-
-      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Kickoff failed', detail: 'IIS down'}));
-      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({summary: 'Status failed', detail: 'timeout'}));
+      expect(panel.querySelector('app-bulk-importer')).not.toBeNull();
+      expect(groups.getGroupBulkImportStatus).toHaveBeenCalledWith(1, 2, 3);
+      const labels = [...panel.querySelectorAll<HTMLButtonElement>('app-dashboard-panel:first-child button')].map((b) => b.textContent?.trim());
+      expect(labels).not.toContain('Initiate import');
+      expect(labels).not.toContain('Check status');
     });
   });
 

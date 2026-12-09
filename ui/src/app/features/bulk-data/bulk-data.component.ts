@@ -4,16 +4,13 @@ import {Store} from '@ngrx/store';
 import {MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {CheckboxModule} from 'primeng/checkbox';
-import {DialogModule} from 'primeng/dialog';
 import {InputTextModule} from 'primeng/inputtext';
 import {ProgressBarModule} from 'primeng/progressbar';
 import {SelectModule} from 'primeng/select';
 import {TabsModule} from 'primeng/tabs';
 import {TagModule} from 'primeng/tag';
 import {TextareaModule} from 'primeng/textarea';
-import {BulkImportStatus} from '../../core/models';
 import {FhirBulkService} from '../../core/services/fhir/fhir-bulk.service';
-import {GroupService} from '../../core/services/group.service';
 import {GroupActions} from '../../core/store/group/group.actions';
 import {selectPlainGroups} from '../../core/store/group/group.selectors';
 import {RegistryActions} from '../../core/store/registry/registry.actions';
@@ -29,7 +26,6 @@ import {BulkImporterComponent} from '../group/bulk-import/bulk-importer.componen
     FormsModule,
     ButtonModule,
     CheckboxModule,
-    DialogModule,
     InputTextModule,
     ProgressBarModule,
     SelectModule,
@@ -77,19 +73,6 @@ import {BulkImporterComponent} from '../group/bulk-import/bulk-importer.componen
                       <p-tag [value]="(g.patientList?.length ?? 0) + ' members'" severity="secondary" [rounded]="true" />
                     </div>
                   }
-                  @if (importStatus(); as s) {
-                    <div class="bulk-status">
-                      <p-tag [value]="s.status ?? '—'" severity="info" />
-                      <span class="muted">Attempts: {{ s.lastAttemptCount ?? '—' }}</span>
-                      <span class="muted">Last: {{ s.lastAttemptTime ?? '—' }}</span>
-                    </div>
-                  }
-                  <div class="bulk-actions">
-                    <p-button label="Initiate import" icon="pi pi-play" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkKickoff()" />
-                    <p-button label="Check status" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkStatus(false)" />
-                    <p-button label="Force refresh" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" [disabled]="groupImportGroupId() <= 0" (onClick)="bulkStatus(true)" />
-                    <p-button label="View result" icon="pi pi-eye" size="small" severity="secondary" [outlined]="true" [disabled]="!importStatus()?.result" (onClick)="resultOpen.set(true)" />
-                  </div>
                 </div>
               </app-dashboard-panel>
 
@@ -99,13 +82,10 @@ import {BulkImporterComponent} from '../group/bulk-import/bulk-importer.componen
                     <app-bulk-importer [groupId]="groupImportGroupId()" />
                   </div>
                 } @else {
-                  <p class="placeholder">Select a group to use the dedicated importer widget.</p>
+                  <p class="placeholder">Pick a group to import its data from its IIS.</p>
                 }
               </app-dashboard-panel>
             </div>
-            <p-dialog header="Import result" [visible]="resultOpen()" (visibleChange)="resultOpen.set($event)" [modal]="true" [draggable]="false" styleClass="form-dialog" [style]="{width: 'min(960px,96vw)'}">
-              <pre class="json-view">{{ importStatus()?.result ?? '' }}</pre>
-            </p-dialog>
           </p-tabpanel>
 
           <!-- FHIR EXPORT -->
@@ -220,7 +200,6 @@ import {BulkImporterComponent} from '../group/bulk-import/bulk-importer.componen
 })
 export class BulkDataComponent {
   private readonly store = inject(Store);
-  private readonly groupService = inject(GroupService);
   private readonly fhirBulk = inject(FhirBulkService);
   private readonly message = inject(MessageService);
 
@@ -234,8 +213,6 @@ export class BulkDataComponent {
 
   // Group import
   readonly groupImportGroupId = signal(-1);
-  readonly importStatus = signal<BulkImportStatus | null>(null);
-  readonly resultOpen = signal(false);
 
   readonly groupOptions = computed(() =>
     this.groups().map((g) => ({label: g.name ?? `Group ${g.id}`, value: g.id!})),
@@ -299,35 +276,6 @@ export class BulkDataComponent {
       if (cur?.id && this.exportRegistryId() === null) {
         this.exportRegistryId.set(cur.id);
       }
-    });
-  }
-
-  // ---- Group import ----
-  bulkKickoff(): void {
-    const gid = this.groupImportGroupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    this.groupService.groupBulkImportKickoff(tid, fid, gid).subscribe({
-      next: (s) => {
-        this.importStatus.set(s);
-        this.message.add({severity: 'success', summary: 'Import kicked off', life: 2500});
-      },
-      error: (err) => this.message.add({severity: 'error', summary: 'Kickoff failed', detail: err?.message ?? String(err), life: 3500}),
-    });
-  }
-
-  bulkStatus(force: boolean): void {
-    const gid = this.groupImportGroupId();
-    const tid = this.tenantId();
-    const fid = this.facilityId();
-    if (gid <= 0 || tid <= 0 || fid <= 0) return;
-    const req = force
-      ? this.groupService.groupBulkImportStatusForceRefresh(tid, fid, gid)
-      : this.groupService.getGroupBulkImportStatus(tid, fid, gid);
-    req.subscribe({
-      next: (s) => this.importStatus.set(s),
-      error: (err) => this.message.add({severity: 'error', summary: 'Status failed', detail: err?.message ?? String(err), life: 3500}),
     });
   }
 

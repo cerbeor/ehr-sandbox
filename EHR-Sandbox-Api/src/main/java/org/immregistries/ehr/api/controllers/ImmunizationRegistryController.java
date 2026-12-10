@@ -5,7 +5,10 @@ import ca.uhn.fhir.rest.server.exceptions.ResourceVersionConflictException;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r5.model.CapabilityStatement;
 import org.immregistries.ehr.api.ImmunizationRegistryService;
+import org.immregistries.ehr.api.entities.EhrGroup;
 import org.immregistries.ehr.api.entities.ImmunizationRegistry;
+import org.immregistries.ehr.api.repositories.EhrGroupRepository;
+import org.immregistries.ehr.api.repositories.EhrSubscriptionRepository;
 import org.immregistries.ehr.api.repositories.ImmunizationRegistryRepository;
 import org.immregistries.ehr.api.security.UserDetailsServiceImpl;
 import org.immregistries.ehr.fhir.FhirComponentsDispatcher;
@@ -20,6 +23,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.immregistries.ehr.api.controllers.ControllerHelper.*;
@@ -38,6 +43,10 @@ public class ImmunizationRegistryController {
     private FhirComponentsDispatcher fhirComponentsDispatcher;
     @Autowired
     private ImmunizationRegistryService immunizationRegistryService;
+    @Autowired
+    private EhrGroupRepository ehrGroupRepository;
+    @Autowired
+    private EhrSubscriptionRepository ehrSubscriptionRepository;
 
     /**
      * Read registry info
@@ -144,8 +153,25 @@ public class ImmunizationRegistryController {
         }
     }
 
+    /**
+     * Deletes the connection, or answers 409 while groups or subscriptions still point at it:
+     * their foreign keys would refuse the delete anyway, with an SQL error. Answered rather than
+     * thrown, since GlobalControllerExceptionHandler turns every exception into a 500.
+     */
     @DeleteMapping({REGISTRY_ID_SUFFIX})
-    public ResponseEntity removeImmunizationRegistry(@PathVariable(REGISTRY_ID) Integer registryId) {
+    public ResponseEntity<String> removeImmunizationRegistry(@PathVariable(REGISTRY_ID) Integer registryId) {
+        List<String> users = new ArrayList<>();
+        for (EhrGroup group : ehrGroupRepository.findByImmunizationRegistryId(registryId)) {
+            users.add("group " + group.getName());
+        }
+        long subscriptions = ehrSubscriptionRepository.countByImmunizationRegistryId(registryId);
+        if (subscriptions > 0) {
+            users.add(subscriptions + (subscriptions == 1 ? " subscription" : " subscriptions"));
+        }
+        if (!users.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("This IIS connection is still used by " + String.join(", ", users));
+        }
         immunizationRegistryRepository.deleteByIdAndUserId(registryId, userDetailsService.currentUserId());
         return ResponseEntity.ok().build();
     }

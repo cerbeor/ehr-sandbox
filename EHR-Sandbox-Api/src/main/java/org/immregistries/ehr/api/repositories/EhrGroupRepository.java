@@ -23,6 +23,8 @@ public interface EhrGroupRepository extends CrudRepository<EhrGroup, Integer> {
 
     Iterable<EhrGroup> findByFacilityId(Integer facilityId);
 
+    Iterable<EhrGroup> findByImmunizationRegistryId(Integer immunizationRegistryId);
+
     Optional<EhrGroup> findByFacilityIdAndImmunizationRegistryIdAndName(Integer facilityId, Integer immunizationRegistryId, String name);
 
     Optional<EhrGroup> findByFacilityIdAndId(Integer facilityId, Integer id);

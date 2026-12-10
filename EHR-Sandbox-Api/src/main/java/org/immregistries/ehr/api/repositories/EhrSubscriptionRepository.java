@@ -9,4 +9,6 @@ public interface EhrSubscriptionRepository extends CrudRepository<EhrSubscriptio
     Optional<EhrSubscription> findByIdentifier(String id);
     Optional<EhrSubscription> findByExternalId(String externalId);
 
+    long countByImmunizationRegistryId(Integer immunizationRegistryId);
+
 }

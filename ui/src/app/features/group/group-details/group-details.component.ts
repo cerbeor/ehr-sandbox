@@ -100,7 +100,7 @@ import {GroupInfoComponent, GroupMembersComponent} from '../group-view';
             icon="pi pi-users"
             [count]="members().length"
           >
-            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" />
+            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" (open)="openPatient($event)" />
           </app-dashboard-panel>
 
           <app-dashboard-panel class="panel panel--bulk" title="Bulk import" icon="pi pi-database">

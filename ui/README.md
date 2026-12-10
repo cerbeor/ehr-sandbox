@@ -421,7 +421,11 @@ the chips in a patient's Groups panel open it (the API gives a patient's
 groups by name only, so the chips are matched to the facility's groups; one
 not found stays a plain tag). Both pages extend `GroupPage` (`group-page.ts`:
 the url's group, its actions and their dialogs) and share
-`app-group-members` / `app-group-info` (`group-view.ts`).
+`app-group-members` / `app-group-info` (`group-view.ts`). A member's row
+opens, as the summary tables' do, on `MEMBER_TOOLS`: Open patient (the
+patient's dashboard, `GroupPage.openPatient`) and Remove. The Group step by
+step guide sets `[openable]="false"`, leaving Open patient out so the
+tutorial isn't left mid-way.
 
 School classes (`features/school-class`, Facility → School → Classes,
 `/t/:t/f/:f/school-classes[/:groupId]`) are EHR groups whose `code` is the

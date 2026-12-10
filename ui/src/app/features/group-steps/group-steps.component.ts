@@ -190,7 +190,7 @@ type GroupRow = DataRow & {name: string; iis: string; members: number};
               <div class="step-panel">
                 @if (chosenGroup(); as group) {
                   <p class="hint">Add patients to {{ group.name || 'the group' }}, or remove them.</p>
-                  <app-group-members [members]="members()" (add)="pickerOpen.set(true)" (remove)="removeMember($event)" />
+                  <app-group-members [members]="members()" [openable]="false" (add)="pickerOpen.set(true)" (remove)="removeMember($event)" />
                 } @else {
                   <p class="hint">Pick a group first.</p>
                 }

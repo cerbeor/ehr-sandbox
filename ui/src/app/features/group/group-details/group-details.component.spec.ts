@@ -95,6 +95,17 @@ describe('GroupDetailsComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'groups', 11]);
   });
 
+  it("opens a member's patient dashboard from the member's row", async () => {
+    const h = await render(11);
+    const navigate = spyOn(h.fixture.debugElement.injector.get(Router), 'navigate').and.resolveTo(true);
+
+    h.queryAll<HTMLTableRowElement>('app-group-members tbody tr').find((tr) => tr.textContent?.includes('Ada Lovelace'))!.click();
+    h.detectChanges();
+    h.query<HTMLButtonElement>('app-group-members sui-record-tools button[aria-label="Open patient"]')!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/t', 1, 'f', 2, 'patients', h.component.members()[0].id]);
+  });
+
   it('says when the group is not in this facility', async () => {
     const h = await render(99);
     expect(h.text('.placeholder')).toBe('This group is not in this facility.');

@@ -108,6 +108,11 @@ export abstract class GroupPage {
     }
   }
 
+  /** A member's patient dashboard. */
+  openPatient(member: MemberRow): void {
+    void this.router.navigate(['/t', this.tenantId(), 'f', this.facilityId(), 'patients', member.id]);
+  }
+
   addPatient(): void {
     if (this.group()) this.pickerOpen.set(true);
   }

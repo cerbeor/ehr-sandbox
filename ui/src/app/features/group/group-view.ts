@@ -3,13 +3,18 @@ import {ChangeDetectionStrategy, Component, computed, input, output} from '@angu
 import {ButtonModule} from 'primeng/button';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
-import {DataColumn, DataRow, DataTableComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
+import {DataColumn, DataRow, DataTableComponent, RecordTool, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
 import {EhrGroup, EhrPatient, GroupMember} from '../../core/models';
 import {parseApiDate} from '../../shared/util/date';
 import {exitReasonLabel} from '../school-class/school-class.model';
 import {patientDisplayName} from '../../shared/pipes/patient-name.pipe';
 import {recordSearchText} from '../../shared/util/search-text';
-import {STUDENT_TOOLS, StudentToolAction} from '../../shared/components/record-tools/record-tools.config';
+import {
+  MEMBER_TOOLS,
+  MemberToolAction,
+  STUDENT_TOOLS,
+  StudentToolAction,
+} from '../../shared/components/record-tools/record-tools.config';
 
 export interface MemberRow extends DataRow {
   /** The whole record's values, for the search box (recordSearchText). */
@@ -61,14 +66,12 @@ export function characteristicLabel(c: NonNullable<EhrGroup['ehrGroupCharacteris
 
 const MEMBER_TEXTS = {
   group: {
-    noun: 'group',
     search: 'Search members',
     empty: 'No members in this group.',
     add: 'Add patient',
     addTooltip: 'Add patients of this facility to the group',
   },
   schoolClass: {
-    noun: 'class',
     search: 'Search students',
     empty: 'No students in this class',
     add: 'Add student',
@@ -77,9 +80,10 @@ const MEMBER_TEXTS = {
 };
 
 /**
- * A group's members, with Add patient in the toolbar and a remove button per
- * row. A school class's students instead open, as the summary tables' rows do,
- * on their tools: Open patient, Message, Edit enrollment, Remove.
+ * A group's members, with Add patient in the toolbar. A row opens, as the
+ * summary tables' rows do, on its tools: a group's member on Open patient and
+ * Remove, a school class's student on Open patient, Message, Edit enrollment
+ * and Remove.
  */
 @Component({
   selector: 'app-group-members',
@@ -95,7 +99,7 @@ const MEMBER_TEXTS = {
       [searchFields]="['searchText']"
       [searchPlaceholder]="text().search"
       [emptyMessage]="text().empty"
-      [clickable]="kind() === 'schoolClass'"
+      [clickable]="true"
     >
       <ng-container toolbar>
         <p-button
@@ -123,28 +127,14 @@ const MEMBER_TEXTS = {
               <span class="muted">Enrolled</span>
             }
           }
-          @case ('remove') {
-            <p-button
-              icon="pi pi-times"
-              size="small"
-              severity="danger"
-              [text]="true"
-              [pTooltip]="'Remove from the ' + text().noun"
-              tooltipPosition="left"
-              [ariaLabel]="'Remove ' + row.name + ' from the ' + text().noun"
-              (onClick)="remove.emit(row)"
-            />
-          }
           @default {
             {{ row[column.field] || '—' }}
           }
         }
       </ng-template>
-      @if (kind() === 'schoolClass') {
-        <ng-template #expansion let-row>
-          <sui-record-tools [tools]="studentTools" (toolSelect)="onStudentTool($event, row)" />
-        </ng-template>
-      }
+      <ng-template #expansion let-row>
+        <sui-record-tools [tools]="tools()" (toolSelect)="onTool($event, row)" />
+      </ng-template>
     </sui-data-table>
   `,
   styles: `
@@ -163,12 +153,17 @@ export class GroupMembersComponent {
   readonly edit = output<MemberRow>();
   /** A school class's student: print and send their school class message. */
   readonly message = output<MemberRow>();
-  /** A school class's student: open their patient dashboard. */
+  /** Open the member's patient dashboard. */
   readonly open = output<MemberRow>();
+  /** Whether Open patient is offered: the group step-by-step guide leaves it out, so the tutorial isn't left mid-way. */
+  readonly openable = input(true);
 
-  readonly studentTools = STUDENT_TOOLS;
+  readonly tools = computed(() => {
+    const tools: RecordTool<StudentToolAction | MemberToolAction>[] = this.kind() === 'schoolClass' ? STUDENT_TOOLS : MEMBER_TOOLS;
+    return this.openable() ? tools : tools.filter((tool) => tool.action !== 'open');
+  });
 
-  onStudentTool(action: StudentToolAction, row: MemberRow): void {
+  onTool(action: StudentToolAction | MemberToolAction, row: MemberRow): void {
     if (action === 'open') this.open.emit(row);
     else if (action === 'message') this.message.emit(row);
     else if (action === 'enrollment') this.edit.emit(row);
@@ -182,7 +177,6 @@ export class GroupMembersComponent {
 const GROUP_MEMBER_COLUMNS: DataColumn[] = [
   {field: 'mrn', header: 'MRN', mono: true, width: '10rem'},
   {field: 'name', header: 'Name'},
-  {field: 'remove', header: '', noSort: true, width: '4rem'},
 ];
 
 const SCHOOL_CLASS_MEMBER_COLUMNS: DataColumn[] = [

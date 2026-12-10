@@ -28,8 +28,12 @@ describe('group-view', () => {
   });
 
   describe('GroupMembersComponent', () => {
-    async function render(kind: 'group' | 'schoolClass'): Promise<ComponentHarness<GroupMembersComponent>> {
-      return renderComponent(GroupMembersComponent, {inputs: {members: memberRows(schoolClass), kind}});
+    async function render(kind: 'group' | 'schoolClass', openable = true): Promise<ComponentHarness<GroupMembersComponent>> {
+      return renderComponent(GroupMembersComponent, {inputs: {members: memberRows(schoolClass), kind, openable}});
+    }
+
+    function toolLabels(h: ComponentHarness<GroupMembersComponent>): string[] {
+      return h.queryAll<HTMLButtonElement>('sui-record-tools button').map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '');
     }
 
     function openRow(h: ComponentHarness<GroupMembersComponent>, name: string): void {
@@ -65,12 +69,37 @@ describe('group-view', () => {
       expect(emitted).toEqual(['open 9', 'message 9', 'edit 9', 'remove 9']);
     });
 
-    it("keeps a plain group's members to their MRN and name, without enrollment", async () => {
+    it("keeps a plain group's members to their MRN and name, without enrollment or inline buttons", async () => {
       const h = await render('group');
 
-      expect(h.queryAll<HTMLElement>('th').map((th) => th.textContent?.trim())).toEqual(['MRN', 'Name', '']);
-      expect(h.query('tbody button[aria-label="Remove Ada Lovelace from the group"]')).not.toBeNull();
+      expect(h.queryAll<HTMLElement>('th').map((th) => th.textContent?.trim()).filter(Boolean)).toEqual(['MRN', 'Name']);
+      expect(h.query('tbody button[aria-label^="Remove"]')).toBeNull();
       expect(h.query('sui-record-tools')).toBeNull();
     });
+
+    it("opens a group member's row on Open patient and Remove, each emitting the member", async () => {
+      const h = await render('group');
+      const emitted: string[] = [];
+      h.component.open.subscribe((row) => emitted.push(`open ${row.id}`));
+      h.component.remove.subscribe((row: MemberRow) => emitted.push(`remove ${row.id}`));
+
+      openRow(h, 'Grace Hopper');
+      expect(h.queryAll('sui-record-tools').length).toBe(1);
+      expect(tool(h, 'Message')).toBeUndefined();
+      h.query<HTMLButtonElement>('sui-record-tools button[aria-label="Open patient"]')!.click();
+      tool(h, 'Remove').click();
+
+      expect(emitted).toEqual(['open 9', 'remove 9']);
+    });
+
+    for (const kind of ['group', 'schoolClass'] as const) {
+      it(`leaves Open patient out of a ${kind}'s rows when the host is not openable`, async () => {
+        const h = await render(kind, false);
+        openRow(h, 'Grace Hopper');
+
+        expect(toolLabels(h)).not.toContain('Open patient');
+        expect(tool(h, 'Remove')).toBeDefined();
+      });
+    }
   });
 });

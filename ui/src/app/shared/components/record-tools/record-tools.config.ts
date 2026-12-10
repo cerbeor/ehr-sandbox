@@ -102,6 +102,14 @@ export const STUDENT_TOOLS: RecordTool<StudentToolAction>[] = [
   {action: 'remove', label: 'Remove', icon: 'pi pi-times', tooltip: 'Remove the student from the class'},
 ];
 
+/** Row tools of a plain group's member, for the opened row. */
+export type MemberToolAction = 'open' | 'remove';
+
+export const MEMBER_TOOLS: RecordTool<MemberToolAction>[] = [
+  {action: 'open', label: 'Open patient', icon: 'pi pi-external-link', tooltip: "Open the member's patient dashboard", compact: true},
+  {action: 'remove', label: 'Remove', icon: 'pi pi-times', tooltip: 'Remove the patient from the group'},
+];
+
 /** Row tools of the School students page, for the opened student. */
 export type SchoolStudentToolAction = 'open' | 'addToClass' | 'message';
 

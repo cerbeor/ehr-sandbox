@@ -121,7 +121,7 @@ interface GroupRow extends DataRow {
           [count]="group() ? members().length : undefined"
         >
           @if (group()) {
-            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" />
+            <app-group-members [members]="members()" (add)="addPatient()" (remove)="removeMember($event)" (open)="openPatient($event)" />
           } @else {
             <p class="placeholder">{{ pickHint() }}</p>
           }

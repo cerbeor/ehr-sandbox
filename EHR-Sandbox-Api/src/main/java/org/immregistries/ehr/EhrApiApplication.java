@@ -47,7 +47,8 @@ public class EhrApiApplication extends SpringBootServletInitializer {
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**").allowedOriginPatterns("*")
 //						.allowedOrigins("http://localhost:8080", "http://localhost:4200", "http://localhost:9091")
-                        .allowedMethods("GET", "POST", "PUT");
+                        // DELETE too: a dev UI behind a proxy that keeps its Origin is a CORS caller.
+                        .allowedMethods("GET", "POST", "PUT", "DELETE");
             }
         };
     }

@@ -235,8 +235,7 @@ public class EhrGroupController {
      * Cancels the group's import while the IIS prepares the files: DELETE on
      * its status url. Accepted (or unknown to the IIS: 404), the import is
      * cancelled and the EHR stops asking; refused, it goes on, the refusal in
-     * its log. A POST, not a DELETE: the CORS mapping (EhrApiApplication)
-     * allows no DELETE, which a proxied dev UI needs.
+     * its log. A POST operation, like the import's other $ operations.
      */
     @PostMapping(GROUP_ID_SUFFIX + "/$import-cancel")
     public ResponseEntity<BulkImportStatus> cancelImport(@PathVariable(GROUP_ID) Integer groupId) {

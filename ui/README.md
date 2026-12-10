@@ -506,8 +506,7 @@ up). A new import starts a new log. The importer lists them, newest first,
 under "Exchanges with the IIS (n)", closed until opened. The NDJSON file reads
 (previews, Review and merge) are not in it. While the IIS prepares the files, Cancel the
 export sends the Bulk Data DELETE on the export's status url
-(`POST …/groups/{id}/$import-cancel`: a POST, the backend's CORS mapping
-allowing no DELETE behind a dev proxy): accepted (or a 404, the IIS no longer having
+(`POST …/groups/{id}/$import-cancel`): accepted (or a 404, the IIS no longer having
 it), the import is `cancelled`, the EHR stops asking and later answers change
 nothing; refused or unanswered, the import goes on, the importer saying so
 and the refusal in the log. A cancelled import offers Start a new import.

@@ -17,6 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -89,14 +91,21 @@ public class FeedbackController {
         return acknowledgmentObjectRepository.findByPatientId(patientId);
     }
 
-//    @GetMapping(PATIENT_ID_PATH + ACKS_PATH_HEADER + "1")
-//    @Transactional
-//    public ResponseEntity<?> cleanPatientAcks(@PathVariable(PATIENT_ID) Integer patientId) {
+    /**
+     * Clears a patient's acknowledgments and feedback (the old UI's "clean feedback"): first the
+     * feedback of the patient's acks, whatever its severity (an ack only cascades to its E, W, N
+     * and I lists, and any other feedback's foreign key would refuse the ack's delete), then the
+     * patient's other feedback, then the acks.
+     */
+    @DeleteMapping(PATIENT_ID_PATH + ACKS_PATH_HEADER)
+    @Transactional
+    public ResponseEntity<Void> deletePatientAcks(@PathVariable(PATIENT_ID) Integer patientId) {
+        feedbackRepository.deleteByAcknowledgmentObjectPatientId(patientId);
+        feedbackRepository.deleteByPatientId(patientId);
+        acknowledgmentObjectRepository.deleteByPatientId(patientId);
+        return ResponseEntity.ok().build();
+    }
 
-    /// /        feedbackRepository.deleteByPatientId(patientId);
-    /// /        acknowledgmentObjectRepository.deleteByPatientId(patientId);
-//        return ResponseEntity.ok().build();
-//    }
     @GetMapping({VACCINATION_ID_PATH + ACKS_PATH_HEADER,
             FACILITY_ID_PATH + VACCINATION_PATH_HEADER + VACCINATION_ID_SUFFIX + ACKS_PATH_HEADER})
     public List<AcknowledgmentObject> getVaccinationAcks(@PathVariable(VACCINATION_ID) Integer vaccinationId) {

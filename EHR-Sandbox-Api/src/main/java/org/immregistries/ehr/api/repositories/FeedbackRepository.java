@@ -22,6 +22,9 @@ public interface FeedbackRepository extends CrudRepository<Feedback, Integer> {
 
     void deleteByPatientId(Integer ehrPatientId);
 
+    /** The feedback of a patient's acknowledgments, the patient's own or not. */
+    void deleteByAcknowledgmentObjectPatientId(Integer ehrPatientId);
+
     void deleteByPatientIdAndIisAndSeverityAndVaccinationEventNull(Integer ehrPatientId, String iis, String severity);
 
 }

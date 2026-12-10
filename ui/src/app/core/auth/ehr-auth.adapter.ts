@@ -26,7 +26,8 @@ export const REMOTE_REGISTRY_PATTERNS = [
  * outcome inline), and adding a patient to a group (the add dialog shows why,
  * and offers to send a patient the IIS does not know), and reading a SMART
  * Health Link or a QR code, or fetching a remote history (the page or
- * dialog shows why).
+ * dialog shows why). Deleting a registry is matched on its method too, in
+ * `isSilentError`: the settings page says why the backend refused.
  */
 export const SILENT_ERROR_PATTERNS = [
   /\/registry\/\d+\/\$auth$/,
@@ -44,6 +45,9 @@ function path(req: HttpRequest<unknown>): string {
 
 /** True when the error interceptor should leave reporting to the caller. */
 export function isSilentError(req: HttpRequest<unknown>): boolean {
+  if (req.method === 'DELETE' && /\/registry\/\d+$/.test(path(req))) {
+    return true;
+  }
   return SILENT_ERROR_PATTERNS.some((pattern) => pattern.test(path(req)));
 }
 

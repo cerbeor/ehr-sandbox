@@ -35,16 +35,4 @@ export class RegistryEffects {
       ),
     ),
   );
-
-  deleteRegistry$ = createEffect(() =>
-    this.actions$.pipe(
-      ofType(RegistryActions.deleteRegistry),
-      switchMap(({registryId}) =>
-        this.registryService.deleteImmRegistry(registryId).pipe(
-          map(() => RegistryActions.deleteRegistrySuccess({registryId})),
-          catchError((error) => of(RegistryActions.saveRegistryFailure({error: error.message}))),
-        ),
-      ),
-    ),
-  );
 }

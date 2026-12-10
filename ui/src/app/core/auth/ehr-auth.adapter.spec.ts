@@ -20,6 +20,12 @@ describe('isSilentError', () => {
     });
   }
 
+  it('leaves deleting a registry to the settings page, but not reading one', () => {
+    expect(isSilentError(new HttpRequest('DELETE', '/ehr/registry/3'))).toBeTrue();
+    expect(isSilentError(get('/ehr/registry/3'))).toBeFalse();
+    expect(isSilentError(new HttpRequest('DELETE', '/ehr/tenants/1/facilities/2/patients/3/acks'))).toBeFalse();
+  });
+
   it('reports every other failure', () => {
     expect(isSilentError(get('/ehr/tenants/1/facilities'))).toBeFalse();
     expect(isSilentError(get('/ehr/tenants/1/fhir-client'))).toBeFalse();

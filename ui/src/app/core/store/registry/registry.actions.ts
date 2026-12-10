@@ -13,7 +13,6 @@ export const RegistryActions = createActionGroup({
 
     'Save Registry': props<{ registry: ImmunizationRegistry }>(),
     'Save Registry Success': props<{ registry: ImmunizationRegistry }>(),
-    'Delete Registry': props<{ registryId: number }>(),
     'Delete Registry Success': props<{ registryId: number }>(),
     'Save Registry Failure': props<{ error: string }>(),
   },

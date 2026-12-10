@@ -40,6 +40,10 @@
   color: var(--p-text-color);
   .dot { border-color: var(--p-primary-color); color: var(--p-primary-color); }
 }
+.step--cancelled {
+  color: var(--p-text-color);
+  .dot { border-color: var(--app-text-muted); color: var(--app-text-muted); }
+}
 .step--failed {
   color: var(--p-text-color);
   .dot { border-color: var(--p-red-500); color: var(--p-red-500); }

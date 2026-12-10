@@ -10,6 +10,7 @@ describe('bulk import state', () => {
     expect(importPhase({status: 'In Progress', lastAttemptCount: MAX_ATTEMPTS})).toBe('running');
     expect(importPhase({status: 'failed', lastAttemptCount: 3, error: 'The IIS answered 500'})).toBe('failed');
     expect(importPhase({status: 'Failed', result: '{}'})).toBe('failed');
+    expect(importPhase({status: 'cancelled', lastAttemptCount: 2})).toBe('cancelled');
     expect(importPhase({status: 'done', result: '{}'})).toBe('ready');
     expect(importPhase({status: 'whatever', result: '{}'})).toBe('ready');
   });

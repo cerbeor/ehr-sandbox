@@ -109,6 +109,10 @@ describe('GroupService', () => {
     h.expectOne('GET', `${base}/3/$import-status-refresh`).flush(status);
     expect(await forced).toEqual(status);
 
+    const cancel = firstValueFrom(h.service.groupBulkImportCancel(1, 2, 3));
+    h.expectOne('POST', `${base}/3/$import-cancel`).flush({status: 'cancelled'});
+    expect(await cancel).toEqual({status: 'cancelled'});
+
     const view = firstValueFrom(h.service.getGroupBulkViewResult(1, 2, 3, '{}'));
     const req = h.expectOne('POST', `${base}/3/$import-view-result`);
     expect(req.request.body).toBe('{}');

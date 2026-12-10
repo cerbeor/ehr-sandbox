@@ -162,6 +162,22 @@ export class GroupService extends ApiBase {
   }
 
   /**
+   * Cancels the group's import while the IIS prepares the files (the backend
+   * sends the export's DELETE): the status after, cancelled or, the IIS refusing, still going.
+   */
+  groupBulkImportCancel(
+    tenantId: number,
+    facilityId: number,
+    groupId: number,
+  ): Observable<BulkImportStatus> {
+    return this.http.post<BulkImportStatus>(
+      this.groupsUrl(tenantId, facilityId, `/${groupId}/$import-cancel`),
+      null,
+      JSON_HEADERS,
+    );
+  }
+
+  /**
    * The records in one file of a finished bulk import (the url its manifest
    * lists), read by the backend without saving them: patients, and the
    * immunizations of patients it matched to local ones, each with that local

@@ -7,14 +7,15 @@ export const POLL_MS = 3000;
 
 /**
  * Where an import is: none yet, the IIS preparing its files (the backend
- * asking it), failed (the backend stopped, saying why), or the files ready
- * (the manifest in hand).
+ * asking it), failed (the backend stopped, saying why), cancelled (the IIS
+ * accepted the export's cancel), or the files ready (the manifest in hand).
  */
-export type ImportPhase = 'idle' | 'running' | 'failed' | 'ready';
+export type ImportPhase = 'idle' | 'running' | 'failed' | 'cancelled' | 'ready';
 
 export function importPhase(status: BulkImportStatus | null | undefined): ImportPhase {
   if (!status?.status) return 'idle';
   if (status.status.toLowerCase() === 'failed') return 'failed';
+  if (status.status.toLowerCase() === 'cancelled') return 'cancelled';
   if (status.status.toLowerCase() === 'done' || status.result) return 'ready';
   return 'running';
 }

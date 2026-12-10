@@ -214,7 +214,9 @@ public class EhrGroupController {
         if (bulkImportStatus == null || ehrGroup.getImmunizationRegistry() == null) {
             throw new RuntimeException("No import found");
         }
-        if (BulkImportStatus.DONE.equals(bulkImportStatus.getStatus()) || bulkImportStatus.getCheckUrl() == null) {
+        if (BulkImportStatus.DONE.equals(bulkImportStatus.getStatus())
+                || BulkImportStatus.CANCELLED.equals(bulkImportStatus.getStatus())
+                || bulkImportStatus.getCheckUrl() == null) {
             return ResponseEntity.ok(bulkImportStatus);
         }
         if (BulkImportStatus.FAILED.equals(bulkImportStatus.getStatus())) {
@@ -227,6 +229,51 @@ public class EhrGroupController {
             remoteStatusRefresh(ehrGroup, bulkImportStatus.getCheckUrl(), bulkImportStatus.getLastAttemptCount(), true);
         }
         return ResponseEntity.ok(resultCacheStore.get(groupId));
+    }
+
+    /**
+     * Cancels the group's import while the IIS prepares the files: DELETE on
+     * its status url. Accepted (or unknown to the IIS: 404), the import is
+     * cancelled and the EHR stops asking; refused, it goes on, the refusal in
+     * its log. A POST, not a DELETE: the CORS mapping (EhrApiApplication)
+     * allows no DELETE, which a proxied dev UI needs.
+     */
+    @PostMapping(GROUP_ID_SUFFIX + "/$import-cancel")
+    public ResponseEntity<BulkImportStatus> cancelImport(@PathVariable(GROUP_ID) Integer groupId) {
+        EhrGroup ehrGroup = ehrGroupRepository.findById(groupId).orElseThrow();
+        BulkImportStatus current = resultCacheStore.get(groupId);
+        if (current == null || !current.isInProgress() || current.getCheckUrl() == null || ehrGroup.getImmunizationRegistry() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No import in progress to cancel");
+        }
+        String url = current.getCheckUrl();
+        long startedAt = new Date().getTime();
+        BulkExchange exchange;
+        boolean cancelled;
+        try {
+            ResponseEntity<String> answer = bulkImportController.bulkCancelHttpResponse(ehrGroup.getImmunizationRegistry(), url);
+            int code = answer.getStatusCode().value();
+            cancelled = answer.getStatusCode().is2xxSuccessful() || code == 404;
+            String summary = answer.getStatusCode().is2xxSuccessful() ? "Export cancelled"
+                    : code == 404 ? "The IIS no longer had the export" : "Cancel refused";
+            exchange = BulkExchange.request("DELETE", url, startedAt, code, summary, answer.getStatusCode().is2xxSuccessful() ? null : answer.getBody(), true);
+        } catch (RuntimeException e) {
+            cancelled = false;
+            exchange = BulkExchange.request("DELETE", url, startedAt, 0, "No answer: " + rootCause(e), null, true);
+        }
+        synchronized (this) {
+            BulkImportStatus now = resultCacheStore.get(groupId);
+            if (now == null || !Objects.equals(now.getCheckUrl(), url)) {
+                // Another import started meanwhile: nothing to record here.
+                return ResponseEntity.ok(now);
+            }
+            if (cancelled) {
+                stopStatusPoller(groupId);
+                resultCacheStore.put(groupId, BulkImportStatus.cancelled(now.getLastAttemptCount(), url).withExchanges(now.getExchanges(), exchange));
+            } else {
+                now.withExchanges(now.getExchanges(), exchange);
+            }
+            return ResponseEntity.ok(resultCacheStore.get(groupId));
+        }
     }
 
     @PostMapping(GROUP_ID_SUFFIX + "/$import-view-result")
@@ -416,6 +463,10 @@ public class EhrGroupController {
     private synchronized boolean putIfCurrent(Integer groupId, String contentLocationUrl, BulkImportStatus status, BulkExchange exchange) {
         BulkImportStatus current = resultCacheStore.get(groupId);
         if (current != null && !Objects.equals(current.getCheckUrl(), contentLocationUrl)) {
+            return false;
+        }
+        if (current != null && BulkImportStatus.CANCELLED.equals(current.getStatus())) {
+            // A check answered after the cancel: the import stays cancelled.
             return false;
         }
         resultCacheStore.put(groupId, status.withExchanges(current == null ? null : current.getExchanges(), exchange));

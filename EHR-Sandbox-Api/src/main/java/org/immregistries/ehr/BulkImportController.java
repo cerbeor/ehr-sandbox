@@ -293,6 +293,36 @@ public class BulkImportController {
     }
 
 
+    /**
+     * Cancels an export (Bulk Data: DELETE on its status url), answering the
+     * IIS's own code and, for an error, its answer.
+     */
+    public ResponseEntity<String> bulkCancelHttpResponse(ImmunizationRegistry ir, String contentUrl) {
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(contentUrl).openConnection();
+            con.setRequestMethod("DELETE");
+            con.setRequestProperty("Accept", "application/json");
+            if (!contentUrl.contains("x-amz-security-token") && StringUtils.isNotBlank(ir.getIisPassword())) {
+                con.setRequestProperty("Authorization", EhrFhirClientFactory.authorisationTokenContent(ir));
+            } else {
+                con.setRequestProperty("Authorization", "Basic " + Base64.getEncoder()
+                        .encodeToString((ir.getIisUsername() + ":" + ir.getIisPassword()).getBytes(StandardCharsets.UTF_8)));
+            }
+            con.setConnectTimeout(5000);
+            int status = con.getResponseCode();
+            java.io.InputStream stream = status < 400 ? con.getInputStream() : con.getErrorStream();
+            String body = stream == null ? "" : new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return ResponseEntity.status(status).body(StringUtils.isNotBlank(body) || status < 400 ? body : String.valueOf(con.getResponseMessage()));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        } finally {
+            if (con != null) {
+                con.disconnect();
+            }
+        }
+    }
+
     @DeleteMapping(FHIR_CLIENT_PATH + "/$export-status")
     public ResponseEntity bulkDelete(@RequestParam(REGISTRY_ID) Integer registryId, @RequestParam(CONTENT_URL) String contentUrl) {
         ImmunizationRegistry ir = immunizationRegistryService.getImmunizationRegistry(registryId);

@@ -32,6 +32,7 @@ describe('BulkImporterComponent', () => {
       'groupBulkImportKickoff',
       'getGroupBulkImportStatus',
       'groupBulkImportStatusForceRefresh',
+      'groupBulkImportCancel',
       'getGroupBulkViewResult',
     ]);
     groupService.getGroupBulkImportStatus.and.returnValue(of(status as BulkImportStatus));
@@ -86,7 +87,7 @@ describe('BulkImporterComponent', () => {
       expect(h.text('.timeline')).toContain('Asked just now');
       expect(h.text('.timeline')).toContain('Waiting for its first answer');
       expect(h.text('.live')).toBe('Checking every 3 s');
-      expect(actionLabels()).toEqual(['Ask the IIS now']);
+      expect(actionLabels()).toEqual(['Ask the IIS now', 'Cancel the export']);
 
       groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'In Progress', lastAttemptCount: 4, lastAttemptTime: Date.now()}));
       jasmine.clock().tick(POLL_MS);
@@ -209,6 +210,67 @@ describe('BulkImporterComponent', () => {
 
     expect(h.text('.failure .reason')).toBe('The EHR gave no reason.');
     expect(h.text('.timeline')).toContain('Failed after 1 check');
+  });
+
+  it('cancels the export while the IIS prepares the files, then stops reading', async () => {
+    await render({status: 'In Progress', lastAttemptCount: 4, lastAttemptTime: Date.now(), checkUrl: 'http://iis/status/1'});
+    jasmine.clock().install();
+    try {
+      groupService.groupBulkImportCancel.and.returnValue(of({status: 'cancelled', lastAttemptCount: 4, lastAttemptTime: Date.now(), checkUrl: 'http://iis/status/1'}));
+
+      h.queryAll<HTMLButtonElement>('.actions button')[1].click();
+      h.detectChanges();
+
+      expect(groupService.groupBulkImportCancel).toHaveBeenCalledWith(1, 2, 3);
+      expect(h.component.phase()).toBe('cancelled');
+      expect(steps()).toEqual(['step--done: Export requested', 'step--cancelled: IIS preparing the files', 'todo: Files ready', 'todo: Review and merge']);
+      expect(h.query('.step--cancelled i')?.className).toBe('pi pi-ban');
+      expect(h.text('.timeline')).toContain('Cancelled after 4 checks · just now');
+      expect(actionLabels()).toEqual(['Start a new import']);
+      expect(toast).not.toHaveBeenCalled();
+
+      groupService.getGroupBulkImportStatus.calls.reset();
+      jasmine.clock().tick(POLL_MS * 3);
+      expect(groupService.getGroupBulkImportStatus).not.toHaveBeenCalled();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('says when the IIS refused the cancel, and goes on reading', async () => {
+    await render({status: 'In Progress', lastAttemptCount: 1, checkUrl: 'http://iis/status/1'});
+    jasmine.clock().install();
+    try {
+      groupService.groupBulkImportCancel.and.returnValue(
+        of({status: 'In Progress', lastAttemptCount: 1, checkUrl: 'http://iis/status/1', exchanges: [{method: 'DELETE', status: 405, summary: 'Cancel refused'}]}),
+      );
+
+      h.component.cancel();
+      h.detectChanges();
+
+      expect(h.component.phase()).toBe('running');
+      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({severity: 'warn', summary: 'The IIS did not cancel the export', detail: '405: Cancel refused'}));
+      groupService.getGroupBulkImportStatus.calls.reset();
+      jasmine.clock().tick(POLL_MS);
+      expect(groupService.getGroupBulkImportStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('reports a failed cancel and reads the status again; cancels nothing that is not running', async () => {
+    await render({status: 'In Progress', lastAttemptCount: 1, checkUrl: 'http://iis/status/1'});
+    groupService.groupBulkImportCancel.and.returnValue(throwError(() => ({error: {message: 'No import in progress to cancel'}})));
+    groupService.getGroupBulkImportStatus.and.returnValue(of({status: 'done', result: manifest}));
+
+    h.component.cancel();
+
+    expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({severity: 'error', summary: 'Cancel failed', detail: 'No import in progress to cancel'}));
+    expect(h.component.cancelling()).toBeFalse();
+    expect(h.component.phase()).toBe('ready');
+
+    h.component.cancel();
+    expect(groupService.groupBulkImportCancel).toHaveBeenCalledTimes(1);
   });
 
   it('turns Start off, saying why, for a group without IIS or without its identifier', async () => {

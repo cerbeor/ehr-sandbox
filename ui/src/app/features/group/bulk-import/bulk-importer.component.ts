@@ -101,6 +101,10 @@ const PREVIEW_LINES = 5;
           @case ('running') {
             <span class="live"><span class="pulse"></span>Checking every {{ pollSeconds }} s</span>
             <p-button label="Ask the IIS now" icon="pi pi-sync" size="small" severity="secondary" [outlined]="true" (onClick)="checkStatus(true)" />
+            <p-button label="Cancel the export" icon="pi pi-ban" size="small" severity="danger" [text]="true" [loading]="cancelling()" [disabled]="cancelling()" (onClick)="cancel()" />
+          }
+          @case ('cancelled') {
+            <p-button label="Start a new import" icon="pi pi-play" size="small" [disabled]="!!blocker() || starting()" [loading]="starting()" (onClick)="kickoff()" />
           }
           @case ('failed') {
             <p-button label="Start a new import" icon="pi pi-play" size="small" [disabled]="!!blocker() || starting()" [loading]="starting()" (onClick)="kickoff()" />
@@ -264,11 +268,12 @@ export class BulkImporterComponent {
   readonly phase = computed(() => importPhase(this.importStatus()));
   readonly manifest = computed(() => readManifest(this.importStatus()?.result));
   /** Why Start is off for this group (no IIS, or no identifier from it). */
-  readonly blocker = computed(() => (this.phase() === 'idle' || this.phase() === 'failed' ? importBlocker(this.group()) : null));
+  readonly blocker = computed(() => (['idle', 'failed', 'cancelled'].includes(this.phase()) ? importBlocker(this.group()) : null));
   readonly failureTitle = computed(() =>
     failedStep(this.importStatus()) === 1 ? 'The IIS did not start the export' : 'The import stopped while the IIS prepared the files',
   );
   readonly starting = signal(false);
+  readonly cancelling = signal(false);
   /** When this panel asked for the export, or the backend's Started time. */
   readonly requestedAt = signal<number | undefined>(undefined);
   /** Ticks while the panel is shown, for the "… ago" times. */
@@ -297,6 +302,8 @@ export class BulkImporterComponent {
     switch (this.phase()) {
       case 'running':
         return attempts ? `Asked ${attempts} of ${MAX_ATTEMPTS} times${last ? ` · last ${last}` : ''}` : 'Waiting for its first answer';
+      case 'cancelled':
+        return `Cancelled after ${attempts} check${attempts === 1 ? '' : 's'}${last ? ` · ${last}` : ''}`;
       case 'failed':
         return failedStep(status) === 2 ? `Failed after ${attempts} check${attempts === 1 ? '' : 's'}${last ? ` · ${last}` : ''}` : '';
       case 'ready':
@@ -364,6 +371,7 @@ export class BulkImporterComponent {
       const at = failedStep(this.importStatus());
       return step < at ? 'step step--done' : step === at ? 'step step--failed' : 'step';
     }
+    if (phase === 'cancelled') return step === 1 ? 'step step--done' : step === 2 ? 'step step--cancelled' : 'step';
     const reached = {idle: 0, running: 1, ready: 3}[phase];
     if (step <= reached) return 'step step--done';
     if (step === reached + 1 && phase !== 'idle') return 'step step--active';
@@ -374,6 +382,7 @@ export class BulkImporterComponent {
     const cls = this.stepClass(step);
     if (cls.includes('done')) return 'pi pi-check';
     if (cls.includes('failed')) return 'pi pi-times';
+    if (cls.includes('cancelled')) return 'pi pi-ban';
     return step === 4 && this.phase() === 'ready' ? 'pi pi-arrow-right-arrow-left' : 'pi pi-circle';
   }
 
@@ -410,16 +419,46 @@ export class BulkImporterComponent {
       ? this.groupService.groupBulkImportStatusForceRefresh(tenantId, facilityId, groupId)
       : this.groupService.getGroupBulkImportStatus(tenantId, facilityId, groupId);
     this.statusRead = read.subscribe({
-      next: (status) => {
-        // A status of another group, read before the switch: dropped.
-        if (groupId !== this.groupId()) return;
-        this.importStatus.set(status ?? null);
-        if (status?.status === 'Started' && status.lastAttemptTime && !this.requestedAt()) this.requestedAt.set(status.lastAttemptTime);
-        this.now.set(Date.now());
-        if (this.phase() === 'running') this.pollTimer = setTimeout(() => this.checkStatus(false), POLL_MS);
-      },
+      next: (status) => this.show(status, groupId),
       error: (err) => this.messageService.add({severity: 'error', summary: 'Status check failed', detail: err?.message ?? String(err), life: 3500}),
     });
+  }
+
+  /**
+   * Cancels the export while the IIS prepares the files. The IIS may refuse:
+   * the import then goes on (the refusal is in its exchanges).
+   */
+  cancel(): void {
+    const {tenantId, facilityId, groupId} = this.ctx();
+    if (tenantId <= 0 || facilityId <= 0 || groupId <= 0 || this.phase() !== 'running') return;
+    this.stopPolling();
+    this.cancelling.set(true);
+    this.groupService.groupBulkImportCancel(tenantId, facilityId, groupId).subscribe({
+      next: (status) => {
+        this.cancelling.set(false);
+        this.show(status, groupId);
+        if (this.phase() === 'running') {
+          const last = status?.exchanges?.at(-1);
+          const detail = last ? `${last.status ? last.status + ': ' : ''}${last.summary ?? ''}` : undefined;
+          this.messageService.add({severity: 'warn', summary: 'The IIS did not cancel the export', detail, life: 5000});
+        }
+      },
+      error: (err) => {
+        this.cancelling.set(false);
+        this.messageService.add({severity: 'error', summary: 'Cancel failed', detail: err?.error?.message ?? err?.message ?? String(err), life: 3500});
+        this.checkStatus(false);
+      },
+    });
+  }
+
+  /** Shows a status read for a group, and keeps reading while the IIS prepares the files. */
+  private show(status: BulkImportStatus | null | undefined, groupId: number): void {
+    // A status of another group, read before the switch: dropped.
+    if (groupId !== this.groupId()) return;
+    this.importStatus.set(status ?? null);
+    if (status?.status === 'Started' && status.lastAttemptTime && !this.requestedAt()) this.requestedAt.set(status.lastAttemptTime);
+    this.now.set(Date.now());
+    if (this.phase() === 'running') this.pollTimer = setTimeout(() => this.checkStatus(false), POLL_MS);
   }
 
   viewResult(): void {

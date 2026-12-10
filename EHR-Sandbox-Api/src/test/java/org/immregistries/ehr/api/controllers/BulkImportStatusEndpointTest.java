@@ -14,12 +14,14 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -239,5 +241,76 @@ class BulkImportStatusEndpointTest {
 
         assertThat(controller.getImportStatusWithForceRefresh(5).getBody()).isSameAs(refused);
         verify(bulkImportController, never()).bulkCheckStatusHttpResponse(any(), eq(URL));
+    }
+
+    @Test
+    void cancellingSendsTheExportsDeleteAndStopsFollowingIt() {
+        BulkImportStatus running = BulkImportStatus.inProgress(4, URL).withExchanges(List.of(BulkExchange.ehrNote("Export accepted")), null);
+        resultCacheStore.put(5, running);
+        when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(group));
+        when(bulkImportController.bulkCancelHttpResponse(registry, URL)).thenReturn(ResponseEntity.accepted().body(""));
+
+        BulkImportStatus status = controller.cancelImport(5).getBody();
+
+        assertThat(status.getStatus()).isEqualTo(BulkImportStatus.CANCELLED);
+        assertThat(status.getLastAttemptCount()).isEqualTo(4);
+        assertThat(status.getExchanges()).extracting(BulkExchange::getMethod, BulkExchange::getStatus, BulkExchange::getSummary, BulkExchange::isAsked)
+                .containsExactly(tuple(null, 0, "Export accepted", false), tuple("DELETE", 202, "Export cancelled", true));
+        // A check answering after the cancel changes nothing.
+        doReturn(manifest()).when(bulkImportController).bulkCheckStatusHttpResponse(registry, URL);
+        assertThat(controller.remoteStatusRefresh(group, URL, 5, false)).isNull();
+        assertThat(resultCacheStore.get(5)).isSameAs(status);
+        // Nor does asking again.
+        assertThat(controller.getImportStatusWithForceRefresh(5).getBody()).isSameAs(status);
+        verify(bulkImportController, times(1)).bulkCheckStatusHttpResponse(registry, URL);
+    }
+
+    @Test
+    void anExportTheIisNoLongerHasIsCancelledToo() {
+        resultCacheStore.put(5, BulkImportStatus.inProgress(2, URL));
+        when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(group));
+        when(bulkImportController.bulkCancelHttpResponse(registry, URL)).thenReturn(ResponseEntity.status(404).body("{}"));
+
+        BulkImportStatus status = controller.cancelImport(5).getBody();
+
+        assertThat(status.getStatus()).isEqualTo(BulkImportStatus.CANCELLED);
+        assertThat(status.getExchanges().get(0).getSummary()).isEqualTo("The IIS no longer had the export");
+    }
+
+    @Test
+    void aRefusedCancelLeavesTheImportGoingWithTheRefusalLogged() {
+        resultCacheStore.put(5, BulkImportStatus.started(URL));
+        when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(group));
+        when(bulkImportController.bulkCancelHttpResponse(registry, URL)).thenReturn(ResponseEntity.status(405).body("Not supported"));
+
+        BulkImportStatus status = controller.cancelImport(5).getBody();
+
+        assertThat(status.getStatus()).isEqualTo(BulkImportStatus.STARTED);
+        BulkExchange refusal = status.getExchanges().get(0);
+        assertThat(refusal.getStatus()).isEqualTo(405);
+        assertThat(refusal.getSummary()).isEqualTo("Cancel refused");
+        assertThat(refusal.getBody()).isEqualTo("Not supported");
+    }
+
+    @Test
+    void anUnansweredCancelLeavesTheImportGoing() {
+        resultCacheStore.put(5, BulkImportStatus.inProgress(1, URL));
+        when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(group));
+        when(bulkImportController.bulkCancelHttpResponse(registry, URL)).thenThrow(new RuntimeException(new IOException("Connection refused")));
+
+        BulkImportStatus status = controller.cancelImport(5).getBody();
+
+        assertThat(status.getStatus()).isEqualTo(BulkImportStatus.IN_PROGRESS);
+        assertThat(status.getExchanges().get(0).getSummary()).isEqualTo("No answer: java.io.IOException: Connection refused");
+    }
+
+    @Test
+    void onlyAnImportInProgressCanBeCancelled() {
+        when(ehrGroupRepository.findById(5)).thenReturn(Optional.of(group));
+        assertThatThrownBy(() -> controller.cancelImport(5)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("No import in progress");
+
+        resultCacheStore.put(5, BulkImportStatus.success("{}", 3, URL));
+        assertThatThrownBy(() -> controller.cancelImport(5)).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(bulkImportController);
     }
 }

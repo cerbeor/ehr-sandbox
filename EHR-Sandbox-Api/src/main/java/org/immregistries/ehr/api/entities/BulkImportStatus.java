@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * A group's bulk import, as the EHR follows it: started (export asked), in
  * progress (the IIS preparing the files), done (the manifest in {@code result}),
- * or failed ({@code error} says why; the EHR stopped asking).
+ * failed ({@code error} says why; the EHR stopped asking), or cancelled (the
+ * IIS accepted the export's DELETE).
  */
 public class BulkImportStatus {
 
@@ -17,6 +18,7 @@ public class BulkImportStatus {
     public static final String IN_PROGRESS = "In Progress";
     public static final String DONE = "done";
     public static final String FAILED = "failed";
+    public static final String CANCELLED = "cancelled";
 
     private String status;
     private int lastAttemptCount;
@@ -82,6 +84,15 @@ public class BulkImportStatus {
         }
         exchanges = new ArrayList<>(all.subList(Math.max(0, all.size() - EXCHANGE_LIMIT), all.size()));
         return this;
+    }
+
+    public static BulkImportStatus cancelled(int lastAttemptCount, String checkUrl) {
+        BulkImportStatus bulkImportStatus = new BulkImportStatus();
+        bulkImportStatus.setStatus(CANCELLED);
+        bulkImportStatus.setLastAttemptCount(lastAttemptCount);
+        bulkImportStatus.setLastAttemptTime(new Date().getTime());
+        bulkImportStatus.setCheckUrl(checkUrl);
+        return bulkImportStatus;
     }
 
     @JsonIgnore

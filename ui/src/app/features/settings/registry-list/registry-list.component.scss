@@ -1,0 +1,125 @@
+@use 'variables' as v;
+@use 'mixins';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.registry-list {
+  @include mixins.surface-card;
+
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-sm;
+  padding: v.$spacing-sm;
+}
+
+.list-tools {
+  display: flex;
+  gap: v.$spacing-sm;
+  align-items: center;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+
+  input {
+    width: 100%;
+  }
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.registry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: v.$spacing-sm;
+  border: 0;
+  border-radius: v.$radius-sm;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--app-surface-alt);
+  }
+
+  &--active {
+    background: var(--app-surface-alt);
+    box-shadow: inset 2px 0 0 var(--p-primary-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--p-primary-color);
+    outline-offset: -2px;
+  }
+}
+
+.registry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: v.$spacing-sm;
+  min-width: 0;
+}
+
+.registry-name {
+  @include mixins.truncate;
+
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+
+.registry-host {
+  @include mixins.truncate;
+
+  font-family: v.$font-family-mono;
+  font-size: 0.7rem;
+  color: var(--app-text-muted);
+
+  &.muted {
+    font-family: inherit;
+    font-style: italic;
+  }
+}
+
+.registry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: var(--app-text-muted);
+
+  .pi {
+    font-size: 0.6rem;
+  }
+
+  &--auth {
+    background: var(--app-surface-alt);
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: v.$spacing-sm;
+  font-size: 0.82rem;
+  color: var(--app-text-muted);
+}

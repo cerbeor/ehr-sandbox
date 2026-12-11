@@ -186,6 +186,32 @@ backend's reason. The settings page and the step-by-step guides' IIS step
 subscriptions still use answers 409 with their names ("This IIS connection
 is still used by group Cohort"); the registry then stays selected.
 
+### IIS connection form
+
+There is no stored authentication method: the backend reads it from the
+saved credentials. A username means Basic auth (also the SOAP username and
+password), no username but a password means that password is a Bearer
+token, and neither means no `Authorization` header. `registry-summary.ts`
+(`registryAuthMethod`) works the method out the same way. The form's
+Username & password / Bearer token / None picker is UI only: on save,
+Token clears the username and None clears both.
+
+`REGISTRY_FORM_CONFIG` only describes the engine-rendered cards. The
+Authentication and Advanced cards are written in `RegistryFormComponent`
+and projected into `EntityFormComponent` as `[formCard]` elements, so they
+sit in the Form tab with the others. Their controls still come from the
+engine, through `REGISTRY_ACCESS_CARD`. Extra headers are saved as one
+`Name: value` per line. `HeaderRowsComponent` edits them as rows through a
+`ControlValueAccessor` and keeps that text format, which is also what the
+JSON tab shows. The value keeps any further colon, as in the backend's
+`EhrFhirClientFactory.parseHeaders`.
+
+`RegistryListComponent` (`features/settings/registry-list`) is the side
+list on both the settings page and the guides' IIS step. Each entry shows
+the connection's host, protocol chips taken from the filled URLs, and its
+auth tag. A search box above it matches every typed word across name, URLs
+and tags.
+
 ### Entity references
 
 A `FormType.clinician` field holds the **whole entity**, not an id. The API

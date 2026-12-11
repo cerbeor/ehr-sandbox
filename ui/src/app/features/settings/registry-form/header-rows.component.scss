@@ -1,0 +1,32 @@
+@use 'variables' as v;
+
+.header-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.header-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 2fr) 3fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.header-name,
+.header-value {
+  width: 100%;
+  min-width: 0;
+  font-family: v.$font-family-mono;
+  font-size: 0.82rem;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--app-text-muted);
+}

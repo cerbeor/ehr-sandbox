@@ -26,7 +26,9 @@ import {FormEngineService} from './form-engine.service';
  * the raw JSON view, and owns the "lift required rules" switch. "Fill
  * random" sits at the right end of the Form / JSON tab row.
  *
- * The host supplies the config and the FormGroup, and handles saving.
+ * The host supplies the config and the FormGroup, and handles saving. Cards
+ * the config can't describe are projected as `[formCard]` elements, after the
+ * configured ones, in the Form tab.
  */
 @Component({
   selector: 'app-entity-form',
@@ -62,6 +64,8 @@ import {FormEngineService} from './form-engine.service';
                   [warnings]="warnings()"
                 />
               }
+              <!-- Cards the host builds itself (a [formCard] element), after the configured ones. -->
+              <ng-content select="[formCard]" />
             </div>
           </p-tabpanel>
 

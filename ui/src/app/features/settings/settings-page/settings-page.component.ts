@@ -4,13 +4,13 @@ import {ConfirmationService, MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {ConfirmDialogModule} from 'primeng/confirmdialog';
 import {DialogModule} from 'primeng/dialog';
-import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {ImmunizationRegistry} from '../../../core/models';
 import {RegistryActions} from '../../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectRegistriesLoading,} from '../../../core/store/registry/registry.selectors';
 import {RegistryCheckComponent} from '../registry-check/registry-check.component';
 import {RegistryFormComponent} from '../registry-form/registry-form.component';
+import {RegistryListComponent} from '../registry-list/registry-list.component';
 import {RegistryDeletion} from '../registry-deletion';
 
 /**
@@ -25,10 +25,10 @@ import {RegistryDeletion} from '../registry-deletion';
     ButtonModule,
     ConfirmDialogModule,
     DialogModule,
-    TagModule,
     TooltipModule,
     RegistryCheckComponent,
     RegistryFormComponent,
+    RegistryListComponent,
   ],
   providers: [ConfirmationService, RegistryDeletion],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,34 +39,16 @@ import {RegistryDeletion} from '../registry-deletion';
           <h1>IIS settings</h1>
           <span class="subtitle">Registries this sandbox can send to</span>
         </div>
-        <p-button label="New registry" icon="pi pi-plus" (onClick)="startNew()" />
       </header>
 
       <div class="layout">
-        <nav class="registry-list" aria-label="Registries">
-          @for (registry of registries(); track registry.id) {
-            <button
-              type="button"
-              class="registry"
-              [class.registry--active]="registry.id === selectedId()"
-              (click)="select(registry)"
-            >
-              <span class="registry-name">{{ registry.name || 'Unnamed registry' }}</span>
-              @if (registry.default) {
-                <p-tag value="default" severity="success" [rounded]="true" />
-              }
-              <span class="registry-url">{{ registry.iisFhirUrl || registry.iisHl7Url || '—' }}</span>
-            </button>
-          } @empty {
-            <p class="empty">
-              @if (loading()) {
-                Loading registries…
-              } @else {
-                No registries yet. Create one to connect to an IIS.
-              }
-            </p>
-          }
-        </nav>
+        <app-registry-list
+          [registries]="registries()"
+          [selectedId]="selectedId()"
+          [loading]="loading()"
+          (pick)="select($event)"
+          (create)="startNew()"
+        />
 
         <section class="registry-detail">
           @if (editing() || creating()) {

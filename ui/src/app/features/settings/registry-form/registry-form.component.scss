@@ -1,4 +1,5 @@
 @use 'variables' as v;
+@use 'mixins';
 
 .registry-form {
   display: flex;
@@ -15,4 +16,124 @@
 
 .actions-spacer {
   flex: 1;
+}
+
+// The Authentication and Advanced cards, projected into the entity form: the
+// same look as its configured cards (form-card.component.scss).
+.card {
+  @include mixins.surface-card;
+
+  overflow: hidden;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: v.$spacing-sm;
+  padding: v.$spacing-sm v.$spacing-md;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-surface-alt);
+
+  h3 {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: v.$spacing-md;
+  padding: v.$spacing-md;
+  min-width: 0;
+}
+
+.field-row {
+  display: grid;
+  gap: v.$spacing-md;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
+  label,
+  .field-label {
+    font-size: 0.78rem;
+    font-weight: 550;
+    color: var(--app-text);
+  }
+
+  input {
+    width: 100%;
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--app-text-muted);
+
+  code {
+    font-family: v.$font-family-mono;
+    font-size: 0.72rem;
+  }
+
+  &--warn {
+    color: var(--app-warning);
+  }
+}
+
+.advanced-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  .pi {
+    font-size: 0.7rem;
+    color: var(--app-text-muted);
+  }
+}
+
+.advanced-summary {
+  @include mixins.truncate;
+
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--app-text-muted);
+}
+
+// Full width: the method picker reads on one line, and a token gets room.
+.card--wide {
+  grid-column: 1 / -1;
+}
+
+.token-field {
+  display: flex;
+  gap: 0.25rem;
+  align-items: flex-start;
+
+  input,
+  textarea {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.token-text {
+  font-family: v.$font-family-mono;
+  font-size: 0.8rem;
+  word-break: break-all;
+  resize: vertical;
 }

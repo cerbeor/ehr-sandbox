@@ -37,55 +37,8 @@
 .layout {
   display: grid;
   gap: v.$spacing-md;
-  grid-template-columns: minmax(200px, 260px) 1fr;
+  grid-template-columns: minmax(220px, 280px) 1fr;
   align-items: start;
-}
-
-.registry-list {
-  @include mixins.surface-card;
-
-  display: flex;
-  flex-direction: column;
-  padding: v.$spacing-sm;
-  gap: 2px;
-}
-
-.registry {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px v.$spacing-sm;
-  padding: v.$spacing-sm;
-  border: 0;
-  border-radius: v.$radius-sm;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--app-surface-alt);
-  }
-
-  &--active {
-    background: var(--app-surface-alt);
-    box-shadow: inset 2px 0 0 var(--p-primary-color);
-  }
-}
-
-.registry-name {
-  @include mixins.truncate;
-
-  font-size: 0.85rem;
-  font-weight: 550;
-}
-
-.registry-url {
-  @include mixins.truncate;
-
-  grid-column: 1 / -1;
-  font-family: v.$font-family-mono;
-  font-size: 0.68rem;
-  color: var(--app-text-muted);
 }
 
 .registry-detail {

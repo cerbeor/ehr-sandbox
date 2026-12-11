@@ -2,15 +2,15 @@ import {ChangeDetectionStrategy, Component, computed, inject, input, linkedSigna
 import {ConfirmationService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
 import {ConfirmDialogModule} from 'primeng/confirmdialog';
-import {TagModule} from 'primeng/tag';
 import {ImmunizationRegistry} from '../../core/models';
 import {RegistryFormComponent} from '../../features/settings/registry-form/registry-form.component';
 import {RegistryCheckComponent} from '../../features/settings/registry-check/registry-check.component';
 import {RegistryDeletion} from '../../features/settings/registry-deletion';
+import {RegistryListComponent} from '../../features/settings/registry-list/registry-list.component';
 
 /**
  * The IIS connection step used by both the settings page and the global wizard.
- * Presents a `registry-list` nav (select, highlight, empty state) beside a
+ * Presents the shared `app-registry-list` (search, New, select) beside a
  * `registry-detail` that hosts `RegistryFormComponent` in edit/create/placeholder modes.
  *
  * The host owns persistence/navigation — this component owns only the browsing
@@ -24,7 +24,7 @@ import {RegistryDeletion} from '../../features/settings/registry-deletion';
 @Component({
   selector: 'app-registry-step',
   standalone: true,
-  imports: [ButtonModule, ConfirmDialogModule, TagModule, RegistryFormComponent, RegistryCheckComponent],
+  imports: [ButtonModule, ConfirmDialogModule, RegistryFormComponent, RegistryCheckComponent, RegistryListComponent],
   providers: [ConfirmationService, RegistryDeletion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -32,17 +32,14 @@ import {RegistryDeletion} from '../../features/settings/registry-deletion';
       <p>{{ description() }}</p>
 
       <div class="registry-step">
-        <nav class="registry-list" aria-label="Registries">
-          @for (registry of registries(); track registry.id) {
-            <button type="button" class="registry" [class.registry--active]="selectedRegistryId() === registry.id" (click)="pickRegistry(registry)">
-              <span class="registry-name">{{ registry.name || 'Unnamed registry' }}</span>
-              @if (registry.default) { <p-tag value="default" severity="success" [rounded]="true" /> }
-              <span class="registry-url">{{ registry.iisFhirUrl || registry.iisHl7Url || '—' }}</span>
-            </button>
-          } @empty {
-            <p class="empty">{{ registriesLoading() ? 'Loading registries…' : 'No registries yet. Add one below, or skip to use whatever the IIS defaults to.' }}</p>
-          }
-        </nav>
+        <app-registry-list
+          [registries]="registries()"
+          [selectedId]="selectedRegistryId()"
+          [loading]="registriesLoading()"
+          emptyMessage="No IIS connections yet. Create one, or skip to use whatever the IIS defaults to."
+          (pick)="pickRegistry($event)"
+          (create)="startNewRegistry()"
+        />
 
         <div class="registry-detail">
           @if (editingRegistry(); as reg) {
@@ -50,7 +47,7 @@ import {RegistryDeletion} from '../../features/settings/registry-deletion';
           } @else if (creatingRegistry()) {
             <app-registry-form [registry]="draftRegistry()" (saved)="onRegistrySaved($event)" />
           } @else {
-            <p-button label="New IIS connection" icon="pi pi-plus" severity="secondary" [outlined]="true" (onClick)="startNewRegistry()" />
+            <p class="empty">Pick an IIS connection, or create one with New.</p>
           }
         </div>
       </div>
@@ -74,13 +71,8 @@ import {RegistryDeletion} from '../../features/settings/registry-deletion';
   styles: `
     .step-panel { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 0; }
     .step-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .registry-step { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; }
+    .registry-step { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 1rem; align-items: start; }
     @media (max-width: 640px) { .registry-step { grid-template-columns: 1fr; } }
-    .registry-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .registry { text-align: left; border: 1px solid var(--p-content-border-color); border-radius: 8px; padding: 0.6rem 0.75rem; background: transparent; cursor: pointer; display: flex; flex-direction: column; gap: 0.25rem; }
-    .registry--active { border-color: var(--p-primary-color); background: color-mix(in srgb, var(--p-primary-color) 8%, transparent); }
-    .registry-name { font-weight: 600; font-size: 0.9rem; }
-    .registry-url { font-size: 0.78rem; color: var(--p-text-muted-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .registry-detail { min-width: 0; }
     .empty { color: var(--p-text-muted-color); font-size: 0.9rem; }
   `,

@@ -1,4 +1,3 @@
-import {HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {Store} from '@ngrx/store';
 import {ConfirmationService, MessageService} from 'primeng/api';
@@ -8,11 +7,11 @@ import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {TooltipModule} from 'primeng/tooltip';
 import {ImmunizationRegistry} from '../../../core/models';
-import {ImmunizationRegistryService} from '../../../core/services';
 import {RegistryActions} from '../../../core/store/registry/registry.actions';
 import {selectAllRegistries, selectRegistriesLoading,} from '../../../core/store/registry/registry.selectors';
 import {RegistryCheckComponent} from '../registry-check/registry-check.component';
 import {RegistryFormComponent} from '../registry-form/registry-form.component';
+import {RegistryDeletion} from '../registry-deletion';
 
 /**
  * IIS settings: the registries this user can send to, and the connection
@@ -31,7 +30,7 @@ import {RegistryFormComponent} from '../registry-form/registry-form.component';
     RegistryCheckComponent,
     RegistryFormComponent,
   ],
-  providers: [ConfirmationService],
+  providers: [ConfirmationService, RegistryDeletion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -105,8 +104,7 @@ import {RegistryFormComponent} from '../registry-form/registry-form.component';
 export class SettingsPageComponent {
   private readonly store = inject(Store);
   private readonly messageService = inject(MessageService);
-  private readonly confirmationService = inject(ConfirmationService);
-  private readonly registryService = inject(ImmunizationRegistryService);
+  private readonly registryDeletion = inject(RegistryDeletion);
 
   readonly registries = this.store.selectSignal(selectAllRegistries);
   readonly loading = this.store.selectSignal(selectRegistriesLoading);
@@ -171,47 +169,10 @@ export class SettingsPageComponent {
   }
 
   confirmDelete(id: number): void {
-    this.confirmationService.confirm({
-      header: 'Delete registry',
-      message: 'These connection settings will be removed. This cannot be undone.',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      accept: () => this.remove(id),
+    this.registryDeletion.confirmDelete(id, () => {
+      if (this.selectedId() === id) {
+        this.selectedId.set(undefined);
+      }
     });
   }
-
-  /**
-   * Deletes the registry, or says why the backend refused: a connection that
-   * groups or subscriptions still use answers 409 with their names.
-   */
-  private remove(id: number): void {
-    this.registryService.deleteImmRegistry(id).subscribe({
-      next: () => {
-        this.store.dispatch(RegistryActions.deleteRegistrySuccess({registryId: id}));
-        if (this.selectedId() === id) {
-          this.selectedId.set(undefined);
-        }
-        this.messageService.add({severity: 'success', summary: 'Registry deleted', life: 2500});
-      },
-      error: (error: HttpErrorResponse) => {
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Registry not deleted',
-          detail: deleteErrorText(error),
-          life: 8000,
-        });
-      },
-    });
-  }
-}
-
-/** The backend answers a refused delete in plain text; anything else falls back to the http message. */
-export function deleteErrorText(error: HttpErrorResponse): string {
-  const body: unknown = error?.error;
-  if (typeof body === 'string' && body.trim()) {
-    return body.trim();
-  }
-  return error?.message || 'The registry could not be deleted';
 }

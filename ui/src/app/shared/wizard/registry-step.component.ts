@@ -1,9 +1,12 @@
-import {ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal} from '@angular/core';
+import {ConfirmationService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
+import {ConfirmDialogModule} from 'primeng/confirmdialog';
 import {TagModule} from 'primeng/tag';
 import {ImmunizationRegistry} from '../../core/models';
 import {RegistryFormComponent} from '../../features/settings/registry-form/registry-form.component';
 import {RegistryCheckComponent} from '../../features/settings/registry-check/registry-check.component';
+import {RegistryDeletion} from '../../features/settings/registry-deletion';
 
 /**
  * The IIS connection step used by both the settings page and the global wizard.
@@ -14,13 +17,15 @@ import {RegistryCheckComponent} from '../../features/settings/registry-check/reg
  * state (`selectedId`/`draft`/`checking`), mirroring what `settings-page` already did.
  * The highlighted registry starts from `currentRegistryId` (the store's current
  * registry); picking or saving one emits `registrySelected` so the host can make
- * it current.
+ * it current. Its Delete confirms and deletes as the settings page does
+ * (`RegistryDeletion`).
  * Keeping it here removes the duplication between `vxu-steps` and `settings-page`.
  */
 @Component({
   selector: 'app-registry-step',
   standalone: true,
-  imports: [ButtonModule, TagModule, RegistryFormComponent, RegistryCheckComponent],
+  imports: [ButtonModule, ConfirmDialogModule, TagModule, RegistryFormComponent, RegistryCheckComponent],
+  providers: [ConfirmationService, RegistryDeletion],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="step-panel">
@@ -62,6 +67,8 @@ import {RegistryCheckComponent} from '../../features/settings/registry-check/reg
           <p-button label="Continue" icon="pi pi-arrow-right" (onClick)="continued.emit()" />
         }
       </div>
+
+      <p-confirmdialog />
     </div>
   `,
   styles: `
@@ -79,6 +86,8 @@ import {RegistryCheckComponent} from '../../features/settings/registry-check/reg
   `,
 })
 export class RegistryStepComponent {
+  private readonly registryDeletion = inject(RegistryDeletion);
+
   readonly registries = input.required<ImmunizationRegistry[]>();
   readonly registriesLoading = input(false);
   /** Human-readable lead above the split. */
@@ -134,8 +143,12 @@ export class RegistryStepComponent {
     this.draftRegistry.set({...current, id: undefined, default: false, name: `${current.name ?? 'Registry'} copy`});
   }
 
+  /** Deletes once confirmed; the store drops the registry, and the host's current one if it was. */
   onRegistryDelete(id: number): void {
-    // Deletion itself is host-owned (Store dispatch). This component just clears selection.
-    this.selectedRegistryId.set(undefined);
+    this.registryDeletion.confirmDelete(id, () => {
+      if (this.selectedRegistryId() === id) {
+        this.selectedRegistryId.set(undefined);
+      }
+    });
   }
 }

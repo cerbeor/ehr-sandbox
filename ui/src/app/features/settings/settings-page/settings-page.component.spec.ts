@@ -5,7 +5,8 @@ import {aRegistry, ComponentHarness, renderComponent, resetFixtureIds} from '../
 import {ImmunizationRegistryService} from '../../../core/services';
 import {RegistryActions} from '../../../core/store/registry/registry.actions';
 import {adapter, initialState} from '../../../core/store/registry/registry.reducer';
-import {deleteErrorText, SettingsPageComponent} from './settings-page.component';
+import {deleteErrorText} from '../registry-deletion';
+import {SettingsPageComponent} from './settings-page.component';
 
 describe('SettingsPageComponent', () => {
   const registries = [

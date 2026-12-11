@@ -178,8 +178,11 @@ the user out), and `errorInterceptor` suppresses the toast for them, since
 the settings page reports the outcome inline.
 
 Deleting a registry (`DELETE /registry/{id}`) is silent too, matched on its
-method since a GET shares the path: the settings page calls the service
-itself and toasts the backend's reason. A connection that groups or
+method since a GET shares the path: `RegistryDeletion`
+(`features/settings/registry-deletion.ts`, provided beside a component-level
+`ConfirmationService`) confirms, calls the service itself and toasts the
+backend's reason. The settings page and the step-by-step guides' IIS step
+(`RegistryStepComponent`) both use it. A connection that groups or
 subscriptions still use answers 409 with their names ("This IIS connection
 is still used by group Cohort"); the registry then stays selected.
 

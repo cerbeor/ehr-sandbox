@@ -27,8 +27,10 @@ import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 public class EhrFhirClientFactory extends ApacheRestfulClientFactory {
@@ -67,14 +69,30 @@ public class EhrFhirClientFactory extends ApacheRestfulClientFactory {
     public IGenericClient newGenericClient(String serverURL, String fhirTenantId, String username, String password, String headers) {
         IGenericClient client = newGenericClient(serverURL, fhirTenantId, username, password);
         AdditionalRequestHeadersInterceptor additionalRequestHeadersInterceptor = new AdditionalRequestHeadersInterceptor();
-        for (String header : headers.split("\n")) {
-            String[] headsplit = header.split(":", 1);
-            if (headsplit.length > 1) {
-                additionalRequestHeadersInterceptor.addHeaderValue(headsplit[0], headsplit[1]);
-            }
+        for (String[] header : parseHeaders(headers)) {
+            additionalRequestHeadersInterceptor.addHeaderValue(header[0], header[1]);
         }
         client.registerInterceptor(additionalRequestHeadersInterceptor);
         return client;
+    }
+
+    /**
+     * The registry's extra headers, one "Name: value" per line, as name and value pairs. The value
+     * keeps any further colon (a url); blank lines and lines without a name are skipped.
+     */
+    public static List<String[]> parseHeaders(String headers) {
+        List<String[]> parsed = new ArrayList<>();
+        if (headers == null) {
+            return parsed;
+        }
+        for (String line : headers.split("\r?\n")) {
+            String[] parts = line.split(":", 2);
+            String name = parts[0].trim();
+            if (!name.isEmpty()) {
+                parsed.add(new String[]{name, parts.length > 1 ? parts[1].trim() : ""});
+            }
+        }
+        return parsed;
     }
 
     public IGenericClient newGenericClient(String serverURL, String fhirTenantId, String username, String password) {
@@ -86,7 +104,12 @@ public class EhrFhirClientFactory extends ApacheRestfulClientFactory {
         }
 
         IClientInterceptor authInterceptor;
-        if (username == null || username.isBlank()) {
+        if (StringUtils.isBlank(username) && StringUtils.isBlank(password)) {
+            /*
+             * No credentials (the form's "None"): no Authorization header at all
+             */
+            return client;
+        } else if (StringUtils.isBlank(username)) {
             /**
              * If username is blank : use token bearer auth
              */

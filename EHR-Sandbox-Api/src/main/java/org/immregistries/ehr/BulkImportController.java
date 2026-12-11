@@ -199,7 +199,7 @@ public class BulkImportController {
                             .getBytes(StandardCharsets.UTF_8));
             if (!contentUrl.contains("x-amz-security-token") && StringUtils.isNotBlank(ir.getIisPassword())) {
                 con.setRequestProperty("Authorization", EhrFhirClientFactory.authorisationTokenContent(ir));
-            } else {
+            } else if (StringUtils.isNotBlank(ir.getIisUsername())) {
                 con.setRequestProperty("Authorization", "Basic " + encoded);
 
             }
@@ -253,7 +253,7 @@ public class BulkImportController {
                             .getBytes(StandardCharsets.UTF_8));
             if (!contentUrl.contains("x-amz-security-token") && StringUtils.isNotBlank(ir.getIisPassword())) {
                 con.setRequestProperty("Authorization", EhrFhirClientFactory.authorisationTokenContent(ir));
-            } else {
+            } else if (StringUtils.isNotBlank(ir.getIisUsername())) {
                 con.setRequestProperty("Authorization", "Basic " + encoded);
 
             }
@@ -305,7 +305,7 @@ public class BulkImportController {
             con.setRequestProperty("Accept", "application/json");
             if (!contentUrl.contains("x-amz-security-token") && StringUtils.isNotBlank(ir.getIisPassword())) {
                 con.setRequestProperty("Authorization", EhrFhirClientFactory.authorisationTokenContent(ir));
-            } else {
+            } else if (StringUtils.isNotBlank(ir.getIisUsername())) {
                 con.setRequestProperty("Authorization", "Basic " + Base64.getEncoder()
                         .encodeToString((ir.getIisUsername() + ":" + ir.getIisPassword()).getBytes(StandardCharsets.UTF_8)));
             }

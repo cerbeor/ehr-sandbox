@@ -3,7 +3,7 @@ import {FormConfig, FormType} from '../../../shared/forms/form-config';
 
 /**
  * IIS connection settings rendered by the form engine: identity, then the
- * three API urls. Authentication and the advanced settings are cards of the
+ * three API urls. The facility id, authentication and advanced settings are cards of the
  * registry form itself (REGISTRY_ACCESS_CARD holds their controls).
  */
 export const REGISTRY_FORM_CONFIG: FormConfig<ImmunizationRegistry> = [
@@ -37,7 +37,7 @@ export const REGISTRY_FORM_CONFIG: FormConfig<ImmunizationRegistry> = [
 ];
 
 /**
- * The controls of the form's own Authentication and Advanced cards: built,
+ * The controls of the form's own facility, Authentication and Advanced cards: built,
  * reset and read by the engine like the others, rendered by the registry form.
  */
 export const REGISTRY_ACCESS_CARD: FormConfig<ImmunizationRegistry>[number] = {

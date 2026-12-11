@@ -44,6 +44,39 @@ import {REGISTRY_ENGINE_CONFIG, REGISTRY_FORM_CONFIG} from './registry-form.conf
     <form class="registry-form" [formGroup]="form()" (ngSubmit)="submit()">
       <div class="form-dialog-body">
         <app-entity-form [config]="config" [form]="form()">
+          <section formCard class="card card--wide" aria-labelledby="registry-facility-title">
+            <header class="card-header"><h3 id="registry-facility-title">IIS facility / FHIR tenant</h3></header>
+            <div class="card-body facility-body">
+              <div class="field facility-field">
+                <label for="registry-facility-id">IIS facility id</label>
+                <input pInputText id="registry-facility-id" formControlName="iisFacilityId" autocomplete="off" />
+              </div>
+              <dl class="facility-uses">
+                <dt>HL7v2 SOAP</dt>
+                <dd>
+                  @if (!facilityId()) {
+                    No facility id sent.
+                  } @else if (authMethod() === 'basic') {
+                    Sent as the facility id, with the username and password (HL7v2 and FHIR messaging endpoints).
+                  } @else {
+                    <span class="hint--warn">Not sent: the SOAP facility id only goes with Username &amp; password.</span>
+                  }
+                </dd>
+                <dt>FHIR</dt>
+                <dd>
+                  @if (!fhirUrl()) {
+                    No FHIR RESTful API URL set.
+                  } @else if (facilityId()) {
+                    On multitenant FHIR servers, the tenant in the URL: requests go to
+                    <code class="url-preview">{{ fhirUrl() }}/<mark>{{ facilityId() }}</mark>/…</code>
+                  } @else {
+                    No tenant: requests go to <code class="url-preview">{{ fhirUrl() }}/…</code>
+                  }
+                </dd>
+              </dl>
+            </div>
+          </section>
+
           <section formCard class="card card--wide" aria-labelledby="registry-auth-title">
             <header class="card-header"><h3 id="registry-auth-title">Authentication</h3></header>
             <div class="card-body">
@@ -116,11 +149,6 @@ import {REGISTRY_ENGINE_CONFIG, REGISTRY_FORM_CONFIG} from './registry-form.conf
             </header>
             @if (advancedOpen()) {
               <div class="card-body" id="registry-advanced">
-                <div class="field">
-                  <label for="registry-facility-id">IIS facility id</label>
-                  <input pInputText id="registry-facility-id" formControlName="iisFacilityId" autocomplete="off" />
-                  <small class="hint">The FHIR tenant: requests go to <code>…/fhir/&lt;id&gt;/…</code>. With a username, also the HL7v2 SOAP facility id.</small>
-                </div>
                 <div class="field">
                   <span class="field-label" id="registry-headers-label">Extra headers</span>
                   <app-header-rows formControlName="headers" aria-labelledby="registry-headers-label" />
@@ -227,15 +255,20 @@ export class RegistryFormComponent {
     this.formVersion();
     return String(this.form().get('iisUsername')?.value ?? '').trim();
   });
+  readonly facilityId = computed(() => {
+    this.formVersion();
+    return String(this.form().get('iisFacilityId')?.value ?? '').trim();
+  });
+  /** The FHIR base url, without a trailing slash, for the tenant preview. */
+  readonly fhirUrl = computed(() => {
+    this.formVersion();
+    return String(this.form().get('iisFhirUrl')?.value ?? '').trim().replace(/\/+$/, '');
+  });
   /** What the collapsed Advanced card holds, so nothing set there goes unnoticed. */
   readonly advancedSummary = computed(() => {
     this.formVersion();
-    const facilityId = String(this.form().get('iisFacilityId')?.value ?? '').trim();
     const headers = parseHeaders(this.form().get('headers')?.value).length;
-    return [
-      facilityId ? `Facility id ${facilityId}` : '',
-      headers ? `${headers} extra header${headers === 1 ? '' : 's'}` : '',
-    ].filter(Boolean).join(' · ');
+    return headers ? `${headers} extra header${headers === 1 ? '' : 's'}` : '';
   });
 
   constructor() {

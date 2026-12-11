@@ -218,20 +218,54 @@ describe('RegistryFormComponent authentication', () => {
     expect(saved().iisPassword).toBe('');
   });
 
-  it('keeps the advanced settings folded, summarising what they hold', async () => {
+  it('keeps the extra headers folded in Advanced, saying how many there are', async () => {
     const {h} = await render(aRegistry({id: 4, iisFacilityId: 'IIS-7', headers: 'A: 1\nB: 2'}));
 
     expect(h.query('#registry-advanced')).toBeNull();
-    expect(h.text('.advanced-summary')).toBe('Facility id IIS-7 · 2 extra headers');
+    expect(h.text('.advanced-summary')).toBe('2 extra headers');
 
     h.click('.advanced-toggle');
 
-    expect(h.query<HTMLInputElement>('#registry-facility-id')!.value).toBe('IIS-7');
     expect(h.queryAll('app-header-rows .header-row').length).toBe(2);
     expect(h.query('.advanced-toggle')!.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('saves the facility id and headers edited in the advanced card', async () => {
+  it('shows the facility id in its own card, with the FHIR url it makes', async () => {
+    const {h} = await render(aRegistry({id: 4, iisFhirUrl: 'http://iis/fhir/', iisFacilityId: 'IIS-7'}));
+
+    expect(h.query<HTMLInputElement>('#registry-facility-id')!.value).toBe('IIS-7');
+    expect(h.text('.url-preview')).toBe('http://iis/fhir/IIS-7/…');
+    expect(h.text('.url-preview mark')).toBe('IIS-7');
+  });
+
+  it('follows the facility id and FHIR url as they are typed', async () => {
+    const {h} = await render(aRegistry({id: 4, iisFhirUrl: 'http://iis/fhir', iisFacilityId: ''}));
+
+    expect(h.text('.facility-uses')).toContain('No facility id sent.');
+    expect(h.query('.facility-uses .hint--warn')).toBeNull();
+    expect(h.text('.facility-uses')).toContain('No tenant');
+    expect(h.text('.url-preview')).toBe('http://iis/fhir/…');
+
+    h.component.form().get('iisFacilityId')!.setValue('T1');
+    h.detectChanges();
+    expect(h.text('.url-preview')).toBe('http://iis/fhir/T1/…');
+
+    h.component.form().get('iisFhirUrl')!.setValue('');
+    h.detectChanges();
+    expect(h.text('.facility-uses')).toContain('No FHIR RESTful API URL set.');
+  });
+
+  it('says the SOAP facility id is only sent with Username & password', async () => {
+    const {h} = await render(aRegistry({id: 4, iisUsername: 'ehr', iisPassword: 'pw', iisFacilityId: 'IIS-7'}));
+
+    expect(h.text('.facility-uses')).toContain('Sent as the facility id, with the username and password');
+
+    pickMethod(h, 'Bearer token');
+
+    expect(h.text('.facility-uses .hint--warn')).toContain('only goes with Username & password');
+  });
+
+  it('saves the facility id and the headers', async () => {
     const {h, saved} = await render(aRegistry({id: 4, headers: 'A: 1'}));
     h.click('.advanced-toggle');
 

@@ -196,8 +196,15 @@ token, and neither means no `Authorization` header. `registry-summary.ts`
 Username & password / Bearer token / None picker is UI only: on save,
 Token clears the username and None clears both.
 
+The IIS facility id has its own card, "IIS facility / FHIR tenant", because
+it does two things. On SOAP endpoints (HL7v2 and FHIR messaging) it is sent
+as the facility id, but only with Username & password, like the
+credentials. On multitenant FHIR servers it is inserted as the tenant
+segment after the FHIR base URL. The card shows the resulting URL as it is
+typed.
+
 `REGISTRY_FORM_CONFIG` only describes the engine-rendered cards. The
-Authentication and Advanced cards are written in `RegistryFormComponent`
+facility, Authentication and Advanced cards are written in `RegistryFormComponent`
 and projected into `EntityFormComponent` as `[formCard]` elements, so they
 sit in the Form tab with the others. Their controls still come from the
 engine, through `REGISTRY_ACCESS_CARD`. Extra headers are saved as one

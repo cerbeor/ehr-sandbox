@@ -55,7 +55,7 @@ export abstract class MessagingBase extends ApiBase implements IMessagingService
     });
   }
 
-  private registryParams(registryId?: number): HttpParams {
+  protected registryParams(registryId?: number): HttpParams {
     let params = new HttpParams();
     if (registryId && registryId > 0) {
       params = params.set('registryId', registryId);

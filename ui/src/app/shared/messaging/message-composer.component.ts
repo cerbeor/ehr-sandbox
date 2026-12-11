@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {CodeEditorComponent} from '@cerbeor/sandbox-ui/ui';
 import {ButtonModule} from 'primeng/button';
@@ -192,13 +192,15 @@ export class MessageComposerComponent {
       });
     });
 
-    // Rewrite MSH-6 when registry changes (if enabled)
+    // Rewrite MSH-6 when the registry changes (if enabled). The message is read
+    // untracked: a rewrite on every keystroke would undo an MSH-6 typed on purpose.
     effect(() => {
       const id = this.targetRegistryId();
       if (!this.rewriteMsh6() || id === undefined) return;
       const reg = this.registries().find((r) => r.id === id);
       if (reg?.receivingFacility) {
-        this.hl7.set(this.updateMsh6(this.hl7(), reg.receivingFacility));
+        const facility = reg.receivingFacility;
+        untracked(() => this.hl7.set(this.updateMsh6(this.hl7(), facility)));
       }
     });
   }

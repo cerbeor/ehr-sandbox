@@ -140,6 +140,13 @@ export const NAV_SECTIONS: EhrNavSection[] = [
             scope: 'facility',
             items: [
               {
+                label: 'HL7v2',
+                icon: 'pi pi-send',
+                path: ['hl7v2'],
+                tooltip: 'Edit and send HL7v2 messages (VXU, QBP) to an IIS',
+                scope: 'facility',
+              },
+              {
                 label: 'FHIR',
                 icon: 'pi pi-share-alt',
                 path: ['fhir'],

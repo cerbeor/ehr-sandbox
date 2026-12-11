@@ -736,6 +736,17 @@ The HL7v2 dialogs (`messaging-dialog`) have a set width, min(1200px, 96vw):
 sized to their content, they followed the widest line CodeMirror had drawn,
 and it draws only the lines in view, so scrolling resized the dialog.
 
+The HL7v2 page (`features/messaging`, route `…/f/:facilityId/hl7v2`, Messaging
+in the side nav, before FHIR) has the same VXU and QBP composers. You can pick
+one of the facility's patients to generate them from; its sends then go to the
+patient's endpoints, and their acknowledgements are stored. With no patient
+picked, the editor starts empty, and whatever is typed is sent through
+`Hl7Service.postTenantMessage` to `POST /tenants/{id}/vxu|qbp`. The IIS's
+answer is shown but not stored. `hl7-kinds.ts` makes that choice from the
+context's patient id. The composer rewrites MSH-6 to the receiving facility
+only when the target IIS changes. It reads the message untracked, so an MSH-6
+typed on purpose is sent as written.
+
 The Add patient dialog (`group-picker`) adds several patients in one go and
 stays open until Done; each add updates the group in the store, which turns
 that patient's Add off. A member's row also has Force add, which sends the add

@@ -52,6 +52,18 @@ describe('MessageComposerComponent', () => {
     expect(h.component.error()).toBe('IIS down');
   });
 
+  it('keeps an MSH-6 typed on purpose, rewriting it only when another IIS is picked', async () => {
+    const h = await render({}, [aRegistry({id: 4, receivingFacility: 'NEWIIS'}), aRegistry({id: 5, receivingFacility: 'OTHER'})]);
+
+    h.component.hl7.set('MSH|^~\\&|EHR|FAC|IIS|WRONG|20260101||VXU^V04|1|P|2.5.1');
+    h.detectChanges();
+    expect(h.component.hl7()).toContain('|WRONG|');
+
+    h.component.selectedRegistryId.set(5);
+    h.detectChanges();
+    expect(h.component.hl7()).toContain('|OTHER|');
+  });
+
   it('shows the generated message in the HL7 editor', async () => {
     const h = await render();
     await h.fixture.whenStable();

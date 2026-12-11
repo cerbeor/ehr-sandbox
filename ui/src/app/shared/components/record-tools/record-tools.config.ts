@@ -17,6 +17,7 @@ export type RecordToolAction =
   | 'localCopy'
   | 'remoteHistory'
   | 'json'
+  | 'clearAcks'
   | 'open';
 
 export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
@@ -46,6 +47,14 @@ export const PATIENT_TOOLS: RecordTool<RecordToolAction>[] = [
   {action: 'json', label: 'JSON', icon: 'pi pi-code', tooltip: 'Inspect the raw record'},
 ];
 
+/** The patient page's own tool: clears what the IIS answered about the patient (DELETE …/acks). */
+export const CLEAR_ACKS_TOOL: RecordTool<RecordToolAction> = {
+  action: 'clearAcks',
+  label: 'Clear acknowledgements',
+  icon: 'pi pi-eraser',
+  tooltip: "Delete the patient's stored acknowledgements and data quality issues",
+};
+
 export const VACCINATION_TOOLS: RecordTool<RecordToolAction>[] = [
   {action: 'edit', label: 'Edit', icon: 'pi pi-pencil', tooltip: 'Edit immunization', compact: true},
   {action: 'hl7', label: 'HL7v2', icon: 'pi pi-send', tooltip: 'Send HL7v2 VXU message'},
@@ -69,6 +78,7 @@ export const RECORD_TOOL_NAMES: Record<RecordToolAction, string> = {
   localCopy: 'Local facility copy',
   remoteHistory: 'Remote history fetch',
   json: 'Raw record inspection',
+  clearAcks: 'Clearing acknowledgements',
 };
 
 /** Row tools of the groups table, for the picked group. */

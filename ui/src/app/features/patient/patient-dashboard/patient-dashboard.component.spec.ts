@@ -1,5 +1,8 @@
 import {VaccinationActions} from '../../../core/store/vaccination/vaccination.actions';
 import {Router} from '@angular/router';
+import {Confirmation, ConfirmationService, MessageService} from 'primeng/api';
+import {of, throwError} from 'rxjs';
+import {FeedbackService} from '../../../core/services';
 import {
   aGroup,
   aPatient,
@@ -32,9 +35,13 @@ describe('PatientDashboardComponent', () => {
     groupNames: ['Cohort A', 'Study B'],
   });
 
+  let feedbackService: jasmine.SpyObj<FeedbackService>;
+
   async function render() {
     resetFixtureIds();
+    feedbackService = jasmine.createSpyObj<FeedbackService>('FeedbackService', ['cleanPatientAcks']);
     return renderComponent(PatientDashboardComponent, {
+      providers: [{provide: FeedbackService, useValue: feedbackService}],
       state: {
         route: ROUTE,
         patient: patientAdapter.setAll([patient], patientInitial),
@@ -123,6 +130,58 @@ describe('PatientDashboardComponent', () => {
     const h = await render();
 
     expect(h.component.patientTools.some((tool) => tool.action === 'open')).toBeFalse();
+  });
+
+  describe('Clear acknowledgements', () => {
+    /** Picks the tool; `accept` says whether the confirm dialog is accepted. */
+    function clearAcks(h: ComponentHarness<PatientDashboardComponent>, accept: boolean) {
+      const injector = h.fixture.debugElement.injector;
+      const confirm = spyOn(injector.get(ConfirmationService), 'confirm').and.callFake((confirmation: Confirmation) => {
+        if (accept) confirmation.accept?.();
+        return injector.get(ConfirmationService);
+      });
+      const toast = spyOn(injector.get(MessageService), 'add');
+      const dispatched = recordDispatches(h.store);
+      h.component.onTool('clearAcks');
+      return {confirm, toast, dispatched};
+    }
+
+    it('is offered last among the tools', async () => {
+      const h = await render();
+
+      expect(h.component.patientTools.at(-1)?.label).toBe('Clear acknowledgements');
+      expect(h.queryAll<HTMLButtonElement>('sui-record-tools button').some((b) => b.textContent?.includes('Clear acknowledgements'))).toBeTrue();
+    });
+
+    it("clears the patient's acknowledgements once confirmed, then reloads their issues", async () => {
+      const h = await render();
+      feedbackService.cleanPatientAcks.and.returnValue(of(''));
+
+      const {confirm, toast, dispatched} = clearAcks(h, true);
+
+      expect(confirm).toHaveBeenCalledWith(jasmine.objectContaining({header: 'Clear acknowledgements', acceptLabel: 'Clear'}));
+      expect(feedbackService.cleanPatientAcks).toHaveBeenCalledOnceWith(1, 5, 7);
+      expect(dispatched.actions).toContain(FeedbackActions.loadPatientFeedback({tenantId: 1, facilityId: 5, patientId: 7}));
+      expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({severity: 'success', summary: 'Acknowledgements cleared'}));
+    });
+
+    it('clears nothing when the confirm dialog is dismissed', async () => {
+      const h = await render();
+
+      clearAcks(h, false);
+
+      expect(feedbackService.cleanPatientAcks).not.toHaveBeenCalled();
+    });
+
+    it('leaves a failure to the global error toast, and reloads nothing', async () => {
+      const h = await render();
+      feedbackService.cleanPatientAcks.and.returnValue(throwError(() => new Error('500')));
+
+      const {toast, dispatched} = clearAcks(h, true);
+
+      expect(toast).not.toHaveBeenCalled();
+      expect(dispatched.actions).not.toContain(FeedbackActions.loadPatientFeedback({tenantId: 1, facilityId: 5, patientId: 7}));
+    });
   });
 
   it('opens the HL7 messaging dialog for the current patient', async () => {

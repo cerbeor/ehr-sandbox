@@ -374,6 +374,13 @@ and rendered by `<sui-record-tools>` (`RecordToolsComponent` from
 `RecordToolAction` and the host decides what to do. Actions whose dialog has not been migrated are flagged `pending`
 and raise an explicit "not available yet" toast rather than doing nothing.
 
+The patient page adds its own `CLEAR_ACKS_TOOL` (Clear acknowledgements,
+the old UI's unused clean feedback) after the shared ones: once confirmed,
+it calls `DELETE …/patients/:id/acks` (`FeedbackService.cleanPatientAcks`),
+which deletes the patient's stored acknowledgements and all their data
+quality issues, then reloads the issues. The dashboard's patient rows don't
+offer it. A failure is left to the global error toast.
+
 Both tables flatten their data into view rows (`PatientRow`,
 `VaccinationRow`) before handing it to `p-table`. Every column is therefore
 sortable on exactly the value it displays — `names` is an array whose

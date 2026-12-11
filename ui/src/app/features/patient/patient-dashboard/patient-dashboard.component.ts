@@ -1,8 +1,9 @@
 import {ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
 import {Store} from '@ngrx/store';
-import {MessageService} from 'primeng/api';
+import {ConfirmationService, MessageService} from 'primeng/api';
 import {ButtonModule} from 'primeng/button';
+import {ConfirmDialogModule} from 'primeng/confirmdialog';
 import {DialogModule} from 'primeng/dialog';
 import {TagModule} from 'primeng/tag';
 import {JsonViewerDialogComponent, RecordToolsComponent} from '@cerbeor/sandbox-ui/ui';
@@ -32,7 +33,13 @@ import {
 import {VaccinationFormComponent} from '../../vaccination/vaccination-form/vaccination-form.component';
 import {FeedbackTableComponent} from '../../../shared/components/feedback-table/feedback-table.component';
 import {HistoryTableComponent} from '../../../shared/components/history-table/history-table.component';
-import {PATIENT_TOOLS, RECORD_TOOL_NAMES, RecordToolAction} from '../../../shared/components/record-tools/record-tools.config';
+import {
+  CLEAR_ACKS_TOOL,
+  PATIENT_TOOLS,
+  RECORD_TOOL_NAMES,
+  RecordToolAction,
+} from '../../../shared/components/record-tools/record-tools.config';
+import {FeedbackService} from '../../../core/services';
 import {patientDisplayName} from '../../../shared/pipes/patient-name.pipe';
 import {PatientFormComponent} from '../patient-form/patient-form.component';
 import {RemoteHistoryDialogComponent, RemoteHistoryTarget} from '../remote-history/remote-history-dialog.component';
@@ -52,6 +59,7 @@ import {TooltipModule} from 'primeng/tooltip';
     JsonViewerDialogComponent,
     FhirSendDialogComponent,
     ButtonModule,
+    ConfirmDialogModule,
     DialogModule,
     TagModule,
     DashboardPanelComponent,
@@ -67,6 +75,7 @@ import {TooltipModule} from 'primeng/tooltip';
     TooltipModule,
     RemoteHistoryDialogComponent, LocalCopyDialogComponent,
   ],
+  providers: [ConfirmationService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page scope-patient">
@@ -264,6 +273,7 @@ import {TooltipModule} from 'primeng/tooltip';
       <app-remote-history-dialog [target]="remoteHistoryTarget()" (closed)="remoteHistoryTarget.set(null)" (saved)="onRemoteHistorySaved()" />
       <app-local-copy-dialog [target]="localCopyTarget()" (closed)="localCopyTarget.set(null)" />
       <sui-json-viewer-dialog [header]="jsonTitle()" />
+      <p-confirmdialog />
     </div>
   `,
   styleUrl: './patient-dashboard.component.scss',
@@ -272,6 +282,8 @@ export class PatientDashboardComponent {
   private readonly store = inject(Store);
   private readonly router = inject(Router);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
+  private readonly feedbackService = inject(FeedbackService);
 
   readonly tenantId = this.store.selectSignal(selectRouteTenantId);
   readonly facilityId = this.store.selectSignal(selectRouteFacilityId);
@@ -303,7 +315,7 @@ export class PatientDashboardComponent {
   readonly messagingVaccinationId = signal<number | undefined>(undefined);
   readonly messagingTitle = computed(() => patientHl7Title(this.messagingVaccinationId()));
 
-  readonly patientTools = PATIENT_TOOLS.filter((tool) => tool.action !== 'open');
+  readonly patientTools = [...PATIENT_TOOLS.filter((tool) => tool.action !== 'open'), CLEAR_ACKS_TOOL];
 
   readonly patientName = computed(() => {
     const patient = this.patient();
@@ -386,7 +398,37 @@ export class PatientDashboardComponent {
       this.showJson(patientDisplayName(this.patient()) || `Patient ${this.patientId()}`, this.patient());
       return;
     }
+    if (action === 'clearAcks') {
+      this.confirmClearAcks();
+      return;
+    }
     this.notImplemented(action);
+  }
+
+  /**
+   * Deletes, once confirmed, the patient's stored acknowledgements and data quality
+   * issues, then reloads the issues. A failure is reported by the global error toast.
+   */
+  private confirmClearAcks(): void {
+    const tenantId = this.tenantId();
+    const facilityId = this.facilityId();
+    const patientId = this.patientId();
+    this.confirmationService.confirm({
+      header: 'Clear acknowledgements',
+      message: "This patient's stored acknowledgements and all their data quality issues will be deleted. This cannot be undone.",
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Clear',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () =>
+        this.feedbackService.cleanPatientAcks(tenantId, facilityId, patientId).subscribe({
+          next: () => {
+            this.store.dispatch(FeedbackActions.loadPatientFeedback({tenantId, facilityId, patientId}));
+            this.messageService.add({severity: 'success', summary: 'Acknowledgements cleared', life: 2500});
+          },
+          error: () => undefined,
+        }),
+    });
   }
 
   onVaccinationTool({action, vaccination}: VaccinationToolRequest): void {

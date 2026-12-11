@@ -36,6 +36,10 @@ let nextId = 0;
             placeholder="Registry id, or system|value"
           />
         </div>
+      </div>
+      <!-- The request on the left, Get at the right edge. -->
+      <div class="actions">
+        <code class="url">{{ routeLabel() }}</code>
         <p-button
           label="Get"
           icon="pi pi-download"
@@ -44,7 +48,6 @@ let nextId = 0;
           (onClick)="get()"
         />
       </div>
-      <code class="url">{{ routeLabel() }}</code>
       @if (response(); as r) {
         <app-fhir-response [response]="r" />
       }
@@ -70,7 +73,14 @@ let nextId = 0;
       flex: 1;
       min-width: 10rem;
     }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
     .url {
+      flex: 1;
+      min-width: 0;
       font-size: 0.8rem;
       word-break: break-all;
     }

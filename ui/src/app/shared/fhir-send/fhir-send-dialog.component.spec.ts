@@ -108,7 +108,8 @@ describe('FhirSendDialogComponent', () => {
     h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);
     h.detectChanges();
     const [patient] = h.posts();
-    const resetButton = () => h.query<HTMLButtonElement>('p-button[ariaLabel="Reset to the original resource"] button');
+    const resetButton = () =>
+      h.queryAll<HTMLButtonElement>('app-fhir-post .actions button').find((b) => b.textContent?.trim() === 'Reset');
     expect(resetButton()?.disabled).withContext('nothing to reset yet').toBeTrue();
 
     patient.body.set('{ "broken": ');
@@ -119,6 +120,19 @@ describe('FhirSendDialogComponent', () => {
     h.detectChanges();
     expect(patient.body()).toBe(PATIENT_RESOURCE);
     expect(resetButton()?.disabled).toBeTrue();
+  });
+
+  it('puts the request on the left and Reset then Send at the right edge, the toolbar keeping only Copy', async () => {
+    const h = await render();
+    h.http.expectOne(`${PATIENT}/resource`).flush(PATIENT_RESOURCE);
+    h.detectChanges();
+    const post = h.query<HTMLElement>('app-fhir-post')!;
+
+    const row = post.querySelector('.actions')!;
+    expect(row.firstElementChild?.classList).toContain('info');
+    expect(row.querySelector('.info .url')?.textContent).toContain('/patients/3/fhir-client');
+    expect(Array.from(row.querySelectorAll(':scope > p-button')).map((b) => b.textContent?.trim())).toEqual(['Reset', h.posts()[0].actionLabel()]);
+    expect(Array.from(post.querySelectorAll('.toolbar p-button')).map((b) => b.getAttribute('ariaLabel'))).toEqual(['Copy the resource']);
   });
 
   it('offers the HL7v2 comparison for a record, built only once its tab is opened', async () => {

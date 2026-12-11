@@ -747,6 +747,14 @@ context's patient id. The composer rewrites MSH-6 to the receiving facility
 only when the target IIS changes. It reads the message untracked, so an MSH-6
 typed on purpose is sent as written.
 
+Sending components share one action-row layout, as in a form footer. The
+request and any hint ("No IIS connection…", "Pick a target IIS first.") sit
+on the left. Reset, then the send button, sit at the right edge, so the send
+button comes last. This applies to the HL7v2 composer, FHIR post (its Reset
+is a text button there, and the editor toolbar keeps only Copy) and FHIR get.
+The library's `sui-fhir-rest-client` on the FHIR page does the same with
+Clear response and Send.
+
 The Add patient dialog (`group-picker`) adds several patients in one go and
 stays open until Done; each add updates the group in the store, which turns
 that patient's Add off. A member's row also has Force add, which sends the add

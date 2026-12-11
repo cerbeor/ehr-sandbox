@@ -64,6 +64,15 @@ describe('MessageComposerComponent', () => {
     expect(h.component.hl7()).toContain('|OTHER|');
   });
 
+  it('puts Reset then Send at the right edge of the action row, after its hints', async () => {
+    const h = await render({}, []);
+
+    const row = h.query<HTMLElement>('.composer-actions')!;
+    expect(row.firstElementChild?.classList).toContain('composer-info');
+    expect(row.querySelector('.composer-info .composer-no-iis')).not.toBeNull();
+    expect(Array.from(row.querySelectorAll(':scope > p-button')).map((b) => b.textContent?.trim())).toEqual(['Reset', 'Send']);
+  });
+
   it('shows the generated message in the HL7 editor', async () => {
     const h = await render();
     await h.fixture.whenStable();

@@ -83,16 +83,6 @@ let nextId = 0;
           <span class="label">FHIR resource</span>
           <span class="spacer"></span>
           <p-button
-            icon="pi pi-undo"
-            [rounded]="true"
-            [text]="true"
-            size="small"
-            pTooltip="Reset to the original resource"
-            ariaLabel="Reset to the original resource"
-            [disabled]="!modified()"
-            (onClick)="reset()"
-          />
-          <p-button
             icon="pi pi-copy"
             [rounded]="true"
             [text]="true"
@@ -120,11 +110,26 @@ let nextId = 0;
 
       @if (routeError(); as error) {
         <p-message severity="warn" [text]="error" />
-      } @else {
-        <code class="url">{{ routeLabel() }}</code>
       }
 
+      <!-- The request and hints on the left; Reset then Send at the right edge, Send last. -->
       <div class="actions">
+        <div class="info">
+          @if (!routeError()) {
+            <code class="url">{{ routeLabel() }}</code>
+          }
+          @if (needsRegistry() && !registryId()) {
+            <small class="hint">Pick a target IIS first.</small>
+          }
+        </div>
+        <p-button
+          label="Reset"
+          severity="secondary"
+          [text]="true"
+          pTooltip="Back to the original resource"
+          [disabled]="!modified()"
+          (onClick)="reset()"
+        />
         <p-button
           class="action"
           [label]="actionLabel()"
@@ -133,9 +138,6 @@ let nextId = 0;
           [disabled]="(needsRegistry() && !registryId()) || !!routeError()"
           (onClick)="send()"
         />
-        @if (needsRegistry() && !registryId()) {
-          <small class="hint">Pick a target IIS first.</small>
-        }
       </div>
 
       @if (response(); as r) {
@@ -179,6 +181,13 @@ let nextId = 0;
     }
     .spacer {
       flex: 1;
+    }
+    .info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+      min-width: 12rem;
     }
     .url {
       font-size: 0.8rem;

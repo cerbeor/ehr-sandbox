@@ -73,12 +73,15 @@ import {MessageKindConfig} from './message-kind.config';
         }
       </div>
 
+      <!-- Hints on the left; Reset then Send at the right edge, Send last, as in a form footer. -->
       <div class="composer-actions">
-        <p-button label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!hl7().trim() || !targetRegistryId()" (onClick)="send()" />
-        @if (!targetRegistryId() && registriesLoaded()) {
-          <small class="composer-no-iis">No IIS connection to send to: add one in IIS Settings.</small>
-        }
+        <div class="composer-info">
+          @if (!targetRegistryId() && registriesLoaded()) {
+            <small class="composer-no-iis">No IIS connection to send to: add one in IIS Settings.</small>
+          }
+        </div>
         <p-button label="Reset" severity="secondary" [text]="true" (onClick)="reset()" />
+        <p-button label="Send" icon="pi pi-send" [loading]="sending()" [disabled]="!hl7().trim() || !targetRegistryId()" (onClick)="send()" />
       </div>
 
       @if (error()) {
@@ -97,6 +100,7 @@ import {MessageKindConfig} from './message-kind.config';
     .composer-registry label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 0.25rem; }
     .composer-msh6 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
     .composer-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .composer-info { flex: 1; min-width: 12rem; }
     .composer-no-iis { color: var(--p-text-muted-color); font-size: 0.8rem; }
     .composer-editor { display: flex; flex-direction: column; gap: 0.5rem; }
     .composer-editor-toolbar { display: flex; align-items: center; gap: 0.25rem; }
